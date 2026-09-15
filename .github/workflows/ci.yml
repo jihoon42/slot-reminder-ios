@@ -1,0 +1,47 @@
+name: ci
+
+# macOS minutes bill at 10x, so this runs on pull requests only — not on every push (docs/app-ios.md §9).
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          brew install xcodegen
+          xcodegen --version
+
+      # Package checkouts (swift-openapi-* and their dependencies); the generator plugin is still built per run.
+      - uses: actions/cache@v4
+        with:
+          path: DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('Packages/APIClient/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: generate (xcodegen)
+        run: make generate
+
+      - name: lint (swift-format)
+        run: make lint
+
+      - name: test (unit + package + UI smoke on the iPhone 16 simulator)
+        run: make test
+
+      - name: test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults.xcresult
+          path: TestResults.xcresult
+          if-no-files-found: ignore
