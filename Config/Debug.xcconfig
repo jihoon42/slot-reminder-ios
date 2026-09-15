@@ -1,0 +1,10 @@
+// Debug build settings. Values reach the app through Info.plist ($(API_BASE_URL) in project.yml).
+// "//" starts a comment in xcconfig, so the scheme is written as https:/$()/ (the empty $() splits the slashes).
+API_BASE_URL = https:/$()/api.slotremind.com/v1
+
+// Local server (../server: make db-up && ./bin/slotreminder serve): swap the line above for
+// API_BASE_URL = http:/$()/localhost:8080/v1
+// and add the Debug-only ATS exception described in README.md "서버 주소".
+
+// Signing values for a real device live in the untracked Local.xcconfig (copy Local.xcconfig.example).
+#include? "Local.xcconfig"

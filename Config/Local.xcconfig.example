@@ -1,0 +1,3 @@
+// Copy to Config/Local.xcconfig (gitignored) to run on a real device. Simulator builds do not need it.
+// Team id of your Apple ID's personal team: Xcode → Settings → Accounts → (your Apple ID) → Team.
+DEVELOPMENT_TEAM = ABCDE12345
