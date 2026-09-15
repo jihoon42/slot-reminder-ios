@@ -1,0 +1,59 @@
+# CLAUDE.md — slot-reminder-ios 작업 지침
+
+42 평가 슬롯 리마인더의 iOS 앱(SwiftUI, iOS 17+). 서버는 형제 폴더 `../server`(`jihoon42/slot-reminder-server`, 운영 `https://api.slotremind.com/v1`). **처음이면 `docs/app-ios.md`를 먼저 읽는다** — 결정, 화면, 흐름, 구현 순서(§11)가 거기 있다.
+
+## 문서 지도
+
+| 파일 | 역할 |
+|---|---|
+| `docs/app-ios.md` | 앱 설계의 원천: 결정(§2), 구조(§3), 화면(§4), 흐름(§5), 격자(§7), 다국어(§8), 테스트(§9), 계정·키(§10), **구현 순서(§11)**, 열린 문제(§12) |
+| `../server/api/openapi.yaml` | API 계약. `scripts/sync-spec.sh`로 `Packages/APIClient/Sources/APIClient/openapi.yaml`에 복사해 쓴다(복사한 서버 커밋은 `openapi.commit`) |
+| `../server/docs/architecture.md` §5 | 로그인·동기화·알림·아젠다 흐름의 서버 쪽 |
+| `../server/docs/data-model.md` §4·§6 | 시간 규칙, 알림 종류 |
+| `README.md` | 세팅, 명령, 현재 상태 |
+
+코드를 바꾸면 해당 문서 절도 같이 고친다(설계와 코드가 어긋나면 문서를 코드에 맞춘다).
+
+## 작업 규칙 (사용자와 합의된 것)
+
+- 답변은 **한국어**. 설명은 순서대로, 짧게. 명령은 그대로 복사해 실행할 수 있게 코드 블록으로.
+- 브랜치·커밋: 작업은 `step<N>-<주제>` 브랜치에서 한다. `make test`가 초록이면 **Claude가 커밋하고 푸시한다**(논리 단위마다 하나). `main`에 직접 푸시하지 않는다. PR을 열고 CI를 보고 머지하는 것은 사용자가 하되, 부탁하면 Claude가 PR을 열거나 머지된 브랜치를 지운다. 커밋 메시지는 영어 한 줄, 명령형(`Add …`, `Fix …`). **`Co-Authored-By`·`Claude-Session` 등 AI 트레일러는 커밋에도 PR 본문에도 넣지 않는다.** AI 사용 공개는 README처럼 과제가 요구하는 자리에만.
+- **절대 커밋하지 않는다**: `*.xcodeproj`(XcodeGen이 만든다), `DerivedData/`, `xcuserdata/`, APNs 키(`*.p8`), 프로비저닝 프로파일, 서명 관련 값, 세션 토큰·로그인 코드가 들어간 픽스처. 전부 `.gitignore`에 둔다. 픽스처는 본인 데이터에서 토큰·코드를 지운 것만.
+- 토큰·세션·로그인 코드·다른 학생 로그인은 로그·문서·채팅에 절대 남기지 않는다. 사용자에게 출력 붙여넣기를 부탁할 때는 **어느 값을 지우고 보내야 하는지 매번 명시**한다.
+- 실기기 서명·실행, Apple Developer 포털, App Store Connect는 사용자가 Xcode·브라우저에서 직접 한다. Claude는 시뮬레이터까지.
+- 코드는 엄격하게: 순수 함수(격자 레이아웃, 시간 규칙, 검증)는 Swift Testing 테이블 테스트, 네트워크는 가짜 `ClientTransport`와 픽스처, UI는 스모크 1개. 오류 문구에 토큰이 들어가지 않게.
+- 의존성은 Apple의 `swift-openapi-generator`·`swift-openapi-runtime`·`swift-openapi-urlsession` 세 개뿐. 다른 패키지를 넣고 싶으면 먼저 묻는다.
+
+## 명령
+
+```sh
+brew install xcodegen                # 한 번
+make spec        # ../server/api/openapi.yaml → Packages/APIClient (서버 커밋 기록)
+make generate    # xcodegen generate → SlotRemind.xcodeproj
+make build       # xcodebuild build, iPhone 16 시뮬레이터
+make test        # xcodebuild test  (단위 + UI 스모크)
+make lint        # swift format lint --recursive SlotRemind SlotRemindTests Packages
+open SlotRemind.xcodeproj            # 실기기·서명은 여기서(사용자)
+xcrun simctl list devices available  # 시뮬레이터 목록
+xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드 시험
+```
+
+- 시뮬레이터 대상은 `iPhone 16`(일반)과 `iPhone SE (3rd generation)`(375pt 폭 확인용) 둘을 쓴다.
+- 운영 서버 주소는 `Info.plist`의 `API_BASE_URL`(xcconfig: Debug·Release). 로컬 서버(`../server`, `make db-up && ./bin/slotreminder serve`)에 붙일 때만 `http://localhost:8080/v1` + Debug 전용 ATS 예외.
+- CI(`.github/workflows/ci.yml`)는 PR에서만 돈다(macOS 분 10배). 푸시 뒤 PR을 열어 Actions를 확인한다.
+
+## 코드 규칙
+
+- 의존 방향: `Features` → `Services`·`Model` → `APIClient`. 뷰는 생성 타입(`Components.Schemas.*`)을 직접 쓰지 않고 `Model` 타입으로 변환해 받는다.
+- `@Observable` + `@MainActor` 모델, Swift 6 strict concurrency. 네트워크·파일은 `Services`의 actor/async 함수에서만.
+- 세션 토큰·`install_id`는 Keychain(`SessionStore`)에만. `UserDefaults`에 비밀을 넣지 않는다.
+- 401은 `AuthMiddleware` 한 곳에서 잡아 `signedOut`으로 보낸다. 화면마다 처리하지 않는다.
+- 시각: API는 UTC `Date`, 표시·날짜 묶기는 `TimeZone.current`, 주는 항상 월요일 시작. 포맷은 `FormatStyle`만(손 포맷 금지). 규칙은 `docs/app-ios.md` §5.4.
+- 문자열: 영어 문장을 키로 `Text("…", comment:)` / `String(localized:)`, 연결 금지, 복수는 String Catalog. 새 언어는 카탈로그 열 추가 + 서버 `Locale` 짝(§8).
+- 설정 저장은 `updateNotificationSettings`에 **전체 객체**를 보낸다(서버는 빠진 불리언을 false로 본다).
+- `registerDevice`는 로그인 뒤·포그라운드마다·토큰 변경 때, `push_env`는 `#if DEBUG ? sandbox : production`.
+- 새 API 사용: `make spec`으로 스펙을 맞추고 → 생성 타입을 `Model`로 변환 → 뷰모델 + 테스트.
+
+## 현재 상태 (자세한 건 README.md)
+
+`docs/app-ios.md` §11의 1단계(골격) 전. 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).

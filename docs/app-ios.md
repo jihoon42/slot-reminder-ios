@@ -1,0 +1,201 @@
+# SlotRemind iOS — 앱 설계 v0.1
+
+작성일: 2026-09-15 · 서버 API 기준: `slot-reminder-server` `api/openapi.yaml` 0.1.0(35개 operation) · 서버 설계는 `../server/docs/architecture.md`, 데이터 규칙은 `../server/docs/data-model.md`. 이 문서는 iOS 앱 저장소(`jihoon42/slot-reminder-ios`)의 설계 원천이고, 코드가 설계와 어긋나면 이 문서를 코드에 맞춘다. 작업 규칙은 `CLAUDE.md`.
+
+## 1. 목표와 범위
+
+42 인트라의 평가·슬롯을 개인 시간표 옆에 놓고 리마인더를 받는 앱. 서버(`https://api.slotremind.com/v1`)가 42를 미러링·알림 계획을 끝내 두므로, 앱은 **보여 주고, 시간표를 편집하고, 푸시를 받는** 얇은 클라이언트다. 42 쪽 쓰기(슬롯 열기·닫기)는 하지 않는다(서버 결정 §12).
+
+| 버전 | 들어가는 것 | 안 들어가는 것 |
+|---|---|---|
+| **v1** | 42 로그인, 주간 격자(수업+평가+슬롯 창+일정), 다가오는 목록, 평가·슬롯 창 상세(충돌 표시), 시간표 세트·수업 편집, 개인 일정 편집, 알림 설정, 알림 이력, ICS 피드 URL, 푸시 수신·딥링크, 계정 삭제, 데모 로그인(심사용), 언어 en·ko·fr | 위젯, 라이브 액티비티, universal link, 42 쓰기, 오프라인 편집 |
+| v1.1 | WidgetKit 위젯(다음 평가·오늘), universal link(`APP_RETURN_URL`), pt 및 캠퍼스 언어 추가, 3일 보기 | |
+| 나중 | Android(Kotlin), 시간표 스크린샷 AI 입력, 42 쓰기 | |
+
+첫 실기기는 iPhone 12 mini(5.4", 375×812pt) — **가장 좁은 화면을 기준으로 설계**한다. 그 위에서 읽히면 큰 화면은 저절로 된다.
+
+## 2. 결정
+
+| 항목 | 결정 | 이유 |
+|---|---|---|
+| 최소 iOS | **17.0** | `@Observable`, `NavigationStack`, String Catalog, `ASWebAuthenticationSession` 커스텀 스킴 콜백이 전부 안정. 12 mini도 지원 |
+| 언어·동시성 | Swift 6 언어 모드, strict concurrency complete | 작을 때 켜 두는 게 싸다. 생성 클라이언트는 `Sendable` |
+| UI | SwiftUI 전용, UIKit은 `UIApplicationDelegateAdaptor`(APNs 토큰)와 공유 시트 정도 | 화면 수가 적고 격자도 SwiftUI `Canvas`/`GeometryReader`로 충분 |
+| 상태 | `@Observable` 모델 + 환경 주입. 화면마다 얇은 뷰모델, 순수 계산은 구조체 함수 | 테스트는 뷰모델·순수 함수만 돌린다 |
+| API 클라이언트 | Apple **swift-openapi-generator** + `swift-openapi-urlsession`. 로컬 패키지 `Packages/APIClient`에서 SwiftPM 빌드 플러그인으로 생성 | 스펙 한 벌에서 서버·앱이 같이 나온다(서버 §12). 생성물은 커밋하지 않고 빌드 때 만든다 |
+| 스펙 동기화 | `scripts/sync-spec.sh`가 `../server/api/openapi.yaml`을 `Packages/APIClient/Sources/APIClient/openapi.yaml`로 복사하고 서버 커밋 해시를 `openapi.commit`에 적는다 | 폴더가 `GS-Hackathon/server`·`GS-Hackathon/ios` 형제라 상대 경로가 고정 |
+| 프로젝트 파일 | **XcodeGen** `project.yml` → `make generate`. `*.xcodeproj`는 커밋하지 않는다 | Claude Code가 `xcodebuild`로 빌드·테스트까지 돌릴 수 있고, 프로젝트 파일 diff 소음이 없다 |
+| 의존성 | Apple의 swift-openapi 3종 외 **서드파티 없음** | 서버와 같은 원칙. Keychain·URLSession·UserNotifications는 시스템 API로 |
+| 로그인 | `ASWebAuthenticationSession(url: /auth/login?platform=ios, callbackURLScheme: "slotreminder")` → `slotreminder://auth?code=` → `exchangeLoginCode` | 서버가 그 흐름으로 만들어져 있다(서버 §5.1). universal link는 v1.1(Associated Domains는 유료 계정) |
+| 세션 저장 | `session_token`·`install_id`는 Keychain(`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) | 재설치 후에도 같은 `install_id`를 쓰면 서버의 기기 upsert 규칙(§5.4)과 맞는다 |
+| 로컬 저장 | SwiftData·CoreData 없음. 마지막 아젠다 JSON을 Application Support에 캐시 | 서버가 진실이고 아젠다는 호출 하나. 위젯이 생기면 App Group 컨테이너로 옮긴다(경로 한 줄) |
+| 시간대 | API는 UTC. 표시는 **기기 현재 시간대**. 기기 시간대 ≠ `user.timezone`이면 배너로 알리고 한 번에 서버 값을 바꾼다(`updateMe`) | 서버는 `user.timezone`으로 시간표를 펼치고 알림 시각을 정한다(data-model §4) — 둘이 다르면 격자와 알림이 어긋난다 |
+| 주 시작 | 항상 **월요일**(ISO) | 시간표 칸이 `weekday 1=월`이고 42 평가 리듬도 주 단위. 로케일 첫 요일을 따르지 않는다 |
+| 다국어 | String Catalog, 개발 언어 **en**, v1 출하 en·ko·fr | §8 |
+| 테스트 | Swift Testing + 가짜 `ClientTransport` + 실서버 응답 픽스처, XCUITest는 스모크 1개 | §9 |
+| 앱 이름·번들 | 표시 이름 `SlotRemind`, 번들 id `com.slotremind.app`, URL 스킴 `slotreminder` | 도메인과 같은 브랜드. "42"는 이름·아이콘에 넣지 않는다(상표) |
+
+## 3. 저장소와 구조
+
+```
+ios/
+  CLAUDE.md                     작업 규칙
+  README.md                     세팅·명령
+  docs/app-ios.md               이 문서
+  project.yml                   XcodeGen
+  Makefile                      generate / build / test / spec / lint
+  SlotRemind/
+    App/                        SlotRemindApp, AppDelegate(APNs), AppModel, Router
+    Features/
+      Auth/                     LoginView, DemoLoginView, LoginViewModel
+      Week/                     WeekView, WeekGrid, WeekLayout(순수), DayColumn
+      Upcoming/                 UpcomingView
+      Detail/                   EvaluationDetailView, SlotWindowDetailView
+      Timetable/                TimetableListView, TimetableItemEditor, CellEditor
+      Events/                   EventEditor
+      Settings/                 SettingsView, LeadsPicker, QuietHoursPicker, FeedsView
+      Notifications/            NotificationHistoryView
+    Services/                   SessionStore(Keychain), PushRegistrar, SyncCoordinator, AgendaCache, LocaleSync
+    Model/                      도메인 타입(생성 타입 → 화면용 변환), TimeRules
+    Resources/                  Localizable.xcstrings, Assets.xcassets
+  SlotRemindTests/              Swift Testing
+  SlotRemindUITests/            스모크 1개
+  Packages/APIClient/
+    Package.swift               swift-openapi-generator 플러그인, urlsession 트랜스포트
+    Sources/APIClient/
+      openapi.yaml              서버 스펙 사본(sync-spec.sh)
+      openapi.commit            복사한 서버 커밋
+      openapi-generator-config.yaml   generate: [types, client]
+      AuthMiddleware.swift      Bearer 헤더, 401 → SessionExpired
+      APIClient.swift           baseURL·미들웨어를 묶은 팩토리
+  scripts/sync-spec.sh
+  .github/workflows/ci.yml
+```
+
+의존 방향: `Features` → `Services`·`Model` → `APIClient`. 뷰는 생성 타입(`Components.Schemas.*`)을 직접 들고 있지 않고 `Model`의 타입으로 변환해 받는다(스펙이 바뀌어도 화면 코드가 흔들리지 않게).
+
+## 4. 화면과 흐름
+
+탭 4개: **주간 · 다가오는 · 시간표 · 설정**. 알림 이력은 주간 탭 툴바의 종 아이콘. 모든 화면은 375pt 폭에서 먼저 그린다.
+
+| 화면 | 내용 | API |
+|---|---|---|
+| 로그인 | 앱 설명 한 줄, "42로 로그인" 버튼, 하단에 작은 "심사용 로그인"(코드 입력 시트). 오류 `access_denied`(거부)·`intra_denied`·`intra_unavailable`·`internal`은 문구로 매핑 | `startLogin`(브라우저), `exchangeLoginCode`, `demoLogin` |
+| 주간 | 월~일 7열 × 시간 행 격자(§7). 위: 주 이동(스와이프·화살표·"오늘"), 동기화 상태 줄(`last_sync_at`, 일시정지 배너). 블록 탭 → 상세 시트. 빈 칸 길게 누르기 → 일정/수업 추가 메뉴 | `getAgenda(from,to)` — 현재 주 ± 1주를 미리 받는다(3주 ≤ 62일) |
+| 다가오는 | 오늘부터 14일의 평가·슬롯 창·일정을 날짜별 목록으로, 각 줄에 남은 시간과 충돌 배지 | 같은 아젠다 캐시 |
+| 평가 상세 | 프로젝트명, 역할(평가자/피평가자), 시각(현지)·길이, 팀·상대 로그인(`corrector_login`이 null이면 "비공개"), 상태, 충돌 목록(수업·일정), "인트라 프로젝트 열기"(`https://projects.intra.42.fr/projects/<slug>`) | 아젠다 항목 |
+| 슬롯 창 상세 | 시각·길이(청크 수 × 15분), 충돌 목록, "인트라 슬롯 페이지 열기"(`https://profile.intra.42.fr/slots`) — 읽기 전용임을 한 줄로 | 아젠다 항목 |
+| 시간표 | 세트 목록(이름·유효기간) → 세트의 수업 목록 → 수업 편집(제목·색·장소·메모·칸 1~14개: 요일·시작·끝 15분 단위). 409 `overlap`은 겹치는 칸에 인라인 오류 | `listTimetables`, `createTimetable`, `updateTimetable`, `deleteTimetable`, `createTimetableItem`, `replaceTimetableItem`, `deleteTimetableItem` |
+| 일정 편집 | 제목·시작·끝·종일·장소·메모·색. 종일이면 현지 자정으로 맞춰 보낸다 | `createEvent`, `updateEvent`, `deleteEvent` |
+| 설정 | 평가 리마인더 리드(다중 선택: 1일·2시간·1시간·30분·15분 + 직접 입력), 슬롯 리드, 토글 3개(생성·취소·충돌), 일일 요약 시각, 조용한 시간, 알림 언어(§8), 시간대(기기 vs 서버), 피드, 계정(로그인 정보·로그아웃·**계정 삭제**), 정보(버전) | `getNotificationSettings`, `updateNotificationSettings`(**PUT 전체 객체**), `updateMe`, `logout`, `deleteMe` |
+| 피드 | 목록, 만들기(포함 항목 4개 토글) → URL은 **한 번만** 보여 준다: "복사", "캘린더에 구독"(`https`→`webcal` 스킴으로 열면 iOS가 구독을 묻는다), 폐기 | `listFeeds`, `createFeed`, `revokeFeed` |
+| 알림 이력 | 종류 아이콘·제목·본문·예정 시각·상태, `next_offset` 페이지네이션, 탭 → 딥링크 | `listNotifications` |
+
+딥링크(`Router`): 푸시 `data.evaluation_id` → 평가 상세, `slotreminder://auth?code=…` → 로그인 완료. 평가 상세는 캐시에서 찾고, 없으면 `listEvaluations(from: begin-1일, to: begin+1일)`로 받는다(§12-1).
+
+## 5. 핵심 흐름
+
+### 5.1 세션 상태 기계(`SessionStore`)
+
+```
+signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)──▶ signedIn(user)
+   ▲                             │ 실패/취소                        │ 401, expires_at 경과, logout, deleteMe
+   └─────────────────────────────┴───────────────────────────────────┘
+```
+
+- `signedIn`에 들어갈 때: Keychain에 토큰 저장 → `getMe` → `registerDevice` → `LocaleSync`(§8) → 아젠다 로드.
+- 401은 `AuthMiddleware`가 한 곳에서 잡아 `signedOut(reason: expired)`로 보낸다. 화면마다 401을 다루지 않는다.
+- `getSyncStatus.paused_reason == token_invalid`(또는 `requestSync` 409 `sync_paused`)면 주간 화면에 "42 로그인이 만료됐어요 — 다시 로그인" 배너. 다시 로그인하면 서버가 토큰을 새로 저장하고 일시정지를 푼다.
+- 데모 세션(`user.is_demo`)은 동기화 상태를 묻지 않는다(서버가 404를 준다).
+
+### 5.2 포그라운드 동기화(`SyncCoordinator`)
+
+`scenePhase == .active`마다: `requestSync`(서버가 60초 안에 돌았으면 `requested:false`) → 1.5초 뒤 `getAgenda`(현재 주 ± 1주) → 캐시 갱신 → `registerDevice`(현재 권한 상태·시간대). 당겨서 새로고침도 같은 경로. 응답 실패 시 캐시를 그대로 보여 주고 상태 줄에 "오프라인 · 마지막 갱신 …".
+
+### 5.3 기기 등록과 푸시(`PushRegistrar`)
+
+1. 권한은 **첫 아젠다가 보인 뒤** 한 번 설명 화면과 함께 묻는다(첫 실행 즉시 묻지 않는다).
+2. `UIApplication.registerForRemoteNotifications()` → 토큰(hex) → `registerDevice(installId, {platform: ios, push_token, push_env, push_enabled, app_version, os_version, timezone})`.
+3. `push_env`: `#if DEBUG` → `sandbox`, 아니면 `production`(TestFlight·App Store는 production 게이트웨이).
+4. 권한이 없거나 거부돼도 `push_enabled:false`로 등록한다 — 서버가 앱 내 이력만 남긴다.
+5. 로그아웃·계정 삭제 전에 `unregisterDevice`.
+6. 푸시 탭 → `Router`가 `data`로 이동. 포그라운드 수신은 배너로 보여 주고(`.banner`) 이력을 갱신한다.
+
+### 5.4 시간 규칙(`TimeRules`)
+
+- 서버 시각은 전부 UTC `Date`. 표시·날짜 묶기·주 경계는 `TimeZone.current`.
+- 주 범위: 월요일 00:00(현지) ≤ t < 다음 월요일 00:00(현지)를 UTC로 바꿔 `from`·`to`에 넣는다.
+- 종일 일정은 현지 자정~자정으로 보낸다(서버가 검증). 자정을 넘는 일정·평가는 격자에서 날짜별로 잘라 그린다.
+- 시간표 `valid_from/valid_to`는 스펙상 `date`라 생성 타입이 `String`("YYYY-MM-DD") — `Model`에서 현지 날짜로 변환한다.
+- 상대 표현("2시간 뒤")은 `Date.RelativeFormatStyle`, 절대 표현은 `Date.FormatStyle` — 손으로 포맷하지 않는다.
+
+### 5.5 오류 매핑
+
+`Error.code` → 사용자 문구: `validation`(필드별 `details`를 그 필드 아래에), `unauthorized`(세션 만료 → 로그인), `not_found`(목록 새로고침), `overlap`(겹치는 칸 표시), `sync_paused`(재로그인 배너), `demo_disabled`, `rate_limited`·`internal`("잠시 뒤 다시"). 네트워크 오류는 캐시 유지 + 상태 줄. 오류 문구에 토큰·코드가 들어가지 않게 한다.
+
+## 6. 데이터 계층
+
+- `APIClient` 패키지: `Client(serverURL: https://api.slotremind.com/v1, transport: URLSessionTransport(), middlewares: [AuthMiddleware])`. 서버 URL은 `Info.plist`의 `API_BASE_URL`(xcconfig로 Debug/Release 분리; 로컬 서버는 `http://localhost:8080/v1` + ATS 예외는 Debug 전용).
+- `AppModel`(`@Observable`, `@MainActor`): `session`, `user`, `agenda[weekStart]`, `syncStatus`, `settings`. 화면은 여기서 읽고, 쓰기는 `Services`를 통해 한다.
+- `AgendaCache`: 주 시작 날짜를 키로 JSON 파일 저장(`Codable` 생성 타입 그대로). 앱 시작 시 현재 주를 캐시에서 먼저 그리고 네트워크로 갱신.
+- 생성 타입 `Components.Schemas.AgendaItem`은 `oneOf` + discriminator라 `.class(…)`, `.event(…)`, `.evaluation(…)`, `.slot_window(…)` enum으로 나온다 → `Model.AgendaItem`으로 변환.
+
+## 7. 주간 격자 레이아웃(`WeekLayout`, 순수 함수)
+
+- 입력: 아젠다 항목 배열, 주 시작, 시간대. 출력: 열(요일)별 블록 `[Block(x-lane, y-start, y-end, kind, item)]`.
+- 시간 축: 기본 08:00–22:00, 항목이 범위를 벗어나면 그 시각까지 늘린다(자정 넘김은 다음 열로). 1분 = 1pt(60pt/시간), 15분 눈금.
+- 열 폭: `(폭 − 시간 거터 34pt) / 7` ≈ 48pt(375pt 기준). 블록 텍스트는 11pt 2줄 말줄임.
+- 겹침: 같은 열에서 시간이 겹치는 블록은 구간 분할(interval partitioning) 그리디로 lane을 배정해 나란히 그린다. 수업(시간표)은 서로 겹칠 수 없으니(서버 EXCLUDE) 겹침은 "수업 vs 평가/슬롯/일정" 조합에서만 생긴다 — 그때 42 항목을 위에, 충돌 배지(⚠)를 붙인다.
+- 종류별 모양: 수업 = 항목 색(없으면 회색) 채움, 평가 = 강조색 채움 + 역할 글자(평가/피평가), 슬롯 창 = 빗금 테두리(예약되지 않은 "열린 시간"), 일정 = 항목 색 테두리. 취소된 평가는 아젠다에 오지 않는다(이력에서 본다).
+- 종일 일정은 격자 위 "종일" 띠.
+- 테스트: 겹침 lane 배정, 자정 넘김 분할, DST 없는 Asia/Seoul과 있는 Europe/Paris 둘 다.
+
+## 8. 다국어
+
+- **String Catalog(`Localizable.xcstrings`) 하나, 개발 언어 en.** 코드는 영어 문장을 키로 쓴다(`Text("Week", comment: "Tab title")`, `String(localized:)`) — 번역의 원문이 늘 영어라 어떤 언어를 붙여도 출발점이 같다. 한국어 UI는 en과 함께 v1의 1급 언어다(사용자가 직접 검수).
+- v1 출하: **en, ko, fr**(셋 다 사용자가 검수 가능). pt는 서버 알림이 이미 지원하므로 캠퍼스 검수자가 생기는 대로 v1.1에. 그다음 es·de·ja 등 42 캠퍼스 언어는 같은 절차로 늘린다.
+- 언어 추가 절차(짝으로 한다): ① 앱 — 카탈로그에 언어 열 추가 → AI 초벌 → 그 캠퍼스 42 학생 검수(42 Slack) → 12 mini 스크린샷 점검 ② 서버 — `Locale` enum + `internal/i18n` 카탈로그 + placeholder parity 테스트(스펙 범프) ③ App Store 메타데이터. 앱에만 있고 서버에 없는 언어는 알림이 서버 `locale`로 나간다(허용, 임시).
+- 앱 언어는 iOS 앱별 언어 설정을 따른다(설정 → SlotRemind → 언어). 앱 안에 언어 선택기를 두지 않는다.
+- `LocaleSync`: 로그인·포그라운드 때 `Locale.preferredLanguages`의 첫 언어를 서버 enum(`ko,en,fr,pt`)에 맞춰 보고 `user.locale`과 다르면 `updateMe(locale:)`. 설정 화면의 "알림 언어"는 그 결과를 보여 주기만 한다.
+- 규칙: 문자열 연결 금지(인자는 보간·`comment`로), 복수는 카탈로그 plural, 날짜·숫자는 FormatStyle, 텍스트 +40%(독일어) 여유 — 격자 밖 화면은 Dynamic Type 접근성 크기까지, 격자는 최소 10pt 2줄. Xcode 스킴의 "Double-Length Pseudolanguage"로 점검.
+
+## 9. 테스트 전략과 CI
+
+- 단위(Swift Testing): `WeekLayout`, `TimeRules`(주 경계·종일·자정 넘김·DST), `AgendaCache` 왕복, `SessionStore`(가짜 Keychain, 상태 전이), `AuthMiddleware`(헤더·401), 시간표 칸 검증(끝>시작, 15분 스냅, 최대 14개), 설정 매핑(리드 중복 제거·정렬, 조용한 시간 자정 넘김), `LocaleSync` 매핑.
+- 통합: 가짜 `ClientTransport`가 픽스처 JSON(운영 서버에서 받은 본인 데이터, 토큰 제거)을 돌려준다. 뷰모델은 이걸로 돈다.
+- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행 → 로그인 화면 → 데모 로그인(가짜 트랜스포트) → 주간 격자에 블록이 보인다.
+- 수동: 시뮬레이터에서 운영 서버 실제 로그인(`ASWebAuthenticationSession`은 시뮬레이터에서 동작), 실기기에서 푸시.
+- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 테스트는 2분 안에.
+
+## 10. Apple 계정·키 — 무엇이 언제 필요한가
+
+| 필요한 것 | 무료 Apple ID(개인 팀) | Apple Developer Program($99/년) |
+|---|---|---|
+| 시뮬레이터 빌드·테스트, 운영 서버 실제 로그인 | 됨 | 됨 |
+| 실기기 설치 | 됨(7일마다 재서명, 앱 3개 한도) | 됨 |
+| 푸시(APNs) 실기기 수신, `.p8` 키 | **안 됨** | 됨 → 서버 `.env`의 `APNS_KEY_P8`·`APNS_KEY_ID`·`APNS_TEAM_ID`·`APNS_BUNDLE_ID` |
+| TestFlight, App Store, Associated Domains(universal link), App Groups(위젯) | 안 됨 | 됨 |
+
+즉 §11의 1~5단계는 무료 계정으로 끝까지 가고, 6단계(푸시)부터 유료 계정이 필요하다. 푸시 처리 코드는 그 전에 `xcrun simctl push <udid> com.slotremind.app payload.json`으로 시뮬레이터에 페이로드를 넣어 검증한다.
+
+## 11. 구현 순서
+
+서버 §13처럼 단계마다 브랜치 `step<N>-<주제>`, 끝나면 이 절의 체크와 `README.md` 상태를 갱신한다.
+
+1. **골격** — `project.yml`, 앱 타깃(iOS 17, Swift 6), `Packages/APIClient`(생성 플러그인, `sync-spec.sh`, `AuthMiddleware`), 빈 탭 4개, `Makefile`, CI. 완료 기준: `make test` 초록, CI 초록, 시뮬레이터에서 실행.
+2. **세션·로그인** — `SessionStore`, 로그인 화면, `ASWebAuthenticationSession` → `exchangeLoginCode` → `getMe`, 로그아웃, 데모 로그인, 401 처리. 완료 기준: 시뮬레이터에서 운영 서버로 실제 42 로그인 → 내 로그인·캠퍼스가 보인다. 테스트: 상태 전이·미들웨어.
+3. **주간·다가오는** — `getAgenda` 3주 로드, `WeekLayout`, 격자·목록·상세 시트, 포그라운드 동기화, 캐시, 상태 줄·일시정지 배너, 시간대 배너. 완료 기준: 본인 계정의 열린 슬롯 창이 격자에 빗금 블록으로 보이고, 당겨서 새로고침이 `requested:true/false`를 반영한다. 375pt 폭(iPhone SE 시뮬레이터)에서 읽힌다.
+4. **시간표·일정 편집** — 세트·수업·칸 편집, 409 인라인 오류, 일정 편집, 격자에 즉시 반영. 완료 기준: 수업 하나를 넣으면 다음 주간 로드에서 `class` 블록이 나오고, 겹치는 칸은 409 문구가 그 칸에 뜬다.
+5. **설정·이력·피드** — 설정 왕복(PUT 전체), 알림 이력 페이지네이션, 피드 생성 → URL 1회 표시 → `webcal` 구독, 폐기, 계정 삭제. 완료 기준: 아이폰 캘린더에 피드가 구독되고 슬롯 창이 보인다(실기기 권장).
+6. **푸시** — (유료 계정·APNs 키·서버 `.env` 반영 뒤) 권한 설명 화면, 토큰 등록, 딥링크, 포그라운드 배너. 완료 기준: 슬롯 창 하나 열고 30분 전 리마인더가 실기기에 도착, 탭하면 상세로 간다. 그 전에 `simctl push`로 페이로드 처리 테스트.
+7. **마무리** — ko·en·fr 검수(Pseudolanguage 포함), 다크 모드, Dynamic Type, VoiceOver 라벨, 12 mini 실기기 점검, 개인정보 처리방침 페이지(§12-3), 데모 계정 시드·`DEMO_ENABLED`(서버 런북 §8), 스크린샷, TestFlight.
+8. **심사·출시** — App Store Connect, 리뷰 노트에 데모 코드, 계정 삭제 경로 명시. universal link와 위젯은 v1.1.
+
+## 12. 열린 문제
+
+1. **평가 단건 조회 API 없음** — 푸시 딥링크가 `evaluation_id`만 들고 오는데 `GET /me/evaluations/{id}`가 없다. v1은 범위 조회로 우회(§4)하고, 6단계 전에 서버에 단건 엔드포인트를 추가할지 결정(스펙 범프, 작은 PR).
+2. **universal link** — `APP_RETURN_URL`을 `https://api.slotremind.com/app/auth`로 바꾸려면 Caddy가 `/.well-known/apple-app-site-association`을 서빙해야 한다(서버 `deploy/Caddyfile` 한 블록). Associated Domains는 유료 계정. v1.1.
+3. **개인정보 처리방침 URL** — App Store 필수. `https://slotremind.com/privacy` 정적 페이지를 VM의 Caddy로 서빙(apex A 레코드 추가 + Caddyfile 블록) 또는 GitHub Pages. 7단계 전에 결정.
+4. **위젯의 데이터 공유** — App Group이 유료 계정 항목이라 v1.1에서 캐시 경로를 App Group으로 옮긴다.
+5. **iPhone 12 mini 상태** — 방전된 채 오래 둔 기기라 부팅·iOS 업데이트 확인이 먼저. 안 되면 최신 공기계(예정)로.
+6. **취소된 평가 표시** — 아젠다는 취소를 뺀다. 다가오는 목록에서 "최근 취소됨"을 알림 이력에서 끌어와 보여 줄지(v1.1).
