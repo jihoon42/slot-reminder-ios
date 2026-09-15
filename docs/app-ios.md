@@ -44,6 +44,8 @@ ios/
   docs/app-ios.md               이 문서
   project.yml                   XcodeGen
   Makefile                      generate / build / test / spec / lint
+  Config/                       Debug.xcconfig·Release.xcconfig(API_BASE_URL), Local.xcconfig(서명 팀, 커밋하지 않음)
+  .swift-format                 swift-format 스타일(make lint / make format)
   SlotRemind/
     App/                        SlotRemindApp, AppDelegate(APNs), AppModel, Router
     Features/
@@ -55,7 +57,7 @@ ios/
       Events/                   EventEditor
       Settings/                 SettingsView, LeadsPicker, QuietHoursPicker, FeedsView
       Notifications/            NotificationHistoryView
-    Services/                   SessionStore(Keychain), PushRegistrar, SyncCoordinator, AgendaCache, LocaleSync
+    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SessionStore(Keychain), PushRegistrar, SyncCoordinator, AgendaCache, LocaleSync
     Model/                      도메인 타입(생성 타입 → 화면용 변환), TimeRules
     Resources/                  Localizable.xcstrings, Assets.xcassets
   SlotRemindTests/              Swift Testing
@@ -165,7 +167,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 - 통합: 가짜 `ClientTransport`가 픽스처 JSON(운영 서버에서 받은 본인 데이터, 토큰 제거)을 돌려준다. 뷰모델은 이걸로 돈다.
 - UI 스모크(XCUITest 1개): `-uiTesting`으로 실행 → 로그인 화면 → 데모 로그인(가짜 트랜스포트) → 주간 격자에 블록이 보인다.
 - 수동: 시뮬레이터에서 운영 서버 실제 로그인(`ASWebAuthenticationSession`은 시뮬레이터에서 동작), 실기기에서 푸시.
-- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 테스트는 2분 안에.
+- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 테스트는 2분 안에.
 
 ## 10. Apple 계정·키 — 무엇이 언제 필요한가
 
