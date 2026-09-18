@@ -1,7 +1,44 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ (%@)" : {
+      "comment" : "App version followed by the build number in parentheses",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "About" : {
+      "comment" : "Settings section: version and server"
+    },
+    "Coming soon." : {
+      "comment" : "Placeholder for a screen that is not built yet"
+    },
+    "Not configured" : {
+      "comment" : "Shown when API_BASE_URL is missing or invalid"
+    },
+    "Server" : {
+      "comment" : "Settings row: API server address"
+    },
+    "Settings" : {
+      "comment" : "Tab title: notification and account settings"
+    },
+    "Timetable" : {
+      "comment" : "Tab title: weekly class timetables"
+    },
+    "Upcoming" : {
+      "comment" : "Tab title: the next 14 days as a list"
+    },
+    "Version" : {
+      "comment" : "Settings row: app version"
+    },
+    "Week" : {
+      "comment" : "Tab title: the weekly grid"
+    }
   },
   "version" : "1.0"
 }
