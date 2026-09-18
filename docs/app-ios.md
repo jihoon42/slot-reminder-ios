@@ -47,9 +47,9 @@ ios/
   Config/                       Debug.xcconfig·Release.xcconfig(API_BASE_URL), Local.xcconfig(서명 팀, 커밋하지 않음)
   .swift-format                 swift-format 스타일(make lint / make format)
   SlotRemind/
-    App/                        SlotRemindApp, AppDelegate(APNs), AppModel, Router
+    App/                        SlotRemindApp, AppDependencies(조립: 운영 서비스 또는 -uiTesting 대역), RootView(로그인 게이트), MainTabView, AppDelegate(APNs), AppModel, Router
     Features/
-      Auth/                     LoginView, DemoLoginView, LoginViewModel
+      Auth/                     LoginView, DemoLoginView(심사용 코드 시트) — 흐름은 SessionStore가 가진다
       Week/                     WeekView, WeekGrid, WeekLayout(순수), DayColumn
       Upcoming/                 UpcomingView
       Detail/                   EvaluationDetailView, SlotWindowDetailView
@@ -57,8 +57,8 @@ ios/
       Events/                   EventEditor
       Settings/                 SettingsView, LeadsPicker, QuietHoursPicker, FeedsView
       Notifications/            NotificationHistoryView
-    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SessionStore(Keychain), PushRegistrar, SyncCoordinator, AgendaCache, LocaleSync
-    Model/                      도메인 타입(생성 타입 → 화면용 변환), TimeRules
+    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SecretStore(KeychainStore·InMemorySecretStore), SessionVault(토큰·install_id, 401 신호), SessionStore(상태 기계), UserProfileCache(UserDefaults의 프로필), UITestTransport(-uiTesting 가짜 서버), PushRegistrar, SyncCoordinator, AgendaCache, LocaleSync
+    Model/                      User·ServerLocale, SessionState, APIFailure(§5.5), LoginError, LoginLink(로그인 URL·콜백 파싱), 이후 도메인 타입, TimeRules
     Resources/                  Localizable.xcstrings, Assets.xcassets
   SlotRemindTests/              Swift Testing
   SlotRemindUITests/            스모크 1개
@@ -69,7 +69,8 @@ ios/
       openapi.commit            복사한 서버 커밋
       openapi-generator-config.yaml   generate: [types, client]
       AuthMiddleware.swift      Bearer 헤더, 401 → SessionExpired
-      APIClient.swift           baseURL·미들웨어를 묶은 팩토리
+      DateTranscoder.swift      RFC 3339를 소수점 초 유무와 관계없이 디코드(서버 Go의 time.Time 출력)
+      APIClient.swift           baseURL·미들웨어·트랜스코더를 묶은 팩토리
   scripts/sync-spec.sh
   .github/workflows/ci.yml
 ```
@@ -106,7 +107,10 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 ```
 
 - `signedIn`에 들어갈 때: Keychain에 토큰 저장 → `getMe` → `registerDevice` → `LocaleSync`(§8) → 아젠다 로드.
-- 401은 `AuthMiddleware`가 한 곳에서 잡아 `signedOut(reason: expired)`로 보낸다. 화면마다 401을 다루지 않는다.
+- 401은 `AuthMiddleware`가 한 곳에서 잡아 `signedOut(reason: expired)`로 보낸다. 화면마다 401을 다루지 않는다. 구현: 미들웨어의 401 핸들러가 `SessionVault`(actor, Keychain의 토큰·`install_id` 보관)의 `markExpired`를 부르고, 스토어는 금고의 `expirations` 스트림을 듣는다 — 스토어와 클라이언트가 생성 시점에 서로를 참조하지 않는다.
+- 앱 시작: Keychain에 만료 전 토큰이 있으면 `UserProfileCache`(UserDefaults, 비밀 아님)의 프로필로 바로 `signedIn`을 그리고 `getMe`로 갱신한다. 프로필 캐시가 없으면(재설치) `authenticating`으로 `getMe`를 기다리고, 실패하면 로그인 화면으로. `expires_at`이 지났으면 지우고 `signedOut(expired)`. 포그라운드마다 같은 `refresh()`.
+- 브라우저: `logInWith42`가 `/auth/login?platform=ios`를 `WebAuthenticationSession`으로 열고 `slotreminder://auth?code=`를 받아 `exchangeLoginCode`. 사용자가 브라우저를 닫으면 `signedOut(nil)`(문구 없음), `?error=`면 `LoginError`로 매핑. 같은 링크가 `onOpenURL`로 와도 같은 경로.
+- 로그아웃: `logout`은 최선 노력(401·오프라인이어도) → Keychain·프로필 캐시 삭제 → `signedOut(nil)`.
 - `getSyncStatus.paused_reason == token_invalid`(또는 `requestSync` 409 `sync_paused`)면 주간 화면에 "42 로그인이 만료됐어요 — 다시 로그인" 배너. 다시 로그인하면 서버가 토큰을 새로 저장하고 일시정지를 푼다.
 - 데모 세션(`user.is_demo`)은 동기화 상태를 묻지 않는다(서버가 404를 준다).
 
@@ -133,7 +137,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 
 ### 5.5 오류 매핑
 
-`Error.code` → 사용자 문구: `validation`(필드별 `details`를 그 필드 아래에), `unauthorized`(세션 만료 → 로그인), `not_found`(목록 새로고침), `overlap`(겹치는 칸 표시), `sync_paused`(재로그인 배너), `demo_disabled`, `rate_limited`·`internal`("잠시 뒤 다시"). 네트워크 오류는 캐시 유지 + 상태 줄. 오류 문구에 토큰·코드가 들어가지 않게 한다.
+`Error.code` → 사용자 문구: `validation`(필드별 `details`를 그 필드 아래에), `unauthorized`(세션 만료 → 로그인), `not_found`(목록 새로고침), `overlap`(겹치는 칸 표시), `sync_paused`(재로그인 배너), `demo_disabled`, `rate_limited`·`internal`("잠시 뒤 다시"). 네트워크 오류는 캐시 유지 + 상태 줄. 오류 문구에 토큰·코드가 들어가지 않게 한다. 구현: `Model/APIFailure`가 서버 `Error`·전송 오류·미문서화 상태를 한 enum으로 바꾸고 문구를 가진다(서버 `message`는 쓰지 않는다). 로그인 전용 오류(콜백 `?error=`, 코드 거부, 브라우저 실패)는 `LoginError`.
 
 ## 6. 데이터 계층
 
@@ -165,7 +169,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 
 - 단위(Swift Testing): `WeekLayout`, `TimeRules`(주 경계·종일·자정 넘김·DST), `AgendaCache` 왕복, `SessionStore`(가짜 Keychain, 상태 전이), `AuthMiddleware`(헤더·401), 시간표 칸 검증(끝>시작, 15분 스냅, 최대 14개), 설정 매핑(리드 중복 제거·정렬, 조용한 시간 자정 넘김), `LocaleSync` 매핑.
 - 통합: 가짜 `ClientTransport`가 픽스처 JSON(운영 서버에서 받은 본인 데이터, 토큰 제거)을 돌려준다. 뷰모델은 이걸로 돈다.
-- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행 → 로그인 화면 → 데모 로그인(가짜 트랜스포트) → 주간 격자에 블록이 보인다.
+- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행(Debug 전용 `UITestTransport`가 서버 역할, Keychain·UserDefaults는 메모리 대역) → 로그인 화면 → 심사용 로그인 → 탭 4개 → 설정에 로그인이 보인다 → 로그아웃. 3단계부터 주간 격자에 블록이 보이는지 추가.
 - 수동: 시뮬레이터에서 운영 서버 실제 로그인(`ASWebAuthenticationSession`은 시뮬레이터에서 동작), 실기기에서 푸시.
 - CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 테스트는 2분 안에.
 

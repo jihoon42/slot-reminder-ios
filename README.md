@@ -8,10 +8,10 @@
 | `CLAUDE.md` | Claude Code 세션용 작업 지침(규칙, 명령, 코드 관례) |
 | `project.yml` | XcodeGen 정의. `make generate`가 `SlotRemind.xcodeproj`와 `SlotRemind/Info.plist`를 만든다(둘 다 생성물, 커밋하지 않음). 테스트 타깃 둘의 Info.plist는 `GENERATE_INFOPLIST_FILE`로 빌드 때 Xcode가 만든다(없으면 서명 단계에서 실패) |
 | `Config/` | `Debug.xcconfig`·`Release.xcconfig`(`API_BASE_URL`), `Local.xcconfig.example`(실기기 서명 팀 → `Local.xcconfig`, 커밋하지 않음) |
-| `SlotRemind/` | 앱 소스 — `App`(진입점, 루트 탭 4개), `Features`(화면별 폴더), `Services`(`AppConfiguration` 등), `Model`(도메인 타입, 3단계부터), `Resources`(String Catalog, 에셋) |
-| `SlotRemindTests/` | Swift Testing 단위 테스트(순수 함수는 테이블 테스트) |
-| `SlotRemindUITests/` | XCUITest 스모크 1개 — 앱이 뜨고 탭 4개가 보인다 |
-| `Packages/APIClient/` | 서버 스펙 사본(`openapi.yaml`, 원본 서버 커밋은 `openapi.commit`)에서 swift-openapi-generator 플러그인이 **빌드 때** 클라이언트를 생성(생성물은 커밋하지 않음). `AuthMiddleware`(Bearer 헤더, 인증된 요청의 401 → `SessionExpiredError`), `APIClientFactory` |
+| `SlotRemind/` | 앱 소스 — `App`(진입점, `AppDependencies` 조립, `RootView` 로그인 게이트, 탭 4개), `Features`(`Auth`: 로그인·심사용 로그인, `Settings`: 계정·정보, 나머지는 자리만), `Services`(`AppConfiguration`, `SecretStore`/Keychain, `SessionVault`, `SessionStore`, `UserProfileCache`, Debug 전용 `UITestTransport`), `Model`(`User`, `SessionState`, `APIFailure`, `LoginError`, `LoginLink`), `Resources`(String Catalog, 에셋) |
+| `SlotRemindTests/` | Swift Testing 단위 테스트(순수 함수는 테이블 테스트). `Support/`의 가짜 `ClientTransport`와 `Fixtures/*.json`(스펙대로 손으로 쓴 응답; 실서버 캡처로 바꿀 때 토큰·코드는 지운다) |
+| `SlotRemindUITests/` | XCUITest 스모크 1개 — `-uiTesting`으로 실행해 로그인 화면 → 심사용 로그인(가짜 서버) → 탭 4개 → 로그아웃 |
+| `Packages/APIClient/` | 서버 스펙 사본(`openapi.yaml`, 원본 서버 커밋은 `openapi.commit`)에서 swift-openapi-generator 플러그인이 **빌드 때** 클라이언트를 생성(생성물은 커밋하지 않음). `AuthMiddleware`(Bearer 헤더, 인증된 요청의 401 → `SessionExpiredError`), `LenientISO8601DateTranscoder`(서버가 소수점 초를 붙이거나 안 붙이거나 디코드), `APIClientFactory` |
 | `scripts/sync-spec.sh` | `../server/api/openapi.yaml`을 패키지로 복사하고 서버 커밋 해시를 기록(`make spec`) |
 | `.github/workflows/ci.yml` | **PR에서만** 도는 CI(macOS 분은 10배) — xcodegen → swift-format lint → iPhone 16 시뮬레이터 테스트 |
 | `.swift-format` | 코드 스타일(들여쓰기 4, 120자, 강제 언래핑 금지) |
@@ -61,13 +61,28 @@ cd Packages/APIClient && swift build && swift test --disable-xctest
 
 `Config/Debug.xcconfig`·`Config/Release.xcconfig`의 `API_BASE_URL`이 `Info.plist`(`project.yml`의 `info.properties`)를 거쳐 `AppConfiguration.apiBaseURL`이 된다. xcconfig에서 `//`는 주석이라 `https:/$()/api.slotremind.com/v1`처럼 쓴다. 로컬 서버(`../server`: `make db-up && ./bin/slotreminder serve`)에 붙일 때는 Debug 값을 `http:/$()/localhost:8080/v1`로 바꾼다. 시뮬레이터에서 `localhost` 같은 비정규 호스트명은 ATS 대상이 아니라 예외 없이 붙는 것이 기대값이고, 막히면 그때 `project.yml`의 Info.plist에 `NSAppTransportSecurity`(`localhost` 예외)를 Debug 전용으로 넣는 방법을 정한다(Info.plist가 설정별로 나뉘지 않아 아직 미결).
 
+## 실제 로그인 확인(시뮬레이터)
+
+`make test`가 만든 앱을 그대로 올린다(Xcode에서 ⌘R 해도 같다):
+
+```sh
+xcrun simctl boot "iPhone 16" 2>/dev/null; open -a Simulator
+xcrun simctl install booted DerivedData/Build/Products/Debug-iphonesimulator/SlotRemind.app
+xcrun simctl launch booted com.slotremind.app
+```
+
+1. "Log in with 42" → iOS가 "SlotRemind"이 api.slotremind.com으로 로그인하려 한다는 창을 띄우면 계속 → 42 로그인·동의 → 앱으로 돌아오면 탭 4개.
+2. 설정 탭 → 계정 절에 로그인·이름·캠퍼스(스펙에 id만 있다)·시간대. "Log out" → 로그인 화면.
+3. 앱을 죽였다 켜면 로그인 없이 바로 탭이 뜬다(Keychain의 토큰 + 캐시된 프로필, 뒤에서 `getMe`).
+4. 실패하면 로그인 화면의 문구만 보면 된다(토큰·코드는 안 들어간다). 콘솔 출력을 옮길 때는 URL의 `code=` 뒤 값을 지운다.
+
 ## 실기기(사용자가 Xcode에서)
 
 `cp Config/Local.xcconfig.example Config/Local.xcconfig` 뒤 Apple ID 개인 팀의 id를 넣으면 무료 계정으로도 설치된다(7일마다 재서명, `docs/app-ios.md` §10). 푸시는 유료 계정이 생기는 6단계부터.
 
 ## 상태
 
-- **1단계(골격) — 로컬 완료(2026-09-18), PR CI 대기.** `project.yml`(iOS 17, Swift 6, strict concurrency, iPhone 전용), 빈 탭 4개(주간·다가오는·시간표·설정; 설정에는 버전·서버 주소), `Packages/APIClient`(swift-openapi-generator 1.13 / runtime 1.12 / urlsession 1.3, `AuthMiddleware` 테이블 테스트), `scripts/sync-spec.sh`(서버 커밋 `c4463d9`의 스펙 0.1.0, 35 operation), `Makefile`, PR 전용 CI.
-- 검증된 것(Xcode 27.0, iOS 27.0 시뮬레이터): `make test` 초록 — iPhone 16과 iPhone SE (3rd generation) 둘 다에서 앱 단위 4건(`AppConfiguration`, 파라미터 행 18 + 번들 검사 1)·패키지 2건(`AuthMiddleware`, 9행)·UI 스모크 1건, 결과 번들 기준 7건 전부 통과. `make lint` 통과. 앱을 시뮬레이터에 설치·실행해 탭 4개 확인. 처음엔 테스트 타깃 둘에 Info.plist가 없어 서명에서 실패했고 `GENERATE_INFOPLIST_FILE: YES`로 고쳤다.
-- 알려진 잡음: 패키지를 처음 해석·생성하는 빌드 로그에 생성 파일 컴파일을 가리키는 `error: the following command failed with exit code 0 but produced no further output`이 두 줄 찍힐 수 있다. 빌드·테스트는 통과하고 재빌드에서는 사라진다(원인 미확인, `-quiet` + 빌드 플러그인 조합으로 추정).
-- 남은 것: PR CI 초록이면 1단계 완료 기준(§11) 충족. 다음은 2단계(세션·로그인).
+- **2단계(세션·로그인) — 로컬 완료(2026-09-18), 운영 서버 실제 로그인 확인 대기(사용자).** `SessionStore` 상태 기계(§5.1: signedOut → authenticating → signedIn; 401·만료·로그아웃), `SessionVault`(Keychain의 세션 토큰·`install_id`, 401 신호), 로그인 화면(앱 이름·한 줄·"Log in with 42"·작은 심사용 로그인, 시스템 컴포넌트만), `WebAuthenticationSession`으로 `/auth/login?platform=ios` → `slotreminder://auth?code=` → `exchangeLoginCode`, 심사용(데모) 로그인 시트, 로그아웃, 설정 탭의 계정 절, 오류 매핑(`APIFailure`·`LoginError`, §5.5), 재시작 때 캐시된 프로필로 바로 복원한 뒤 `getMe` 갱신, 패키지의 관대한 RFC 3339 날짜 디코더(서버가 소수점 초를 붙이기도 안 붙이기도 해서 필요).
+- 검증된 것: `make test` 초록 — iPhone 16과 iPhone SE (3rd generation) 둘 다 35건(앱 29: `SessionStore` 전이 18·`AppConfiguration` 4·`APIFailure` 3·`LoginLink` 2·`KeychainStore` 2, 패키지 5, UI 스모크 1: 로그인 화면 → 심사용 로그인(가짜 서버) → 탭 4개 → 로그아웃). `make lint` 통과. `xcodebuild`는 String Catalog를 갱신하지 않아 새 키는 스크립트로 넣었다(Xcode 빌드가 다시 동기화해도 같은 형식).
+- 남은 것(사용자): 위 "실제 로그인 확인"대로 시뮬레이터에서 운영 서버 42 로그인 → 설정 탭에 로그인·캠퍼스가 보이면 2단계 완료 기준(§11) 충족. 그다음 3단계(주간·다가오는). `registerDevice`는 6단계(푸시)에서 `install_id`와 함께 붙인다.
+- 1단계(골격): PR #1로 `main`에 머지. 첫 빌드 로그의 `error: the following command failed with exit code 0 but produced no further output` 두 줄은 무해하다(재빌드에서 사라짐, 원인 미확인).
