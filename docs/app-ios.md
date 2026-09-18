@@ -106,7 +106,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
    └─────────────────────────────┴───────────────────────────────────┘
 ```
 
-- `signedIn`에 들어갈 때: Keychain에 토큰 저장 → `getMe` → `registerDevice` → `LocaleSync`(§8) → 아젠다 로드.
+- `signedIn`에 들어갈 때: Keychain에 토큰 저장 → `getMe` → `registerDevice`(6단계에서 붙인다) → `LocaleSync`(§8) → 아젠다 로드.
 - 401은 `AuthMiddleware`가 한 곳에서 잡아 `signedOut(reason: expired)`로 보낸다. 화면마다 401을 다루지 않는다. 구현: 미들웨어의 401 핸들러가 `SessionVault`(actor, Keychain의 토큰·`install_id` 보관)의 `markExpired`를 부르고, 스토어는 금고의 `expirations` 스트림을 듣는다 — 스토어와 클라이언트가 생성 시점에 서로를 참조하지 않는다.
 - 앱 시작: Keychain에 만료 전 토큰이 있으면 `UserProfileCache`(UserDefaults, 비밀 아님)의 프로필로 바로 `signedIn`을 그리고 `getMe`로 갱신한다. 프로필 캐시가 없으면(재설치) `authenticating`으로 `getMe`를 기다리고, 실패하면 로그인 화면으로. `expires_at`이 지났으면 지우고 `signedOut(expired)`. 포그라운드마다 같은 `refresh()`.
 - 브라우저: `logInWith42`가 `/auth/login?platform=ios`를 `WebAuthenticationSession`으로 열고 `slotreminder://auth?code=`를 받아 `exchangeLoginCode`. 사용자가 브라우저를 닫으면 `signedOut(nil)`(문구 없음), `?error=`면 `LoginError`로 매핑. 같은 링크가 `onOpenURL`로 와도 같은 경로.
@@ -116,7 +116,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 
 ### 5.2 포그라운드 동기화(`SyncCoordinator`)
 
-`scenePhase == .active`마다: `requestSync`(서버가 60초 안에 돌았으면 `requested:false`) → 1.5초 뒤 `getAgenda`(현재 주 ± 1주) → 캐시 갱신 → `registerDevice`(현재 권한 상태·시간대). 당겨서 새로고침도 같은 경로. 응답 실패 시 캐시를 그대로 보여 주고 상태 줄에 "오프라인 · 마지막 갱신 …".
+`scenePhase == .active`마다: `requestSync`(서버가 60초 안에 돌았으면 `requested:false`) → 1.5초 뒤 `getAgenda`(현재 주 ± 1주) → 캐시 갱신 → `registerDevice`(현재 권한 상태·시간대; 6단계에서 붙인다). 당겨서 새로고침도 같은 경로. 응답 실패 시 캐시를 그대로 보여 주고 상태 줄에 "오프라인 · 마지막 갱신 …".
 
 ### 5.3 기기 등록과 푸시(`PushRegistrar`)
 
@@ -193,7 +193,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 3. **주간·다가오는** — `getAgenda` 3주 로드, `WeekLayout`, 격자·목록·상세 시트, 포그라운드 동기화, 캐시, 상태 줄·일시정지 배너, 시간대 배너. 완료 기준: 본인 계정의 열린 슬롯 창이 격자에 빗금 블록으로 보이고, 당겨서 새로고침이 `requested:true/false`를 반영한다. 375pt 폭(iPhone SE 시뮬레이터)에서 읽힌다.
 4. **시간표·일정 편집** — 세트·수업·칸 편집, 409 인라인 오류, 일정 편집, 격자에 즉시 반영. 완료 기준: 수업 하나를 넣으면 다음 주간 로드에서 `class` 블록이 나오고, 겹치는 칸은 409 문구가 그 칸에 뜬다.
 5. **설정·이력·피드** — 설정 왕복(PUT 전체), 알림 이력 페이지네이션, 피드 생성 → URL 1회 표시 → `webcal` 구독, 폐기, 계정 삭제. 완료 기준: 아이폰 캘린더에 피드가 구독되고 슬롯 창이 보인다(실기기 권장).
-6. **푸시** — (유료 계정·APNs 키·서버 `.env` 반영 뒤) 권한 설명 화면, 토큰 등록, 딥링크, 포그라운드 배너. 완료 기준: 슬롯 창 하나 열고 30분 전 리마인더가 실기기에 도착, 탭하면 상세로 간다. 그 전에 `simctl push`로 페이로드 처리 테스트.
+6. **푸시** — (유료 계정·APNs 키·서버 `.env` 반영 뒤) 권한 설명 화면, `PushRegistrar`(§5.3): `registerDevice`(로그인 뒤·포그라운드마다·토큰 변경 때; `install_id`는 2단계의 `SessionVault`가 이미 만들어 둔다; 권한이 없어도 `push_enabled:false`로 등록)와 `unregisterDevice`(로그아웃·계정 삭제 전), 딥링크, 포그라운드 배너. 완료 기준: 슬롯 창 하나 열고 30분 전 리마인더가 실기기에 도착, 탭하면 상세로 간다. 그 전에 `simctl push`로 페이로드 처리 테스트.
 7. **마무리** — ko·en·fr 검수(Pseudolanguage 포함), 다크 모드, Dynamic Type, VoiceOver 라벨, 12 mini 실기기 점검, 개인정보 처리방침 페이지(§12-3), 데모 계정 시드·`DEMO_ENABLED`(서버 런북 §8), 스크린샷, TestFlight.
 8. **심사·출시** — App Store Connect, 리뷰 노트에 데모 코드, 계정 삭제 경로 명시. universal link와 위젯은 v1.1.
 
