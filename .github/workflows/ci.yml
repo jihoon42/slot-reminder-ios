@@ -1,8 +1,14 @@
 name: ci
 
-# macOS minutes bill at 10x, so this runs on pull requests only — not on every push (docs/app-ios.md §9).
+# macOS minutes bill at 10x, so this runs on pull requests only — not on every push — and not when a
+# pull request changes nothing but documentation (docs/app-ios.md §9). Should branch protection ever
+# require the `test` check, a docs-only PR would wait for a check that never runs: drop the filter or
+# add an always-green stand-in job at that point.
 on:
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
 
 concurrency:
   group: ci-${{ github.event.pull_request.number }}

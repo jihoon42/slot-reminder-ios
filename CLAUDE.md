@@ -40,7 +40,7 @@ xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드
 
 - 시뮬레이터 대상은 `iPhone 16`(일반)과 `iPhone SE (3rd generation)`(375pt 폭 확인용) 둘을 쓴다.
 - 운영 서버 주소는 `Info.plist`의 `API_BASE_URL`(xcconfig: Debug·Release). 로컬 서버(`../server`, `make db-up && ./bin/slotreminder serve`)에 붙일 때만 `http://localhost:8080/v1` + Debug 전용 ATS 예외.
-- CI(`.github/workflows/ci.yml`)는 PR에서만 돈다(macOS 분 10배). 푸시 뒤 PR을 열어 Actions를 확인한다.
+- CI(`.github/workflows/ci.yml`)는 PR에서만 돈다(macOS 분 10배). 문서(`*.md`, `docs/`)만 바뀐 PR은 건너뛴다. 푸시 뒤 PR을 열어 Actions를 확인한다.
 
 ## 코드 규칙
 

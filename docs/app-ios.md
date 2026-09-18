@@ -171,7 +171,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 - 통합: 가짜 `ClientTransport`가 픽스처 JSON(운영 서버에서 받은 본인 데이터, 토큰 제거)을 돌려준다. 뷰모델은 이걸로 돈다.
 - UI 스모크(XCUITest 1개): `-uiTesting`으로 실행(Debug 전용 `UITestTransport`가 서버 역할, Keychain·UserDefaults는 메모리 대역) → 로그인 화면 → 심사용 로그인 → 탭 4개 → 설정에 로그인이 보인다 → 로그아웃. 3단계부터 주간 격자에 블록이 보이는지 추가.
 - 수동: 시뮬레이터에서 운영 서버 실제 로그인(`ASWebAuthenticationSession`은 시뮬레이터에서 동작), 실기기에서 푸시.
-- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 테스트는 2분 안에.
+- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 문서(`*.md`, `docs/`)만 바뀐 PR도 건너뛴다(`paths-ignore`; 브랜치 보호로 `test` 체크를 필수로 걸면 그런 PR은 오지 않는 체크를 기다리게 되니 그때는 필터를 빼거나 항상 초록인 대체 잡을 둔다). 테스트는 2분 안에.
 
 ## 10. Apple 계정·키 — 무엇이 언제 필요한가
 
