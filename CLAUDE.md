@@ -51,7 +51,7 @@ xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드
 - 시각: API는 UTC `Date`, 표시·날짜 묶기는 `TimeZone.current`, 주는 항상 월요일 시작. 포맷은 `FormatStyle`만(손 포맷 금지). 규칙은 `docs/app-ios.md` §5.4.
 - 문자열: 영어 문장을 키로 `Text("…", comment:)` / `String(localized:)`, 연결 금지, 복수는 String Catalog. 새 언어는 카탈로그 열 추가 + 서버 `Locale` 짝(§8).
 - 설정 저장은 `updateNotificationSettings`에 **전체 객체**를 보낸다(서버는 빠진 불리언을 false로 본다).
-- `registerDevice`는 로그인 뒤·포그라운드마다·토큰 변경 때, `push_env`는 `#if DEBUG ? sandbox : production`.
+- `registerDevice`는 로그인 뒤·포그라운드마다·토큰 변경 때(§11 6단계에서 `PushRegistrar`로 구현하고 그 전에는 부르지 않는다), `push_env`는 `#if DEBUG ? sandbox : production`.
 - 새 API 사용: `make spec`으로 스펙을 맞추고 → 생성 타입을 `Model`로 변환 → 뷰모델 + 테스트.
 
 ## 현재 상태 (자세한 건 README.md)
