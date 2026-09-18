@@ -1,0 +1,86 @@
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import Testing
+
+@testable import APIClient
+
+/// Records what the middleware forwards to the transport and how often it reported a 401.
+actor Recorder {
+    var forwarded: HTTPRequest?
+    var unauthorizedCalls = 0
+
+    func forward(_ request: HTTPRequest) { forwarded = request }
+    func unauthorized() { unauthorizedCalls += 1 }
+}
+
+/// One row of the table: the token the store holds, the status the server answers, and what must follow.
+struct Case: CustomTestStringConvertible, Sendable {
+    let token: String?
+    let status: HTTPResponse.Status
+    let expectsHeader: Bool
+    let expectsSignOut: Bool
+
+    var testDescription: String {
+        "token=\(token.map { "\"\($0)\"" } ?? "nil") status=\(status.code) header=\(expectsHeader) signOut=\(expectsSignOut)"
+    }
+}
+
+@Suite("AuthMiddleware")
+struct AuthMiddlewareTests {
+    @Test(
+        "bearer header and 401 handling",
+        arguments: [
+            Case(token: "session-token", status: .ok, expectsHeader: true, expectsSignOut: false),
+            Case(token: nil, status: .ok, expectsHeader: false, expectsSignOut: false),
+            Case(token: "", status: .ok, expectsHeader: false, expectsSignOut: false),
+            Case(token: "session-token", status: .unauthorized, expectsHeader: true, expectsSignOut: true),
+            Case(token: nil, status: .unauthorized, expectsHeader: false, expectsSignOut: false),
+            Case(token: "", status: .unauthorized, expectsHeader: false, expectsSignOut: false),
+            Case(token: "session-token", status: .forbidden, expectsHeader: true, expectsSignOut: false),
+            Case(token: "session-token", status: .notFound, expectsHeader: true, expectsSignOut: false),
+        ]
+    )
+    func intercept(_ testCase: Case) async throws {
+        let baseURL = try #require(URL(string: "https://api.example.com/v1"))
+        let recorder = Recorder()
+        let middleware = AuthMiddleware(
+            token: { testCase.token },
+            onUnauthorized: { await recorder.unauthorized() }
+        )
+        let request = HTTPRequest(method: .get, scheme: nil, authority: nil, path: "/me")
+        let status = testCase.status
+
+        let outcome: Result<HTTPResponse, any Error>
+        do {
+            let (response, _) = try await middleware.intercept(
+                request, body: nil, baseURL: baseURL, operationID: "getMe"
+            ) { request, _, _ in
+                await recorder.forward(request)
+                return (HTTPResponse(status: status), nil)
+            }
+            outcome = .success(response)
+        } catch {
+            outcome = .failure(error)
+        }
+
+        let forwarded = try #require(await recorder.forwarded)
+        let expectedHeader = testCase.expectsHeader ? "Bearer \(testCase.token ?? "")" : nil
+        #expect(forwarded.headerFields[.authorization] == expectedHeader)
+        #expect(forwarded.path == "/me")
+
+        if testCase.expectsSignOut {
+            #expect(await recorder.unauthorizedCalls == 1)
+            #expect(throws: SessionExpiredError.self) { try outcome.get() }
+        } else {
+            #expect(await recorder.unauthorizedCalls == 0)
+            #expect(try outcome.get().status == testCase.status)
+        }
+    }
+
+    @Test("the error carries no secret")
+    func errorDescriptionIsGeneric() {
+        let description = String(describing: SessionExpiredError())
+        #expect(description == "The session has expired.")
+    }
+}

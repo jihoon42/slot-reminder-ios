@@ -1,0 +1,7 @@
+# swift-openapi-generator build plugin settings (docs/app-ios.md §3).
+# `types` + `client` only — the server implements the spec with oapi-codegen on its side.
+generate:
+  - types
+  - client
+# The app's Model layer converts Components.Schemas.* into screen types, so the generated API is public.
+accessModifier: public

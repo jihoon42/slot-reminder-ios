@@ -1,0 +1,4 @@
+// Release build settings (TestFlight, App Store). See Debug.xcconfig for the https:/$()/ notation.
+API_BASE_URL = https:/$()/api.slotremind.com/v1
+
+#include? "Local.xcconfig"
