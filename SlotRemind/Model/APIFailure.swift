@@ -1,0 +1,99 @@
+import APIClient
+import Foundation
+import OpenAPIRuntime
+
+/// What a failed API call means to the user (docs/app-ios.md §5.5).
+///
+/// Built from the server's `Error.code`, from a transport error, or from a status the spec does not
+/// document — never from the raw server message, so no token or code can reach a screen.
+enum APIFailure: Error, Equatable, Sendable {
+    /// Field-level messages from `details`, keyed by field path.
+    case validation([String: String])
+    case unauthorized
+    case forbidden
+    case notFound
+    case overlap
+    case conflict
+    case rateLimited
+    case syncPaused
+    case demoDisabled
+    /// `internal`.
+    case serverError
+    /// `AuthMiddleware` saw a 401 on an authenticated request; the session store has already signed out.
+    case sessionExpired
+    /// No response at all (`URLError`).
+    case network
+    /// An undocumented status, or a body the generated client could not decode.
+    case unexpectedResponse(status: Int?)
+
+    init(_ error: Components.Schemas._Error) {
+        switch error.code {
+        case .validation: self = .validation(Self.fieldMessages(error.details))
+        case .unauthorized: self = .unauthorized
+        case .forbidden: self = .forbidden
+        case .not_found: self = .notFound
+        case .overlap: self = .overlap
+        case .conflict: self = .conflict
+        case .rate_limited: self = .rateLimited
+        case .sync_paused: self = .syncPaused
+        case .demo_disabled: self = .demoDisabled
+        case ._internal: self = .serverError
+        }
+    }
+
+    /// Classifies whatever a generated call threw. The runtime wraps middleware and transport errors
+    /// in `ClientError`, so the cause is unwrapped first.
+    init(thrown error: any Error) {
+        let cause = (error as? ClientError)?.underlyingError ?? error
+        if cause is SessionExpiredError {
+            self = .sessionExpired
+        } else if cause is URLError {
+            self = .network
+        } else {
+            self = .unexpectedResponse(status: (error as? ClientError)?.response?.status.code)
+        }
+    }
+
+    private static func fieldMessages(_ details: Components.Schemas._Error.detailsPayload?) -> [String: String] {
+        details?.additionalProperties.value.compactMapValues { $0 as? String } ?? [:]
+    }
+
+    var message: String {
+        switch self {
+        case .validation:
+            String(localized: "Some fields are not valid.", comment: "Error: the server rejected a field value")
+        case .unauthorized, .sessionExpired:
+            String(
+                localized: "Your session has expired. Please log in again.",
+                comment: "Shown after a 401 or an expired session"
+            )
+        case .forbidden:
+            String(localized: "You do not have access to this.", comment: "Error: 403")
+        case .notFound:
+            String(localized: "That item no longer exists. Pull to refresh.", comment: "Error: 404")
+        case .overlap:
+            String(localized: "This time overlaps another cell.", comment: "Error: 409 overlap on a timetable cell")
+        case .conflict:
+            String(localized: "This was changed elsewhere. Refresh and try again.", comment: "Error: 409 conflict")
+        case .rateLimited:
+            String(localized: "Too many attempts. Please wait a moment and try again.", comment: "Error: 429")
+        case .syncPaused:
+            String(
+                localized: "Your 42 login has expired. Log in again to resume syncing.",
+                comment: "Error: the server paused the 42 sync because its token is invalid"
+            )
+        case .demoDisabled:
+            String(localized: "Reviewer login is not enabled on this server.", comment: "Error: demo mode is off")
+        case .serverError, .unexpectedResponse:
+            String(
+                localized: "The server had a problem. Please try again in a moment.",
+                comment: "Error: 5xx or an unexpected response"
+            )
+        case .network:
+            String(
+                localized: "Could not reach the server. Check your connection and try again.",
+                comment: "Error: no network"
+            )
+        }
+    }
+}

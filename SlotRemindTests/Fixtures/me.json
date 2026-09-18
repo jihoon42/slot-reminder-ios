@@ -1,0 +1,11 @@
+{
+  "id": 123456,
+  "login": "student",
+  "display_name": "Student N.",
+  "image_url": "https://cdn.intra.42.fr/users/student.jpg",
+  "campus_id": 78,
+  "timezone": "Europe/Paris",
+  "locale": "fr",
+  "is_demo": false,
+  "created_at": "2026-09-15T02:00:00.5Z"
+}

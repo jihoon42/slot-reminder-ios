@@ -1,0 +1,7 @@
+{
+  "code": "validation",
+  "message": "code is required",
+  "details": {
+    "code": "required"
+  }
+}
