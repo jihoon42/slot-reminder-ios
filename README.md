@@ -13,7 +13,7 @@
 | `SlotRemindUITests/` | XCUITest 스모크 1개 — `-uiTesting`으로 실행해 로그인 화면 → 심사용 로그인(가짜 서버) → 탭 4개 → 로그아웃 |
 | `Packages/APIClient/` | 서버 스펙 사본(`openapi.yaml`, 원본 서버 커밋은 `openapi.commit`)에서 swift-openapi-generator 플러그인이 **빌드 때** 클라이언트를 생성(생성물은 커밋하지 않음). `AuthMiddleware`(Bearer 헤더, 인증된 요청의 401 → `SessionExpiredError`), `LenientISO8601DateTranscoder`(서버가 소수점 초를 붙이거나 안 붙이거나 디코드), `APIClientFactory` |
 | `scripts/sync-spec.sh` | `../server/api/openapi.yaml`을 패키지로 복사하고 서버 커밋 해시를 기록(`make spec`) |
-| `.github/workflows/ci.yml` | **PR에서만** 도는 CI(macOS 분은 10배) — xcodegen → swift-format lint → iPhone 16 시뮬레이터 테스트 |
+| `.github/workflows/ci.yml` | **PR에서만** 도는 CI(macOS 분은 10배; `*.md`·`docs/`만 바뀐 PR은 건너뛴다) — xcodegen → swift-format lint → iPhone 16 시뮬레이터 테스트 |
 | `.swift-format` | 코드 스타일(들여쓰기 4, 120자, 강제 언래핑 금지) |
 
 ## 처음 한 번
