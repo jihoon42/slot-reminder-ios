@@ -5,6 +5,12 @@ import OpenAPIURLSession
 /// Builds the generated `Client` the way docs/app-ios.md §6 describes:
 /// `Client(serverURL:, transport: URLSessionTransport(), middlewares: [AuthMiddleware])`.
 public enum APIClientFactory {
+    /// Runtime settings every client must share, whatever transport it uses (tests build their own
+    /// `Client` with a fake transport and pass this): dates are decoded with or without fractional seconds.
+    public static var configuration: Configuration {
+        Configuration(dateTranscoder: LenientISO8601DateTranscoder())
+    }
+
     /// - Parameters:
     ///   - baseURL: `API_BASE_URL` from Info.plist, e.g. `https://api.slotremind.com/v1`.
     ///   - token: the session store's current token (nil when signed out).
@@ -18,6 +24,7 @@ public enum APIClientFactory {
     ) -> Client {
         Client(
             serverURL: baseURL,
+            configuration: configuration,
             transport: URLSessionTransport(configuration: .init(session: session)),
             middlewares: [AuthMiddleware(token: token, onUnauthorized: onUnauthorized)]
         )
