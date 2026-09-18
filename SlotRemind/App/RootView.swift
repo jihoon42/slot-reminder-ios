@@ -1,46 +1,32 @@
 import SwiftUI
 
-/// The four tabs of docs/app-ios.md §4: Week · Upcoming · Timetable · Settings.
-/// Login (step 2) will sit in front of this view; until then the app opens straight into the tabs.
+/// Login in front of the app (docs/app-ios.md §5.1): the tabs show only for a signed-in session.
+/// Launch and every return to the foreground refresh the session; `slotreminder://auth` links finish a login.
 struct RootView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        TabView {
-            WeekView()
-                .tabItem {
-                    Label {
-                        Text("Week", comment: "Tab title: the weekly grid")
-                    } icon: {
-                        Image(systemName: "calendar")
-                    }
-                }
-            UpcomingView()
-                .tabItem {
-                    Label {
-                        Text("Upcoming", comment: "Tab title: the next 14 days as a list")
-                    } icon: {
-                        Image(systemName: "clock")
-                    }
-                }
-            TimetableListView()
-                .tabItem {
-                    Label {
-                        Text("Timetable", comment: "Tab title: weekly class timetables")
-                    } icon: {
-                        Image(systemName: "tablecells")
-                    }
-                }
-            SettingsView()
-                .tabItem {
-                    Label {
-                        Text("Settings", comment: "Tab title: notification and account settings")
-                    } icon: {
-                        Image(systemName: "gearshape")
-                    }
-                }
+        Group {
+            if case .signedIn = session.state {
+                MainTabView()
+            } else {
+                LoginView()
+            }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            Task { await session.refresh() }
+        }
+        .onOpenURL { url in
+            Task { await session.completeLogin(callback: url) }
         }
     }
 }
 
-#Preview {
-    RootView()
-}
+#if DEBUG
+    #Preview {
+        RootView()
+            .environment(AppDependencies.makeUITestingSessionStore())
+    }
+#endif

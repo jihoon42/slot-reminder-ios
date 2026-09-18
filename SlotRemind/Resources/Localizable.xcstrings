@@ -12,14 +12,71 @@
         }
       }
     },
+    "42 Intra is not reachable right now. Please try again later." : {
+      "comment" : "Login error: intra_unavailable"
+    },
+    "42 asks for permission to read your slots. This app never creates or deletes them." : {
+      "comment" : "Login screen: why the 42 consent page mentions slots"
+    },
+    "42 rejected the login. Please try again." : {
+      "comment" : "Login error: intra_denied"
+    },
+    "API_BASE_URL is missing or invalid in Info.plist." : {
+      "comment" : "Explains the Not configured screen; a build problem, not a user error"
+    },
     "About" : {
       "comment" : "Settings section: version and server"
+    },
+    "Access code" : {
+      "comment" : "Reviewer login: text field label"
+    },
+    "Account" : {
+      "comment" : "Settings section: who is logged in"
+    },
+    "Campus" : {
+      "comment" : "Settings row: 42 campus id (the API carries no campus name)"
+    },
+    "Cancel" : {
+      "comment" : "Button: close without doing anything"
     },
     "Coming soon." : {
       "comment" : "Placeholder for a screen that is not built yet"
     },
+    "Could not reach the server. Check your connection and try again." : {
+      "comment" : "Error: no network"
+    },
+    "Demo account for App Store review. Nothing here is synced with 42." : {
+      "comment" : "Settings footer shown for the demo user"
+    },
+    "For App Store review only: the access code from the review notes opens a demo account with sample data." : {
+      "comment" : "Reviewer login: explanation under the field"
+    },
+    "Log in" : {
+      "comment" : "Reviewer login: submit button"
+    },
+    "Log in with 42" : {
+      "comment" : "Login screen: primary button"
+    },
+    "Log out" : {
+      "comment" : "Settings button: revoke the session"
+    },
+    "Login" : {
+      "comment" : "Settings row: 42 login"
+    },
+    "Login was cancelled on the 42 consent page." : {
+      "comment" : "Login error: access_denied"
+    },
+    "Name" : {
+      "comment" : "Settings row: display name from 42"
+    },
     "Not configured" : {
       "comment" : "Shown when API_BASE_URL is missing or invalid"
+    },
+    "Reviewer login" : {
+      "comment" : "Login screen: small button for App Store reviewers"
+    },
+    "Reviewer login is not enabled on this server." : {
+      "comment" : "Error: demo mode is off"
     },
     "Server" : {
       "comment" : "Settings row: API server address"
@@ -27,8 +84,47 @@
     "Settings" : {
       "comment" : "Tab title: notification and account settings"
     },
+    "Some fields are not valid." : {
+      "comment" : "Error: the server rejected a field value"
+    },
+    "That access code was not accepted." : {
+      "comment" : "Login error: demo 401"
+    },
+    "That item no longer exists. Pull to refresh." : {
+      "comment" : "Error: 404"
+    },
+    "The login browser could not be opened." : {
+      "comment" : "Login error: browser session failed"
+    },
+    "The login code expired or was already used. Please log in again." : {
+      "comment" : "Login error: exchange 401"
+    },
+    "The login link was incomplete. Please try again." : {
+      "comment" : "Login error: bad callback"
+    },
+    "The server had a problem during login. Please try again in a moment." : {
+      "comment" : "Login error: internal"
+    },
+    "The server had a problem. Please try again in a moment." : {
+      "comment" : "Error: 5xx or an unexpected response"
+    },
+    "The session could not be saved on this device." : {
+      "comment" : "Login error: Keychain write failed"
+    },
+    "This time overlaps another cell." : {
+      "comment" : "Error: 409 overlap on a timetable cell"
+    },
+    "This was changed elsewhere. Refresh and try again." : {
+      "comment" : "Error: 409 conflict"
+    },
+    "Time zone" : {
+      "comment" : "Settings row: the time zone the server schedules with"
+    },
     "Timetable" : {
       "comment" : "Tab title: weekly class timetables"
+    },
+    "Too many attempts. Please wait a moment and try again." : {
+      "comment" : "Error: 429"
     },
     "Upcoming" : {
       "comment" : "Tab title: the next 14 days as a list"
@@ -38,6 +134,18 @@
     },
     "Week" : {
       "comment" : "Tab title: the weekly grid"
+    },
+    "You do not have access to this." : {
+      "comment" : "Error: 403"
+    },
+    "Your 42 evaluations and slots, next to your timetable." : {
+      "comment" : "Login screen: one-line app description"
+    },
+    "Your 42 login has expired. Log in again to resume syncing." : {
+      "comment" : "Error: the server paused the 42 sync because its token is invalid"
+    },
+    "Your session has expired. Please log in again." : {
+      "comment" : "Shown after a 401 or an expired session"
     }
   },
   "version" : "1.0"
