@@ -36,9 +36,11 @@ test: $(PROJECT)/project.pbxproj
 	rm -rf $(RESULTS)
 	$(XCODEBUILD) -configuration Debug -resultBundlePath $(RESULTS) test
 
-## lint: swift-format in lint mode, findings fail the build; `make format` rewrites in place
+## lint: swift-format in lint mode plus the design rules a grep can check (docs/design.md §8.2); findings fail
+## the build. `make format` rewrites in place
 lint:
 	swift format lint --strict --recursive $(LINT_PATHS)
+	scripts/check-design.sh
 
 format:
 	swift format --in-place --recursive $(LINT_PATHS)

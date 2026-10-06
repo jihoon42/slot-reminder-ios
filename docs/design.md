@@ -70,7 +70,8 @@
 
 - 근거(대비, 작은 글자 기준 4.5:1): Accent는 흰 배경 위 5.7:1, 검정 배경 위 6.1:1. 라이트 값은 iOS 시스템 인디고와 같고 다크 값은 시스템 인디고(4.2:1)보다 밝혀 기준을 넘겼다. 다크 Accent 위 흰 글자는 3.4:1로 미달이라 `OnAccent`를 다크에서 검정으로 뒤집는다. 팔레트는 라이트 = 파스텔 채움 + 시스템 primary(검정) 글자(15:1 이상), 다크 = 짙은 채움 + 시스템 primary(흰색) 글자(7:1 이상). `BlockEvent`의 회색은 양쪽 배경에서 3:1 이상(비텍스트 기준).
 - `BlockEvaluation`·`BlockSlotWindow`는 지금 Accent와 같은 값이지만 colorset은 따로 둔다. 나중에 갈라야 할 때 코드가 바뀌지 않게.
-- 수업·일정의 `color`는 서버에 `#RRGGBB` 한 값으로 저장된다(스펙 `pattern: ^#[0-9A-Fa-f]{6}$`). 앱은 팔레트 8색의 **라이트 hex**를 저장하고, 화면에서는 저장된 hex가 팔레트에 있으면 이름(`ClassPalette0n`)으로 바꿔 다크 값을 쓰고, 팔레트 밖의 hex(다른 클라이언트가 넣은 값)는 그대로 쓰되 다크 모드에서 대비를 자동 보정한다. 텍스트·배경·구분선은 토큰을 만들지 않고 시스템 시맨틱 색(`.primary`, `.secondary`, `Color(.systemBackground)` 등)을 쓴다.
+- 수업·일정의 `color`는 서버에 `#RRGGBB` 한 값으로 저장된다(스펙 `pattern: ^#[0-9A-Fa-f]{6}$`). 앱은 팔레트 8색의 **라이트 hex**를 저장하고, 화면에서는 저장된 hex가 팔레트에 있으면(대소문자 무시) 이름(`ClassPalette0n`)으로 바꿔 다크 값을 쓰고, 팔레트 밖의 hex(다른 클라이언트가 넣은 값)는 라이트에서는 그대로, 다크에서는 흰 글자 대비가 7:1(팔레트 다크 값과 같은 수준)이 될 때까지 선형 광량에서 어둡게 해서 쓴다 — `Token.classColor(hex:)`. 값이 없거나 `#RRGGBB`가 아니면 그 자리의 기본 토큰(`BlockClassDefault`·`BlockEvent`). 텍스트·배경·구분선은 토큰을 만들지 않고 시스템 시맨틱 색(`.primary`, `.secondary`, `Color(uiColor: .systemBackground)` 등)을 쓴다.
+- **일정의 테두리는 채움과 다른 값을 쓴다**(§5.9, `Token.eventBorderColor(hex:)`). 팔레트의 파스텔은 채움용이라 1.5pt 선으로는 배경 대비가 라이트 1.2–1.4:1, 다크 1.9–2.9:1밖에 안 된다. 그래서 팔레트 색인 일정의 테두리는 **반대 모드의 값**으로 그린다: 라이트 모드 = 그 팔레트의 다크 hex(7.2–10.8:1), 다크 모드 = 라이트 hex(15:1 이상). 팔레트 밖 hex는 배경 대비 3:1 이상이 되도록 보정한다(라이트에서는 어둡게, 다크에서는 흰색 쪽으로 밝게; 이미 넘으면 그대로). 색이 없는 일정은 `BlockEvent`(3.26:1) 그대로. 종일 칩은 채움이므로 `Token.classColor`를 쓴다.
 - 테마는 바꿀 수 있다. 바꾸는 날은 이 표의 값과 colorset만 바뀌고 코드는 바뀌지 않는다(§8.1).
 
 ### 4.2 글자 — Dynamic Type 텍스트 스타일만
@@ -113,6 +114,7 @@
 6. **시간 축 범위** — 기본 08:00–22:00. 벗어난 항목이 있으면 그 시각을 포함하는 정시까지만 늘리고(23:30 → 24:00, 06:40 → 06:00), 기본 범위보다 줄이지는 않는다. 자정을 넘는 항목은 다음 열로 나눈다(`app-ios.md` §7). 첫 스크롤 위치는 08:00, 오늘이고 현재 시각이 범위 안이면 현재 시각 − 1시간.
 7. **수업 팔레트 8색** — §4.1에 확정. 가장 가까운 쌍은 틸·스카이이고, 같은 사람이 인접 수업에 둘을 고를 때만 문제라 허용.
 8. **참고 프레임** — 에브리타임에서 **가져온 것**: 파스텔 채움 + 검정 글자, 이름 + 강의실 2줄, 월요일 시작. **버린 것**: 주말 숨김, 빨강. Apple 캘린더에서 **가져온 것**: 현재 시각 선, 종일 띠, 스크롤 시간 축, 겹침 처리. **버린 것**: 틴트 스타일(수업은 채움), 월 단위 탐색. 시각 디자인을 베끼지 않는다.
+9. **일정 테두리** — 개인 일정은 채우지 않고 1.5pt 테두리만 두른다(안쪽은 시스템 배경, 글자는 시스템 primary). 테두리 색은 §4.1의 규칙: 팔레트 색이면 반대 모드의 값, 팔레트 밖 hex면 배경 대비 3:1 이상으로 보정한 값, 색이 없으면 `BlockEvent`. 채움 색을 그대로 선에 쓰면 보이지 않는다(2026-10-06 추가).
 
 ## 6. 상태 — Preview로 만들 것
 
@@ -137,8 +139,8 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 
 ## 8. 코드로 옮기는 규칙 (Claude Code)
 
-1. §4.1의 색은 `Assets.xcassets`에 같은 이름의 colorset(Any/Dark)으로 넣고(`OnAccent`, `ClassPalette01`…`08` 포함), `SlotRemind/Resources/DesignTokens.swift`의 `enum Token { static let accent = Color("AccentColor") … }`로만 접근한다. 팔레트의 라이트 hex ↔ 이름 매핑 테이블(§4.1의 저장 규칙)도 이 파일에 둔다. 색 이름 문자열이 이 파일 밖에 나오지 않게 한다.
-2. `scripts/check-design.sh`를 만들어 `make lint`에 포함한다: `SlotRemind/` 아래에서 `.system(size:`, `Font.custom(`, `Color(red:`, `Color(hex`, `UIColor(red:`, `.shadow(`, `LinearGradient`가 나오면 실패. `DesignTokens.swift`와 `WeekGrid`의 `Canvas` 그리기 코드는 허용 목록(파일 단위 주석 `// design-lint: allow`).
+1. §4.1의 색은 `Assets.xcassets`에 같은 이름의 colorset(Any/Dark)으로 넣고(`OnAccent`, `ClassPalette01`…`08` 포함), `SlotRemind/Resources/DesignTokens.swift`의 `enum Token { static let accent = Color("AccentColor") … }`로만 접근한다. 팔레트의 라이트 hex ↔ 이름 매핑 테이블(`Token.palette`, §4.1의 저장 규칙)과 저장된 hex를 색으로 바꾸는 두 함수(`Token.classColor(hex:)` 채움, `Token.eventBorderColor(hex:)` 테두리)도 이 파일에 둔다. 색 이름 문자열과 hex 파싱이 이 파일 밖에 나오지 않게 한다. 다크 값은 colorset에만 있다(코드는 colorset을 반대 모드로 풀어 쓴다). `DesignTokensTests`가 colorset의 값을 §4.1 표와, 각 규칙의 대비를 숫자로 대조한다 — 표를 바꾸면 그 테스트의 표도 같이 바꾼다.
+2. `scripts/check-design.sh`가 `make lint`에 들어 있다: `SlotRemind/` 아래에서 `.system(size:`, `Font.custom(`, `Color(red:`, `Color(hex`, `UIColor(red:`, `.shadow(`, `LinearGradient`, 그리고 색 이름을 직접 쓰는 `Color("`·`UIColor(named:`(8.1을 기계로 잡는다)가 나오면 실패. `DesignTokens.swift`와 `WeekGrid`의 `Canvas` 그리기 코드는 허용 목록(파일 단위 주석 `// design-lint: allow`) — 지금 그 주석이 있는 파일은 `DesignTokens.swift` 하나다(격자의 `Canvas`는 금지 패턴이 필요 없었다).
 3. §6의 상태마다 `#Preview`를 만든다(라이트·다크). Preview가 디자인 캔버스다. CC는 PR마다 시뮬레이터(iPhone SE) 스크린샷을 첨부하고, 이 문서 §4·§5와 대조해 토큰·간격·상태 누락이 없는지 적어 보고한다. 픽셀 일치 대상은 없다.
 4. 구현 순서와의 관계: 3a(아젠다·`WeekLayout`·캐시·동기화)는 이 문서 없이 진행 가능. **3b(`WeekGrid` 그리기)는 §9의 조건이 채워진 뒤에만** — 2026-10-06 기준 채워져 있다.
 5. v1 핵심(격자·아젠다·알림) 이후의 화면 PR에는 디자인 검토 체크 3개를 붙인다: 토큰 준수(§4) / 간격(§4.3) / 상태(빈 화면·로딩·오류, §6).
