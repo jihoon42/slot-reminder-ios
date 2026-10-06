@@ -81,6 +81,51 @@ struct WeekSelectionTests {
         #expect(WeekSwipe.weekDelta(for: CGSize(width: width, height: height)) == expected)
     }
 
+    /// What `WeekFirstScroll` answers to a run of events: the grid coming on screen, or the week on it becoming
+    /// loaded or not.
+    enum FirstScrollEvent: Sendable {
+        case appeared(isLoaded: Bool)
+        case loadedChanged(to: Bool)
+    }
+
+    static func firstScrolls(_ events: [FirstScrollEvent]) -> [Bool] {
+        var scroll = WeekFirstScroll()
+        return events.map { event in
+            switch event {
+            case .appeared(let isLoaded): scroll.appeared(isLoaded: isLoaded)
+            case .loadedChanged(let isLoaded): scroll.loadedChanged(to: isLoaded)
+            }
+        }
+    }
+
+    @Test("the grid scrolls to its first position when it first shows, and once more when its week has loaded")
+    func firstScrollAfterLoad() {
+        let scrolls = Self.firstScrolls([
+            .appeared(isLoaded: false),  // on screen before the week is read
+            .loadedChanged(to: true),  // the week arrived, from the cache or the server
+            .loadedChanged(to: false),  // moved to a week that is not loaded yet
+            .loadedChanged(to: true),  // only the first week that loads
+            .appeared(isLoaded: true),  // coming back to the tab is not a first time
+        ])
+        #expect(scrolls == [true, true, false, false, false])
+    }
+
+    @Test("a week that was already loaded when the grid appeared is not scrolled a second time")
+    func firstScrollWhenAlreadyLoaded() {
+        let scrolls = Self.firstScrolls([
+            .appeared(isLoaded: true), .loadedChanged(to: false), .loadedChanged(to: true),
+        ])
+        #expect(scrolls == [true, false, false])
+    }
+
+    @Test("nothing scrolls for a week that loads before the grid is on screen")
+    func firstScrollBeforeAppearing() {
+        let scrolls = Self.firstScrolls([
+            .loadedChanged(to: true), .appeared(isLoaded: true), .loadedChanged(to: true),
+        ])
+        #expect(scrolls == [false, true, false])
+    }
+
     @Test("an empty grid says why: loading the first time, nothing scheduled once loaded")
     func placeholder() {
         let weekStart = Self.monday(10, 5)

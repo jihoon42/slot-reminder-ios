@@ -11,6 +11,9 @@ struct WeekGrid: View {
     let layout: WeekLayout
     /// The current time, from the caller's `TimelineView`: today's circle, the current-time line, the first scroll.
     let now: Date
+    /// Whether the week of `layout` has been read, from the cache or the server: the first scroll position is
+    /// applied again when it has (`WeekFirstScroll`).
+    var isLoaded = true
     /// Changes when the grid should scroll to its first position again (the Today button).
     var scrollTrigger = 0
     /// The edge the next week's content comes in from when `layout.weekStart` changes inside an animation.
@@ -21,8 +24,9 @@ struct WeekGrid: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.displayScale) private var displayScale
-    /// The first scroll position is for the first time the grid shows, not for every return to its tab.
-    @State private var hasScrolledToFirstPosition = false
+    /// The first scroll position is for the first time the grid shows and for the first week that loads into it,
+    /// not for every return to its tab.
+    @State private var firstScroll = WeekFirstScroll()
 
     private static let firstScrollTarget = "week.firstScroll"
 
@@ -122,9 +126,15 @@ struct WeekGrid: View {
                 await onRefresh?()
             }
             .onAppear {
-                guard !hasScrolledToFirstPosition else { return }
-                hasScrolledToFirstPosition = true
-                reader.scrollTo(Self.firstScrollTarget, anchor: .top)
+                if firstScroll.appeared(isLoaded: isLoaded) {
+                    reader.scrollTo(Self.firstScrollTarget, anchor: .top)
+                }
+            }
+            // The week arrived after the grid: its all-day strip has just taken its height from this area.
+            .onChange(of: isLoaded) {
+                if firstScroll.loadedChanged(to: isLoaded) {
+                    reader.scrollTo(Self.firstScrollTarget, anchor: .top)
+                }
             }
             .onChange(of: scrollTrigger) {
                 withAnimation {

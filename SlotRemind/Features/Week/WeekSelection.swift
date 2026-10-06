@@ -40,6 +40,33 @@ struct WeekSelection: Equatable, Sendable {
     }
 }
 
+/// When the grid goes to its first scroll position by itself (docs/design.md §5.6): when it first shows, and once
+/// more when the week it shows has been loaded for the first time, from the cache or the server. The grid is on
+/// screen before its week is read; a week that arrives with all-day events puts the strip above the time axis, the
+/// scrolling area gets that much shorter, and a first position at the end of the axis is left with its last hour
+/// under the tab bar. After that the position is the user's.
+struct WeekFirstScroll: Equatable, Sendable {
+    private var hasAppeared = false
+    private var hasShownLoadedWeek = false
+
+    /// The grid came on screen. True when it should scroll to its first position: the first time only, not on
+    /// every return to its tab.
+    mutating func appeared(isLoaded: Bool) -> Bool {
+        guard !hasAppeared else { return false }
+        hasAppeared = true
+        hasShownLoadedWeek = isLoaded
+        return true
+    }
+
+    /// The week on screen was loaded, or a week that is not loaded yet took its place. True when the grid should
+    /// scroll to its first position again: once, for the first week that arrives after the grid appeared.
+    mutating func loadedChanged(to isLoaded: Bool) -> Bool {
+        guard hasAppeared, isLoaded, !hasShownLoadedWeek else { return false }
+        hasShownLoadedWeek = true
+        return true
+    }
+}
+
 /// Reads a finished drag on the grid as a move between weeks.
 enum WeekSwipe {
     /// Shorter drags are scrolling that drifted sideways.

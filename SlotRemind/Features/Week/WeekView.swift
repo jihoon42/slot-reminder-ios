@@ -24,6 +24,7 @@ struct WeekView: View {
                 WeekContent(
                     layout: layout,
                     now: context.date,
+                    isLoaded: week != nil,
                     placeholder: .make(isLoaded: week != nil, isLoading: agenda.isLoading, layout: layout),
                     scrollTrigger: scrollTrigger,
                     entersFrom: entersFrom,
@@ -164,6 +165,8 @@ enum WeekPlaceholder: Equatable, Sendable {
 struct WeekContent: View {
     let layout: WeekLayout
     let now: Date
+    /// Whether the week has been read, from the cache or the server.
+    var isLoaded = true
     var placeholder: WeekPlaceholder?
     var scrollTrigger = 0
     var entersFrom: Edge = .trailing
@@ -174,6 +177,7 @@ struct WeekContent: View {
         WeekGrid(
             layout: layout,
             now: now,
+            isLoaded: isLoaded,
             scrollTrigger: scrollTrigger,
             entersFrom: entersFrom,
             onSelect: onSelect,

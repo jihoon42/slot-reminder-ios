@@ -20,6 +20,7 @@
                 WeekContent(
                     layout: layout,
                     now: now,
+                    isLoaded: isLoaded,
                     placeholder: WeekPlaceholder.make(isLoaded: isLoaded, isLoading: !isLoaded, layout: layout)
                 )
                 .navigationTitle(
