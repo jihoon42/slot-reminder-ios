@@ -1,16 +1,19 @@
 import APIClient
 import Foundation
 import OpenAPIRuntime
+import SwiftUI
 
 /// Wires the live services together: the server from `API_BASE_URL`, the Keychain, `UserDefaults`, the agenda
 /// cache in Application Support. Under `-uiTesting` (Debug only) everything is in memory or in a throwaway
 /// folder and `UITestTransport` plays the server.
 @MainActor
 enum AppDependencies {
-    /// The two observable stores the screens read; both talk to the same `Client`.
+    /// What the screens read from the environment: the two stores, which talk to the same `Client`, and the
+    /// banners the user put away, which outlive a logout.
     struct Stores {
         let session: SessionStore
         let agenda: AgendaStore
+        let banners: BannerDismissals
     }
 
     static func make() throws -> Stores {
@@ -34,7 +37,7 @@ enum AppDependencies {
             loginURL: LoginLink.start(baseURL: baseURL)
         )
         let agenda = AgendaStore(client: client, cache: try AgendaCache.inApplicationSupport())
-        return Stores(session: session, agenda: agenda)
+        return Stores(session: session, agenda: agenda, banners: BannerDismissals())
     }
 
     #if DEBUG
@@ -48,11 +51,11 @@ enum AppDependencies {
             let secrets = InMemorySecretStore()
             let profiles = UserProfileCache(defaults: defaults)
             if options.startsSignedIn {
-                // As an earlier login left things: the session in the secret store, the profile in the defaults.
+                // As an earlier 42 login left things: the session in the secret store, the profile in the defaults.
                 let credentials = SessionVault.Credentials(
                     token: UITestTransport.sessionToken, expiresAt: UITestTransport.sessionExpiry)
                 try? secrets.write(SessionVault.encoded(credentials), key: SessionVault.sessionKey)
-                profiles.save(User(transport.user))
+                profiles.save(User(transport.student))
             }
             let vault = SessionVault(secrets: secrets)
             let client = Client(
@@ -72,7 +75,7 @@ enum AppDependencies {
             let cacheRoot = FileManager.default.temporaryDirectory.appending(
                 path: "agenda-uitesting-\(UUID().uuidString)")
             let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot))
-            return Stores(session: session, agenda: agenda)
+            return Stores(session: session, agenda: agenda, banners: BannerDismissals())
         }
 
         /// For previews that only need a session.
@@ -80,4 +83,13 @@ enum AppDependencies {
             makeUITesting().session
         }
     #endif
+}
+
+extension View {
+    /// Puts everything the screens read from the environment there at once.
+    func environment(stores: AppDependencies.Stores) -> some View {
+        environment(stores.session)
+            .environment(stores.agenda)
+            .environment(stores.banners)
+    }
 }

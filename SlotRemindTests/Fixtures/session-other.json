@@ -1,0 +1,14 @@
+{
+  "session_token": "fixture-other-session-token",
+  "expires_at": "2026-11-17T11:33:20Z",
+  "user": {
+    "id": 654321,
+    "login": "student2",
+    "display_name": "Other Student",
+    "campus_id": 78,
+    "timezone": "Asia/Seoul",
+    "locale": "en",
+    "is_demo": false,
+    "created_at": "2026-09-20T02:00:00Z"
+  }
+}

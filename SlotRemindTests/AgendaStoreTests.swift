@@ -250,7 +250,7 @@ struct AgendaStoreTests {
 
     // MARK: - Zones, session, reset
 
-    @Test("the device zone is compared with the server's by identifier")
+    @Test("a refresh notes when the server schedules in another zone than the device's")
     func timeZoneMismatch() async throws {
         let harness = try Harness(responses: [.json(status: 200, fixture: "agenda-empty")])
         let parisUser = User(
@@ -259,8 +259,31 @@ struct AgendaStoreTests {
         )
         await harness.store.refresh(user: parisUser, trigger: .launch)
         #expect(harness.store.timeZoneMismatch == TimeZoneMismatch(device: Self.seoul, server: Self.paris))
-        #expect(AgendaStore.mismatch(device: Self.seoul, serverIdentifier: "Asia/Seoul") == nil)
-        #expect(AgendaStore.mismatch(device: Self.seoul, serverIdentifier: "Not/AZone") == nil)
+    }
+
+    @Test(
+        "the zones differ when their names do and their clocks do at that moment",
+        arguments: [
+            ("Asia/Seoul", "Asia/Seoul", 10, false),
+            ("Asia/Seoul", "Asia/Tokyo", 10, false),  // another name, the same clock all year
+            ("Asia/Seoul", "Europe/Paris", 10, true),
+            ("Asia/Seoul", "Europe/Paris", 1, true),
+            ("America/Phoenix", "America/Denver", 7, true),  // Denver is on summer time, Phoenix never is
+            ("America/Phoenix", "America/Denver", 1, false),
+            ("Europe/Paris", "Europe/Berlin", 7, false),
+            ("Asia/Seoul", "Not/AZone", 10, false),  // a zone this device does not know is left alone
+        ]
+    )
+    func mismatchRule(device: String, server: String, month: Int, expected: Bool) throws {
+        let deviceZone = try #require(TimeZone(identifier: device))
+        let components = DateComponents(year: 2026, month: month, day: 15, hour: 12)
+        let now = try #require(TimeRules.calendar(in: .gmt).date(from: components))
+        let mismatch = AgendaStore.mismatch(device: deviceZone, serverIdentifier: server, now: now)
+        #expect((mismatch != nil) == expected)
+        if let mismatch {
+            #expect(mismatch.device == deviceZone)
+            #expect(mismatch.server.identifier == server)
+        }
     }
 
     @Test("a 401 is left to the middleware: the store changes nothing")
@@ -335,6 +358,127 @@ struct AgendaStoreTests {
         #expect(harness.store.weeks.count == 4)
         #expect(harness.store.weeks[Self.rangeEnd] == nil)
         #expect(harness.store.syncState == .offline(lastSyncAt: Self.fixtureLastSync))
+    }
+
+    // MARK: - Signing in again, the server's zone, another account
+
+    @Test("after signing in to 42 again the status and the agenda are read, and no sync is requested")
+    func reloginReadsTheStatus() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 409, fixture: "error-sync-paused"), .json(status: 200, fixture: "agenda"),
+            .json(status: 200, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .foreground)
+        #expect(harness.store.syncState == .paused(lastSyncAt: Self.fixtureLastSync))
+
+        await harness.store.refresh(user: Self.user, trigger: .relogin)
+        #expect(
+            await harness.paths() == ["POST /me/sync", "GET /me/agenda", "GET /me/sync", "GET /me/agenda"],
+            "the server put the sync back on its schedule when it took the login")
+        #expect(harness.store.syncState == .synced(lastSyncAt: Self.fixtureLastSync))
+        #expect(harness.store.lastRefresh == .notRequested)
+        #expect(harness.slept.withLock { $0 }.isEmpty)
+        #expect(harness.store.weeks.count == 4)
+    }
+
+    @Test("a sync that is still paused after signing in again stays on the banner")
+    func reloginStillPaused() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 200, fixture: "sync-paused"), .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .relogin)
+        #expect(harness.store.syncState == .paused(lastSyncAt: Self.fixtureLastSync))
+    }
+
+    @Test("when the server's zone changes every week on hand is read again from the server, not from the cache")
+    func reloadAfterZoneChange() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 200, fixture: "agenda-empty"), .json(status: 200, fixture: "agenda-empty"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        await harness.store.load(weekStarts: [Self.rangeEnd], user: Self.user, trigger: .navigation)
+        #expect(harness.store.weeks.count == 5)
+        #expect(harness.store.allItems.count == 14)
+
+        await harness.store.reloadAfterServerZoneChange(user: Self.user)
+        #expect(
+            await harness.paths() == ["POST /me/sync", "GET /me/agenda", "GET /me/agenda", "GET /me/agenda"],
+            "the agenda only: the sync is left alone")
+        let query = try await harness.query(3)
+        #expect(query == ["from": "2026-09-27T15:00:00Z", "to": "2026-11-01T15:00:00Z"], "the five loaded weeks")
+        #expect(harness.store.weeks.count == 5)
+        #expect(harness.store.allItems.isEmpty, "what the server answers now, not what was there")
+        let cached = try #require(
+            await harness.cache.load(userID: Self.user.id, weekStart: Self.mondays[1], timeZone: Self.seoul))
+        #expect(cached.items.isEmpty, "the cache holds the new answer")
+        #expect(harness.store.lastRefresh == .requested(true), "still what the last sync request did")
+    }
+
+    @Test("when that reload fails the weeks stay, the state is offline and nothing cached before the change is left")
+    func reloadAfterZoneChangeOffline() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .networkFailure,
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        await harness.store.reloadAfterServerZoneChange(user: Self.user)
+        #expect(harness.store.weeks.count == 4)
+        #expect(harness.store.allItems.count == 14)
+        #expect(harness.store.syncState == .offline(lastSyncAt: Self.fixtureLastSync))
+        #expect(!FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
+        #expect(!harness.store.isLoading)
+    }
+
+    @Test("another account taking the session over forgets the first user's weeks and files, then loads its own")
+    func accountSwitch() async throws {
+        let other = User(
+            id: 654_321, login: "student2", displayName: nil, imageURL: nil, campusID: 78,
+            timeZoneIdentifier: "Asia/Seoul", locale: .en, isDemo: false, createdAt: Self.fixedNow
+        )
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda-empty"),
+        ])
+        await harness.store.sessionUserChanged(from: nil, to: Self.user)
+        #expect(harness.store.allItems.count == 14)
+        #expect(FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
+
+        await harness.store.sessionUserChanged(from: Self.user, to: other)
+        #expect(
+            !FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()),
+            "the switch goes through reset(): the first user's files are deleted")
+        #expect(harness.store.weeks.count == 4)
+        #expect(harness.store.allItems.isEmpty, "nothing of the first user's agenda is left on screen")
+        #expect(FileManager.default.fileExists(atPath: harness.cache.userFolder(other.id).path()))
+        #expect(
+            await harness.paths() == ["POST /me/sync", "GET /me/agenda", "POST /me/sync", "GET /me/agenda"],
+            "the second user's sync is asked for, whatever the first one's was a moment ago")
+        #expect(harness.store.lastRefresh == .requested(false))
+    }
+
+    @Test("a login loads the agenda, the same user with a new profile changes nothing, a logout forgets it")
+    func sessionUserChanges() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.sessionUserChanged(from: nil, to: Self.user)
+        #expect(harness.store.weeks.count == 4)
+
+        let moved = User(
+            id: Self.user.id, login: Self.user.login, displayName: "New Name", imageURL: nil, campusID: 78,
+            timeZoneIdentifier: "Europe/Paris", locale: .fr, isDemo: false, createdAt: Self.fixedNow
+        )
+        await harness.store.sessionUserChanged(from: Self.user, to: moved)
+        #expect(await harness.transport.recorded.count == 2, "no request: the weeks are still this user's")
+        #expect(harness.store.weeks.count == 4)
+
+        await harness.store.sessionUserChanged(from: moved, to: nil)
+        #expect(harness.store.weeks.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
+
+        await harness.store.sessionUserChanged(from: nil, to: nil)
+        #expect(await harness.transport.recorded.count == 2)
     }
 
     @Test("consecutive weeks are grouped into runs")

@@ -98,7 +98,7 @@
 |---|---|
 | 탭: 주간 / 다가오는 / 시간표 / 설정 | `calendar` / `list.bullet` / `tablecells` / `gearshape` |
 | 종류: 평가 / 슬롯 창 / 수업 / 일정 | `person.2` / `clock` / `book` / `calendar.badge.clock` |
-| 충돌 / 동기화 일시정지 / 오프라인 | `exclamationmark.triangle` / `pause.circle` / `wifi.slash` |
+| 충돌 / 동기화 일시정지 / 오프라인 / 시간대 불일치 | `exclamationmark.triangle` / `pause.circle` / `wifi.slash` / `globe` |
 | 알림 이력(툴바) | `bell` |
 | 인트라 열기 | `arrow.up.right.square` |
 | 주 이동(주간 툴바) | `chevron.left` / `chevron.right` |

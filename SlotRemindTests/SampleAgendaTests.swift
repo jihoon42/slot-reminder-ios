@@ -118,7 +118,9 @@ struct SampleAgendaTests {
         let from = TimeRules.weekStart(Self.weekStart, offsetBy: -1, in: Self.seoul)
         let to = TimeRules.weekStart(Self.weekStart, offsetBy: 3, in: Self.seoul)
         let now = Self.at(7, 12)
-        let agenda = SampleAgenda.agenda(from: from, to: to, now: now, originHour: 12, timeZone: Self.seoul)
+        let agenda = SampleAgenda.agenda(
+            from: from, to: to, now: now, originHour: 12, timeZone: Self.seoul,
+            lastSyncAt: now.addingTimeInterval(-120))
         #expect(agenda.from == from)
         #expect(agenda.to == to)
         #expect(agenda.generated_at == now)
@@ -133,9 +135,11 @@ struct SampleAgendaTests {
 
         // Tuesday afternoon to Wednesday afternoon: only what touches those 24 hours.
         let day = SampleAgenda.agenda(
-            from: Self.at(6, 13), to: Self.at(7, 13), now: now, originHour: 12, timeZone: Self.seoul)
+            from: Self.at(6, 13), to: Self.at(7, 13), now: now, originHour: 12, timeZone: Self.seoul, lastSyncAt: nil)
+        #expect(day.last_sync_at == nil, "an account without a sync")
         #expect(day.items.map(AgendaItem.init).map(\.displayTitle) == ["Dentist", "Open slot", "Open slot"])
-        let nothing = SampleAgenda.agenda(from: to, to: to, now: now, originHour: 12, timeZone: Self.seoul)
+        let nothing = SampleAgenda.agenda(
+            from: to, to: to, now: now, originHour: 12, timeZone: Self.seoul, lastSyncAt: nil)
         #expect(nothing.items.isEmpty)
     }
 
@@ -162,7 +166,7 @@ struct SampleAgendaTests {
         let to = TimeRules.weekRange(start: weekStarts[weekStarts.count - 1], in: Self.seoul).upperBound
         let agenda = SampleAgenda.agenda(
             from: from, to: to, now: now, originHour: SampleAgenda.originHour(now: now, timeZone: Self.seoul),
-            timeZone: Self.seoul)
+            timeZone: Self.seoul, lastSyncAt: nil)
         let sections = UpcomingSections.make(items: agenda.items.map(AgendaItem.init), now: now, timeZone: Self.seoul)
         let titles = sections.flatMap(\.items).map(\.displayTitle)
         #expect(titles.contains("Open slot"))
@@ -171,27 +175,58 @@ struct SampleAgendaTests {
 
     // MARK: - The fake server
 
+    /// A client of the fake server that sends `token`, as the app's does once it holds a session.
+    static func client(_ transport: UITestTransport, token: String?) throws -> Client {
+        Client(
+            serverURL: try #require(URL(string: "https://uitest.invalid/v1")),
+            configuration: APIClientFactory.configuration, transport: transport,
+            middlewares: [AuthMiddleware(token: { token }, onUnauthorized: {})])
+    }
+
+    @Test("the evaluations name whoever the agenda belongs to")
+    func itemsNameTheUser() {
+        func logins(_ login: String) -> Set<String> {
+            let items = SampleAgenda.items(weekStart: Self.weekStart, timeZone: Self.seoul, login: login)
+            return Set(
+                items.flatMap { item -> [String] in
+                    guard case .evaluation(let evaluation) = item else { return [] }
+                    return evaluation.correctedLogins + [evaluation.correctorLogin].compactMap { $0 }
+                })
+        }
+        #expect(logins(SampleAgenda.demoLogin) == ["demo", "student2", "student3"])
+        #expect(logins(SampleAgenda.studentLogin) == ["student1", "student2", "student3"])
+    }
+
     @Test("launch arguments choose how -uiTesting starts")
     func options() {
         #expect(UITestOptions(arguments: ["SlotRemind", "-uiTesting"]) == UITestOptions())
         #expect(!UITestOptions(arguments: ["-uiTesting"]).startsSignedIn)
         #expect(UITestOptions(arguments: ["-uiTesting", "-uiTestSignedIn"]).startsSignedIn)
+        #expect(UITestOptions(arguments: ["-uiTesting", "-uiTestSignedIn"]).scenario == nil)
+
+        let paused = UITestOptions(arguments: ["-uiTesting", "-uiTestSignedIn", "-uiTestScenario", "paused"])
+        #expect(paused == UITestOptions(startsSignedIn: true, scenario: .paused))
+        #expect(UITestOptions(arguments: ["-uiTestScenario", "timezone"]).scenario == .timeZone)
+        #expect(UITestOptions(arguments: ["-uiTestScenario", "offline"]).scenario == .offline)
+        #expect(UITestOptions(arguments: ["-uiTestScenario", "nonsense"]).scenario == nil)
+        #expect(UITestOptions(arguments: ["-uiTestScenario"]).scenario == nil)
     }
 
     @Test("the fake server answers getAgenda for the range it is asked for, and rejects a range without one")
     func transportAgenda() async throws {
         let transport = UITestTransport(now: Self.at(6, 14, 30), timeZone: Self.seoul)
         #expect(transport.originHour == 14)
-        let client = Client(
-            serverURL: try #require(URL(string: "https://uitest.invalid/v1")),
-            configuration: APIClientFactory.configuration, transport: transport)
+        let client = try Self.client(transport, token: UITestTransport.sessionToken)
 
         let to = TimeRules.weekStart(Self.weekStart, offsetBy: 1, in: Self.seoul)
         let agenda = try await client.getAgenda(.init(query: .init(from: Self.weekStart, to: to))).ok.body.json
         #expect(agenda.from == Self.weekStart)
         #expect(agenda.to == to)
-        let expected = SampleAgenda.items(weekStart: Self.weekStart, originHour: 14, timeZone: Self.seoul)
+        let expected = SampleAgenda.items(
+            weekStart: Self.weekStart, originHour: 14, timeZone: Self.seoul, login: SampleAgenda.studentLogin)
         #expect(agenda.items.map(AgendaItem.init) == expected)
+        let lastSyncAt = try #require(agenda.last_sync_at)
+        #expect(abs(lastSyncAt.timeIntervalSinceNow + UITestTransport.lastSyncAge) < 5, "synced two minutes ago")
 
         guard case .badRequest = try await client.getAgenda(.init(query: .init(from: to, to: Self.weekStart))) else {
             Issue.record("a reversed range was not rejected")
@@ -199,34 +234,62 @@ struct SampleAgendaTests {
         }
     }
 
-    @Test("the fake server's account is the demo user in the device's zone, and it has no sync")
-    func transportAccount() async throws {
+    @Test("the reviewer login gives the demo account in the device's zone: no sync, no sync time")
+    func transportDemoAccount() async throws {
         let transport = UITestTransport(now: Self.at(6, 14, 30), timeZone: Self.paris)
-        let client = Client(
-            serverURL: try #require(URL(string: "https://uitest.invalid/v1")),
-            configuration: APIClientFactory.configuration, transport: transport)
+        let session = try await Self.client(transport, token: nil)
+            .demoLogin(.init(body: .json(.init(code: "anything")))).ok.body.json
+        #expect(session.session_token == UITestTransport.demoSessionToken)
+        #expect(session.expires_at == UITestTransport.sessionExpiry)
+
+        let client = try Self.client(transport, token: session.session_token)
         let user = User(try await client.getMe(.init()).ok.body.json)
+        #expect(user == User(session.user))
         #expect(user.login == "demo")
         #expect(user.isDemo)
         #expect(user.timeZoneIdentifier == "Europe/Paris")
-        let session = try await client.demoLogin(.init(body: .json(.init(code: "anything")))).ok.body.json
-        #expect(User(session.user) == user)
-        #expect(session.expires_at == UITestTransport.sessionExpiry)
         guard case .undocumented(let status, _) = try await client.getSyncStatus(.init()) else {
             Issue.record("the demo account answered a sync status")
             return
         }
         #expect(status == 404)
+
+        let to = TimeRules.weekStart(Self.weekStart, offsetBy: 1, in: Self.paris)
+        let agenda = try await client.getAgenda(.init(query: .init(from: Self.weekStart, to: to))).ok.body.json
+        #expect(agenda.last_sync_at == nil)
+        #expect(!agenda.items.isEmpty)
     }
 
-    @Test("-uiTestSignedIn starts with the session and the profile an earlier login would have left")
+    @Test("a 42 login gives a regular student whose sync ran two minutes ago")
+    func transportStudentAccount() async throws {
+        let transport = UITestTransport(now: Self.at(6, 14, 30), timeZone: Self.paris)
+        let session = try await Self.client(transport, token: nil)
+            .exchangeLoginCode(.init(body: .json(.init(code: "anything")))).ok.body.json
+        #expect(session.session_token == UITestTransport.sessionToken)
+
+        let client = try Self.client(transport, token: session.session_token)
+        let user = User(try await client.getMe(.init()).ok.body.json)
+        #expect(user == User(session.user))
+        #expect(user.login == "student1")
+        #expect(!user.isDemo)
+        #expect(user.timeZoneIdentifier == "Europe/Paris")
+
+        let status = try await client.getSyncStatus(.init()).ok.body.json
+        #expect(status.paused_reason == nil)
+        #expect(!status.requested)
+        let requested = try await client.requestSync(.init()).accepted.body.json
+        #expect(!requested.requested, "the server ran one within the last minute")
+    }
+
+    @Test("-uiTestSignedIn starts with the session and the profile an earlier 42 login would have left")
     func startsSignedIn() async {
         let signedOut = AppDependencies.makeUITesting()
         #expect(signedOut.session.state == .signedOut(nil))
 
         let stores = AppDependencies.makeUITesting(options: UITestOptions(startsSignedIn: true))
         let user = stores.session.state.user
-        #expect(user?.login == "demo")
+        #expect(user?.login == "student1")
+        #expect(user?.isDemo == false)
         #expect(user?.timeZoneIdentifier == TimeZone.current.identifier)
 
         // The restored session works against the fake server: the profile refreshes and the agenda loads.
@@ -237,6 +300,71 @@ struct SampleAgendaTests {
         }
         #expect(stores.agenda.weeks.count == 4)
         #expect(stores.agenda.timeZoneMismatch == nil)
+        #expect(stores.agenda.lastRefresh == .requested(false))
+        #expect(stores.agenda.syncState.lastSyncAt != nil)
         #expect(stores.agenda.allItems.contains { $0.displayTitle == "Philosophers" })
+    }
+
+    // MARK: - Scenarios
+
+    static func signedIn(_ scenario: UITestOptions.Scenario) throws -> (stores: AppDependencies.Stores, user: User) {
+        let stores = AppDependencies.makeUITesting(options: UITestOptions(startsSignedIn: true, scenario: scenario))
+        return (stores, try #require(stores.session.state.user))
+    }
+
+    @Test("the paused scenario refuses a sync request and says why, before and after signing in again")
+    func pausedScenario() async throws {
+        let (stores, user) = try Self.signedIn(.paused)
+        await stores.agenda.refresh(user: user, trigger: .launch)
+        #expect(stores.agenda.lastRefresh == .failed(.syncPaused))
+        #expect(stores.agenda.weeks.count == 4)
+        guard case .paused(let lastSyncAt?) = stores.agenda.syncState else {
+            Issue.record("the sync is not paused: \(stores.agenda.syncState)")
+            return
+        }
+        #expect(lastSyncAt.timeIntervalSinceNow < -86_400, "nothing was synced for days")
+
+        await stores.agenda.refresh(user: user, trigger: .relogin)
+        guard case .paused = stores.agenda.syncState else {
+            Issue.record("the status no longer says paused: \(stores.agenda.syncState)")
+            return
+        }
+    }
+
+    @Test("the time zone scenario puts the account in a zone at another offset, until updateMe moves it")
+    func timeZoneScenario() async throws {
+        let (stores, user) = try Self.signedIn(.timeZone)
+        let device = TimeZone.current
+        let server = try #require(TimeZone(identifier: user.timeZoneIdentifier))
+        #expect(server.secondsFromGMT() != device.secondsFromGMT())
+        await stores.agenda.refresh(user: user, trigger: .launch)
+        #expect(stores.agenda.timeZoneMismatch?.server == server)
+
+        #expect(await stores.session.updateTimeZone(to: "Mars/Olympus_Mons") == .failure(.validation([:])))
+        #expect(stores.session.state.user == user)
+
+        let moved = try await stores.session.updateTimeZone(to: device.identifier).get()
+        #expect(moved.timeZoneIdentifier == device.identifier)
+        await stores.agenda.reloadAfterServerZoneChange(user: moved)
+        #expect(stores.agenda.timeZoneMismatch == nil)
+        #expect(stores.agenda.weeks.count == 4)
+        await stores.session.refresh()
+        #expect(stores.session.state.user == moved, "the server remembers the zone it was given")
+    }
+
+    @Test("the offline scenario answers one agenda and then nothing")
+    func offlineScenario() async throws {
+        let (stores, user) = try Self.signedIn(.offline)
+        await stores.agenda.refresh(user: user, trigger: .launch)
+        #expect(stores.agenda.weeks.count == 4)
+        let lastSyncAt = try #require(stores.agenda.syncState.lastSyncAt)
+        #expect(stores.agenda.syncState == .synced(lastSyncAt: lastSyncAt))
+
+        await stores.agenda.refresh(user: user, trigger: .pullToRefresh)
+        #expect(stores.agenda.syncState == .offline(lastSyncAt: lastSyncAt))
+        #expect(stores.agenda.lastRefresh == .failed(.network))
+        #expect(stores.agenda.weeks.count == 4, "what was loaded stays on screen")
+        await stores.session.refresh()
+        #expect(stores.session.state.user == user, "a profile that cannot be refreshed keeps the session")
     }
 }

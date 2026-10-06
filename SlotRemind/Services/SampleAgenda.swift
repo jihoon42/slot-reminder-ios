@@ -34,6 +34,11 @@
         /// The hours the pattern may start at: its last item ends 4 h 15 min later, inside the default axis.
         static let originHours = 8...15
 
+        /// The logins of the two accounts the `-uiTesting` server knows: the reviewer's demo account and a regular
+        /// student. Invented, like every login in the pattern.
+        static let demoLogin = "demo"
+        static let studentLogin = "student1"
+
         /// The hour to hang the pattern on so that it is on screen at the grid's first scroll position: the
         /// current hour while now is on the default axis, kept within `originHours`; 08:00 otherwise.
         static func originHour(now: Date, timeZone: TimeZone) -> Int {
@@ -45,13 +50,19 @@
 
         /// `getAgenda` for `[from, to)`: the pattern of every week the range touches, cut to the range, in the
         /// server's order (start, then class, event, evaluation, slot window).
+        ///
+        /// - Parameters:
+        ///   - login: whose agenda it is: the evaluations name this login as the user.
+        ///   - lastSyncAt: when 42 was last read for this user; nil for the demo account, which has no sync.
         static func agenda(
-            from: Date, to: Date, now: Date, originHour: Int, timeZone: TimeZone, variant: Variant = .full
+            from: Date, to: Date, now: Date, originHour: Int, timeZone: TimeZone, variant: Variant = .full,
+            login: String = demoLogin, lastSyncAt: Date?
         ) -> Components.Schemas.Agenda {
             var items: [Components.Schemas.AgendaItem] = []
             var weekStart = TimeRules.weekStart(containing: from, in: timeZone)
             while weekStart < to {
-                items += week(start: weekStart, originHour: originHour, timeZone: timeZone, variant: variant)
+                items += week(
+                    start: weekStart, originHour: originHour, timeZone: timeZone, variant: variant, login: login)
                 weekStart = TimeRules.weekStart(weekStart, offsetBy: 1, in: timeZone)
             }
             items = items.filter { item in
@@ -59,14 +70,16 @@
                 return bounds.start < to && bounds.end > from
             }
             return Components.Schemas.Agenda(
-                from: from, to: to, generated_at: now, last_sync_at: now.addingTimeInterval(-120), items: items)
+                from: from, to: to, generated_at: now, last_sync_at: lastSyncAt, items: items)
         }
 
         /// One week of the pattern as the screens' own type, for previews and tests.
         static func items(
-            _ variant: Variant = .full, weekStart: Date, originHour: Int = 9, timeZone: TimeZone
+            _ variant: Variant = .full, weekStart: Date, originHour: Int = 9, timeZone: TimeZone,
+            login: String = demoLogin
         ) -> [AgendaItem] {
-            week(start: weekStart, originHour: originHour, timeZone: timeZone, variant: variant).map(AgendaItem.init)
+            week(start: weekStart, originHour: originHour, timeZone: timeZone, variant: variant, login: login)
+                .map(AgendaItem.init)
         }
 
         /// The moment previews are drawn at: Wednesday 2026-10-07, 10:20 in `timeZone` — inside the pattern when it
@@ -76,20 +89,30 @@
             return TimeRules.calendar(in: timeZone).date(from: components) ?? Date(timeIntervalSince1970: 1_791_336_000)
         }
 
-        /// The account the `-uiTesting` server knows: the demo user, in the device's zone.
+        /// The account the reviewer login of the `-uiTesting` server gives: the demo user, in the device's zone.
         static func user(timeZone: TimeZone) -> Components.Schemas.User {
             Components.Schemas.User(
-                id: -1, login: "demo", display_name: "Demo Student", campus_id: 78, timezone: timeZone.identifier,
+                id: -1, login: demoLogin, display_name: "Demo Student", campus_id: 78, timezone: timeZone.identifier,
                 locale: .en, is_demo: true, created_at: Date(timeIntervalSince1970: 1_788_220_800)
+            )
+        }
+
+        /// The account a 42 login gives on the `-uiTesting` server: a regular student, whose 42 data is synced and
+        /// whose zone on the server may not be the device's.
+        static func student(timeZoneIdentifier: String) -> Components.Schemas.User {
+            Components.Schemas.User(
+                id: 4242, login: studentLogin, display_name: "Sample Student", campus_id: 78,
+                timezone: timeZoneIdentifier, locale: .en, is_demo: false,
+                created_at: Date(timeIntervalSince1970: 1_788_220_800)
             )
         }
 
         // MARK: - The pattern
 
         static func week(
-            start weekStart: Date, originHour: Int, timeZone: TimeZone, variant: Variant
+            start weekStart: Date, originHour: Int, timeZone: TimeZone, variant: Variant, login: String = demoLogin
         ) -> [Components.Schemas.AgendaItem] {
-            let pattern = Pattern(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
+            let pattern = Pattern(weekStart: weekStart, originHour: originHour, timeZone: timeZone, login: login)
             let items: [Components.Schemas.AgendaItem]
             switch variant {
             case .full:
@@ -132,6 +155,8 @@
             let weekStart: Date
             let originHour: Int
             let timeZone: TimeZone
+            /// The user's own login, where the evaluations name them.
+            let login: String
 
             /// Ids change from week to week, as the server's would.
             private var weekNumber: Int64 { Int64((weekStart.timeIntervalSince1970 / 604_800).rounded()) }
@@ -185,7 +210,7 @@
                     _type: .evaluation, id: weekNumber * 10 + 1, role: .corrector, status: .scheduled,
                     begin_at: at(0, 60), end_at: at(0, 90), duration_seconds: 1800,
                     project: .init(value1: .init(id: 1334, name: "Philosophers", slug: "42cursus-philosophers")),
-                    team: .init(id: weekNumber * 10 + 1, name: "student2's group"), corrector_login: "demo",
+                    team: .init(id: weekNumber * 10 + 1, name: "student2's group"), corrector_login: login,
                     corrected_logins: ["student2"],
                     conflicts: [
                         .init(
@@ -224,8 +249,8 @@
                     _type: .evaluation, id: weekNumber * 10 + 2, role: .corrected, status: .scheduled,
                     begin_at: at(3, 210), end_at: at(3, 255), duration_seconds: 2700,
                     project: .init(value1: .init(id: 1331, name: "minishell", slug: "42cursus-minishell")),
-                    team: .init(id: weekNumber * 10 + 2, name: "demo's group"), corrected_logins: ["demo", "student3"],
-                    conflicts: [])
+                    team: .init(id: weekNumber * 10 + 2, name: "\(login)'s group"),
+                    corrected_logins: [login, "student3"], conflicts: [])
                 return [
                     ._class(lesson(3, "Networks", color: "#C6EBD2", room: "B102", day: 3, from: 30, to: 150)),
                     .event(event(2, "Study group", place: "Cluster 2", starts: at(3, 90), ends: at(3, 180))),

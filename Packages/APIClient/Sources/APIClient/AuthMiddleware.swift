@@ -7,8 +7,15 @@ import OpenAPIRuntime
 /// screen has to look at 401 responses itself.
 ///
 /// A 401 on a call made *without* a token (`exchangeLoginCode`, `demoLogin` with a bad code) is not an
-/// expired session; it is returned to the caller as the documented response.
+/// expired session; it is returned to the caller as the documented response. The operations the spec marks
+/// `security: []` are always sent without one, signed in or not: logging in to 42 again while a session is in
+/// use exchanges a new code, and a rejected code must not end that session.
 public struct AuthMiddleware: ClientMiddleware {
+    /// The operations of `openapi.yaml` with `security: []`.
+    public static let publicOperations: Set<String> = [
+        "getHealth", "startLogin", "finishLogin", "exchangeLoginCode", "demoLogin", "getFeedCalendar",
+    ]
+
     /// Returns the current session token, or nil when signed out. Called on every request.
     public typealias TokenProvider = @Sendable () async -> String?
     /// Runs once per 401 that arrived on an authenticated request, before the error is thrown.
@@ -30,7 +37,8 @@ public struct AuthMiddleware: ClientMiddleware {
         next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var request = request
-        let token = await token().flatMap { $0.isEmpty ? nil : $0 }
+        let isPublic = Self.publicOperations.contains(operationID)
+        let token = isPublic ? nil : await token().flatMap { $0.isEmpty ? nil : $0 }
         if let token {
             request.headerFields[.authorization] = "Bearer \(token)"
         }

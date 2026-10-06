@@ -20,8 +20,8 @@ enum SyncState: Equatable, Sendable {
     }
 }
 
-/// The device is in one zone and the server schedules in another (docs/app-ios.md §2): the banner of 3b offers
-/// to change the server's zone with `updateMe`.
+/// The device is in one zone and the server schedules in another, at another offset from UTC right now
+/// (docs/app-ios.md §2): the Week tab's banner offers to change the server's zone with `updateMe`.
 struct TimeZoneMismatch: Equatable, Sendable {
     let device: TimeZone
     let server: TimeZone
@@ -31,8 +31,8 @@ struct TimeZoneMismatch: Equatable, Sendable {
 enum RefreshOutcome: Equatable, Sendable {
     /// `requestSync` answered: true when the server moved the sync forward, false when one ran within the last 60 s.
     case requested(Bool)
-    /// No sync was asked for: demo accounts have none, and a request less than 60 s old is not repeated
-    /// (`getSyncStatus` is read instead).
+    /// No sync was asked for: demo accounts have none, a request less than 60 s old is not repeated
+    /// (`getSyncStatus` is read instead), and after signing in to 42 again the server schedules one itself.
     case notRequested
     /// `requestSync` itself failed; the agenda was loaded regardless. `.syncPaused` when the server answered 409.
     case failed(APIFailure)

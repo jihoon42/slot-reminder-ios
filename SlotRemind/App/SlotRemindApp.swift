@@ -14,8 +14,7 @@ struct SlotRemindApp: App {
         WindowGroup {
             if let stores {
                 RootView()
-                    .environment(stores.session)
-                    .environment(stores.agenda)
+                    .environment(stores: stores)
             } else {
                 ContentUnavailableView {
                     Label {

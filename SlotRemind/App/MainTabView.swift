@@ -44,7 +44,6 @@ struct MainTabView: View {
     #Preview {
         let stores = AppDependencies.makeUITesting()
         MainTabView()
-            .environment(stores.session)
-            .environment(stores.agenda)
+            .environment(stores: stores)
     }
 #endif

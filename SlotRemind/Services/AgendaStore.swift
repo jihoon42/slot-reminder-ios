@@ -11,8 +11,9 @@ import os
 /// `requestSync`, then 1.5 s for it to run when the server says it moved, then `getAgenda`. Demo accounts have no
 /// sync. A sync requested less than a minute ago is not repeated — the server would ignore it — and
 /// `getSyncStatus` is read instead, so a paused sync is still noticed. Moving to another week in the grid only
-/// reads that week's agenda. 401s never reach this class: the middleware signs the session out and the call is
-/// simply abandoned.
+/// reads that week's agenda; signing in to 42 again reads the status and the agenda, and a change of the server's
+/// zone reads the agenda again without the cache. 401s never reach this class: the middleware signs the session
+/// out and the call is simply abandoned.
 @MainActor
 @Observable
 final class AgendaStore {
@@ -25,6 +26,12 @@ final class AgendaStore {
         case pullToRefresh
         /// The user moved to another week in the grid: the agenda is read and the sync is left alone.
         case navigation
+        /// The user signed in to 42 again from the paused-sync banner: the sync status and the agenda are read.
+        /// No sync is requested — the server put it back on its schedule itself when it took the login.
+        case relogin
+        /// The server now schedules in another zone (`updateMe`): what was cached before is thrown away and the
+        /// agenda is read again; the sync is left alone.
+        case serverZoneChanged
     }
 
     nonisolated static let weeksBefore = 1
@@ -37,7 +44,8 @@ final class AgendaStore {
     /// Loaded weeks by Monday 00:00 in `timeZone`. Items that cross a week boundary are in both weeks.
     private(set) var weeks: [Date: Agenda] = [:]
     private(set) var syncState: SyncState = .unknown
-    /// Set while the device zone differs from the server's; nil when they agree or no user is loaded.
+    /// Set while the device and the server count time differently (`mismatch(device:serverIdentifier:now:)`); nil
+    /// when they agree or no user is loaded.
     private(set) var timeZoneMismatch: TimeZoneMismatch?
     /// What the last refresh did about the sync; nil before the first one.
     private(set) var lastRefresh: RefreshOutcome?
@@ -119,6 +127,33 @@ final class AgendaStore {
         }
     }
 
+    /// The server now expands this user's timetable in another zone (`updateMe`, docs/app-ios.md §2): every week on
+    /// hand is read again from the server, and nothing cached before the change is kept — its class occurrences
+    /// are at the old zone's times. When the server cannot be reached the weeks stay as they are and the state is
+    /// offline.
+    func reloadAfterServerZoneChange(user: User) async {
+        let weekStarts = Set(weeks.keys).union(Self.defaultWeekStarts(now: now(), timeZone: currentTimeZone()))
+        await load(weekStarts: Array(weekStarts), user: user, trigger: .serverZoneChanged)
+    }
+
+    /// The session's user changed (docs/app-ios.md §5.1): a login loads the agenda, a logout forgets it, and
+    /// another account taking over without a logout in between (signing in to 42 again as someone else) is both —
+    /// the first user's weeks and files go before the second user's are read. The same user with a refreshed
+    /// profile changes nothing.
+    func sessionUserChanged(from previous: User?, to current: User?) async {
+        switch (previous, current) {
+        case (nil, let user?):
+            await refresh(user: user, trigger: .launch)
+        case (.some, nil):
+            await reset()
+        case (let departing?, let user?) where departing.id != user.id:
+            await reset()
+            await refresh(user: user, trigger: .launch)
+        case (nil, nil), (.some, .some):
+            break
+        }
+    }
+
     /// Signed out: forget the memory and the user's files. A refresh still running drops its results.
     func reset() async {
         generation += 1
@@ -150,7 +185,7 @@ final class AgendaStore {
             timeZone = zone
             userID = user.id
         }
-        timeZoneMismatch = Self.mismatch(device: zone, serverIdentifier: user.timeZoneIdentifier)
+        timeZoneMismatch = Self.mismatch(device: zone, serverIdentifier: user.timeZoneIdentifier, now: now())
         isLoading = true
         defer {
             if self.generation == generation {
@@ -158,6 +193,10 @@ final class AgendaStore {
             }
         }
 
+        if trigger == .serverZoneChanged {
+            try? await cache.removeAll(userID: user.id)
+            guard self.generation == generation else { return }
+        }
         for start in weekStarts where weeks[start] == nil {
             guard let cached = await cache.load(userID: user.id, weekStart: start, timeZone: zone) else { continue }
             guard self.generation == generation else { return }
@@ -169,8 +208,16 @@ final class AgendaStore {
 
         if user.isDemo {
             lastRefresh = .notRequested
-        } else if trigger != .navigation {
-            guard await requestSync(trigger: trigger, generation: generation) else { return }
+        } else {
+            switch trigger {
+            case .launch, .foreground, .pullToRefresh:
+                guard await requestSync(trigger: trigger, generation: generation) else { return }
+            case .relogin:
+                lastRefresh = .notRequested
+                guard await readSyncStatus(generation: generation) else { return }
+            case .navigation, .serverZoneChanged:
+                break
+            }
         }
 
         for run in Self.consecutiveRuns(weekStarts, in: zone) {
@@ -185,19 +232,7 @@ final class AgendaStore {
             lastSyncRequestAt.map { now().timeIntervalSince($0) < Self.syncRequestInterval } ?? false
         if trigger != .pullToRefresh, recentlyRequested {
             lastRefresh = .notRequested
-            do {
-                switch try await client.getSyncStatus(.init()) {
-                case .ok(let ok):
-                    let status = SyncStatus(try ok.body.json)
-                    guard self.generation == generation else { return false }
-                    apply(status)
-                case .unauthorized, .undocumented:
-                    break  // the demo 404 and anything else: the agenda call decides the state
-                }
-            } catch {
-                if APIFailure(thrown: error) == .sessionExpired { return false }
-            }
-            return self.generation == generation
+            return await readSyncStatus(generation: generation)
         }
 
         do {
@@ -233,6 +268,24 @@ final class AgendaStore {
             guard self.generation == generation else { return false }
             lastRefresh = .failed(failure)
             Self.logger.notice("sync request failed: \(String(describing: failure), privacy: .public)")
+        }
+        return self.generation == generation
+    }
+
+    /// `getSyncStatus`: whether the sync is paused. Returns false when the session expired and nothing more should
+    /// be done.
+    private func readSyncStatus(generation: Int) async -> Bool {
+        do {
+            switch try await client.getSyncStatus(.init()) {
+            case .ok(let ok):
+                let status = SyncStatus(try ok.body.json)
+                guard self.generation == generation else { return false }
+                apply(status)
+            case .unauthorized, .undocumented:
+                break  // the demo 404 and anything else: the agenda call decides the state
+            }
+        } catch {
+            if APIFailure(thrown: error) == .sessionExpired { return false }
         }
         return self.generation == generation
     }
@@ -299,8 +352,14 @@ final class AgendaStore {
 
     // MARK: - Pure helpers
 
-    nonisolated static func mismatch(device: TimeZone, serverIdentifier: String) -> TimeZoneMismatch? {
-        guard let server = TimeZone(identifier: serverIdentifier), server.identifier != device.identifier else {
+    /// Whether the device and the server count time differently right now (docs/app-ios.md §2): another zone, and
+    /// another offset from UTC at `now`. Seoul and Tokyo never differ; Phoenix and Denver do only while Denver is on
+    /// summer time. A server zone this device does not know is left alone.
+    nonisolated static func mismatch(device: TimeZone, serverIdentifier: String, now: Date) -> TimeZoneMismatch? {
+        guard
+            let server = TimeZone(identifier: serverIdentifier), server.identifier != device.identifier,
+            server.secondsFromGMT(for: now) != device.secondsFromGMT(for: now)
+        else {
             return nil
         }
         return TimeZoneMismatch(device: device, server: server)

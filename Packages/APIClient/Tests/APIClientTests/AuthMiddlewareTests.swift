@@ -78,6 +78,54 @@ struct AuthMiddlewareTests {
         }
     }
 
+    @Test(
+        "an operation without security is sent without the token, and its 401 is an answer, not an expired session",
+        arguments: ["exchangeLoginCode", "demoLogin", "getHealth", "startLogin", "finishLogin", "getFeedCalendar"]
+    )
+    func publicOperation(operationID: String) async throws {
+        let baseURL = try #require(URL(string: "https://api.example.com/v1"))
+        let recorder = Recorder()
+        let middleware = AuthMiddleware(
+            token: { "session-token" },
+            onUnauthorized: { await recorder.unauthorized() }
+        )
+        let request = HTTPRequest(method: .post, scheme: nil, authority: nil, path: "/auth/exchange")
+
+        let (response, _) = try await middleware.intercept(
+            request, body: nil, baseURL: baseURL, operationID: operationID
+        ) { request, _, _ in
+            await recorder.forward(request)
+            return (HTTPResponse(status: .unauthorized), nil)
+        }
+
+        #expect(response.status == .unauthorized)
+        #expect(try #require(await recorder.forwarded).headerFields[.authorization] == nil)
+        #expect(await recorder.unauthorizedCalls == 0)
+    }
+
+    @Test("the public operations are the ones the spec marks security: []")
+    func publicOperationsMatchTheSpec() throws {
+        let spec = try String(contentsOf: Self.specURL, encoding: .utf8)
+        var open: Set<String> = []
+        var operationID: String?
+        for line in spec.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("operationId:") {
+                operationID = trimmed.dropFirst("operationId:".count).trimmingCharacters(in: .whitespaces)
+            } else if trimmed == "security: []", line.hasPrefix("      "), let operationID {
+                open.insert(operationID)
+            }
+        }
+        #expect(open == AuthMiddleware.publicOperations)
+    }
+
+    /// `Sources/APIClient/openapi.yaml`, found from this file: the spec is a build input, not a bundled resource.
+    static var specURL: URL {
+        URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/APIClient/openapi.yaml")
+    }
+
     @Test("the error carries no secret")
     func errorDescriptionIsGeneric() {
         let description = String(describing: SessionExpiredError())
