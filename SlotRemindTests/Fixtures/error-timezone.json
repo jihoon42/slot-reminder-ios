@@ -1,0 +1,7 @@
+{
+  "code": "validation",
+  "message": "unknown time zone",
+  "details": {
+    "timezone": "unknown"
+  }
+}

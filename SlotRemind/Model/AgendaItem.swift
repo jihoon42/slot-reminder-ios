@@ -165,6 +165,9 @@ struct Evaluation: Equatable, Hashable, Sendable {
 
 /// A contiguous run of free 15-minute chunks the user opened on the intra: an open, unbooked time.
 struct SlotWindow: Equatable, Hashable, Sendable {
+    /// 42 opens slots in chunks of 15 minutes.
+    static let chunkSeconds = 15 * 60
+
     let beginAt: Date
     let endAt: Date
     let chunkCount: Int

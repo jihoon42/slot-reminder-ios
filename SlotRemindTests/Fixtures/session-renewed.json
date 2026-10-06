@@ -1,0 +1,15 @@
+{
+  "session_token": "fixture-renewed-session-token",
+  "expires_at": "2026-11-17T11:33:20Z",
+  "user": {
+    "id": 123456,
+    "login": "student",
+    "display_name": "Student Name",
+    "image_url": "https://cdn.intra.42.fr/users/student.jpg",
+    "campus_id": 78,
+    "timezone": "Asia/Seoul",
+    "locale": "ko",
+    "is_demo": false,
+    "created_at": "2026-09-15T02:00:00Z"
+  }
+}

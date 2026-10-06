@@ -1,0 +1,180 @@
+import SwiftUI
+
+/// What a block or an all-day chip of the grid opens (docs/app-ios.md §4): a summary drawn here — the kind, the
+/// title, when and how long, the user's role, how many classes or events it overlaps — over a system list with the
+/// rest (design.md §3). Nothing can be changed from it: evaluations and slots are 42's, and classes and events get
+/// their editors in step 4.
+struct ItemDetailSheet: View {
+    let item: AgendaItem
+    /// The display zone of the grid the item was picked from.
+    var timeZone: TimeZone = .current
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    // The row keeps the list's insets: its cell is cut to the section's rounded corners, and
+                    // content laid out to the cell's edge loses what falls in them.
+                    ItemDetailSummary(item: item, timeZone: timeZone)
+                        .listRowBackground(Color.clear)
+                }
+                switch item {
+                case .evaluation(let evaluation):
+                    EvaluationDetailView(evaluation: evaluation, timeZone: timeZone)
+                case .slotWindow(let window):
+                    SlotWindowDetailView(window: window, timeZone: timeZone)
+                case .classOccurrence(let occurrence):
+                    PlaceAndNotes(location: occurrence.location, memo: nil)
+                case .event(let event):
+                    PlaceAndNotes(location: event.location, memo: event.memo)
+                }
+            }
+            // The summary is the sheet's heading: it sits right under the bar, not a section's gap below it.
+            .contentMargins(.top, 8, for: .scrollContent)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Done", comment: "Detail sheet: close it")
+                    }
+                    .accessibilityIdentifier("detail.done")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// The top of the sheet (design.md §3, §4.2): the kind's symbol and the title in `title2`, the time in `headline`,
+/// then how long it lasts — with the user's role, as a whole word, for an evaluation — and the number of classes
+/// and events it overlaps.
+struct ItemDetailSummary: View {
+    let item: AgendaItem
+    let timeZone: TimeZone
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: item.kind.symbolName)
+                    .foregroundStyle(item.isIntraItem ? Token.accent : Color.secondary)
+                Text(verbatim: item.displayTitle)
+            }
+            .font(.title2.weight(.semibold))
+            Text(verbatim: DetailText.timeRange(of: item, timeZone: timeZone, locale: locale))
+                .font(.headline)
+            length
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if item.hasConflict {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(Token.conflictBadge)
+                    Text(
+                        "\(item.conflicts.count) conflicts",
+                        comment: "Detail sheet summary: how many classes and events the evaluation or slot overlaps")
+                }
+                .font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("detail.summary")
+    }
+
+    private var length: Text {
+        let length = DetailText.length(of: item, locale: locale)
+        if case .evaluation(let evaluation) = item {
+            return Text(
+                "\(length) · \(evaluation.role.localizedName)",
+                comment: "Detail sheet summary of an evaluation: how long it lasts · the user's role")
+        }
+        return Text(verbatim: length)
+    }
+}
+
+/// The classes and events the server found overlapping a 42 item (`conflicts`), one row each; nothing when there
+/// are none.
+struct DetailConflictsSection: View {
+    let conflicts: [ConflictRef]
+    let timeZone: TimeZone
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        if !conflicts.isEmpty {
+            Section {
+                ForEach(Array(conflicts.enumerated()), id: \.offset) { _, conflict in
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: conflict.title)
+                            Text(
+                                verbatim: DetailText.timeRange(
+                                    from: conflict.startsAt, to: conflict.endsAt, timeZone: timeZone, locale: locale)
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: conflict.kind.symbolName)
+                    }
+                }
+            } header: {
+                Text(
+                    "Conflicts",
+                    comment: "Detail sheet: header over the classes and events an evaluation or slot window overlaps")
+            }
+        }
+    }
+}
+
+/// A row that leaves the app for a page of the 42 intra (design.md §4.4).
+struct IntraLinkRow: View {
+    let url: URL
+    let title: Text
+
+    var body: some View {
+        Link(destination: url) {
+            Label {
+                title
+            } icon: {
+                Image(systemName: "arrow.up.right.square")
+            }
+        }
+    }
+}
+
+/// What a class or a personal event has beyond its title and time: where it is, and the user's own note.
+private struct PlaceAndNotes: View {
+    let location: String?
+    let memo: String?
+
+    var body: some View {
+        let location = location.flatMap { $0.isEmpty ? nil : $0 }
+        let memo = memo.flatMap { $0.isEmpty ? nil : $0 }
+        if location != nil || memo != nil {
+            Section {
+                if let location {
+                    LabeledContent {
+                        Text(verbatim: location)
+                    } label: {
+                        Text("Location", comment: "Detail sheet row: where a class or event takes place")
+                    }
+                }
+                if let memo {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Notes", comment: "Detail sheet row: the user's own note on an event")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(verbatim: memo)
+                    }
+                }
+            }
+        }
+    }
+}

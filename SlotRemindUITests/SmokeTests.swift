@@ -1,8 +1,9 @@
 import XCTest
 
 /// The one UI smoke test (docs/app-ios.md §9). Under `-uiTesting` the app talks to `UITestTransport`, so
-/// the reviewer login succeeds with any code: login screen → demo login → the four tabs → the Upcoming list
-/// shows the fake server's open slot → log out.
+/// the reviewer login succeeds with any code: login screen → demo login → the four tabs → the week grid shows the
+/// fake server's blocks, a block opens its detail sheet, the grid moves between weeks → the Upcoming list shows its
+/// open slot → log out.
 final class SmokeTests: XCTestCase {
     @MainActor
     func testReviewerLoginShowsTheFourTabsAndLogsOut() {
@@ -26,11 +27,59 @@ final class SmokeTests: XCTestCase {
             XCTAssertTrue(tabBar.buttons[title].exists, "missing tab: \(title)")
         }
 
+        // The Week tab is the first one. The fake server hangs its week on the hour the grid opens at, so the
+        // blocks are on screen whatever the time of day.
+        let blocks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week.block.'"))
+        let evaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
+        XCTAssertTrue(evaluation.waitForExistence(timeout: 10), "the week grid does not show the evaluation block")
+        XCTAssertTrue(evaluation.label.hasPrefix("Evaluation, Philosophers, Evaluator, Monday"), evaluation.label)
+        XCTAssertTrue(evaluation.label.hasSuffix("conflict"), evaluation.label)
+        XCTAssertTrue(evaluation.isHittable, "the evaluation block is not on the first screen of the grid")
+        let slotWindow = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Open slot'")).firstMatch
+        XCTAssertTrue(slotWindow.exists, "the week grid does not show a slot window")
+
+        // A block opens its detail sheet: the summary on top, closed with Done.
+        let summary = app.descendants(matching: .any)["detail.summary"]
+        evaluation.tap()
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "the evaluation block did not open the detail sheet")
+        for part in ["Philosophers", "Evaluator", "1 conflict"] {
+            XCTAssertTrue(summary.label.contains(part), "the summary lacks \(part): \(summary.label)")
+        }
+        attachScreenshot(named: "detail-evaluation", whenStill: summary)
+        app.buttons["detail.done"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
+        slotWindow.tap()
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "the slot window did not open the detail sheet")
+        XCTAssertTrue(summary.label.contains("Open slot"), summary.label)
+        attachScreenshot(named: "detail-slot-window", whenStill: summary)
+        app.buttons["detail.done"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
+
+        // The title is the week's range: the arrows and a swipe change it, Today brings it back.
+        let thisWeek = app.navigationBars.firstMatch.identifier
+        XCTAssertFalse(thisWeek.isEmpty, "the Week tab has no title")
+        app.buttons["Next week"].tap()
+        XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "Next week did not move")
+        XCTAssertTrue(
+            blocks.firstMatch.waitForExistence(timeout: 10), "the next week was not loaded into the grid")
+        app.buttons["Today"].tap()
+        XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
+        app.scrollViews.firstMatch.swipeRight()
+        XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "a swipe did not move")
+        app.buttons["Today"].tap()
+        XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
+        XCTAssertTrue(evaluation.waitForExistence(timeout: 5), "this week's blocks did not return")
+
         tabBar.buttons["Upcoming"].tap()
         XCTAssertTrue(
-            app.staticTexts["Open slot"].waitForExistence(timeout: 10),
+            app.staticTexts["Open slot"].firstMatch.waitForExistence(timeout: 10),
             "the Upcoming list does not show the slot window")
-        XCTAssertTrue(app.staticTexts["Philosophers"].exists, "the Upcoming list does not show the evaluation")
+        // The list is lazy and the next Philosophers evaluation can be a week away: scroll to it.
+        let evaluationRow = app.staticTexts["Philosophers"].firstMatch
+        for _ in 0..<8 where !evaluationRow.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(evaluationRow.exists, "the Upcoming list does not show the evaluation")
 
         tabBar.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not open")
@@ -38,5 +87,25 @@ final class SmokeTests: XCTestCase {
             app.staticTexts["demo"].waitForExistence(timeout: 5), "the account section does not show the login")
         app.buttons["Log out"].tap()
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not return")
+    }
+
+    /// Keeps a screenshot in the result bundle once `element` has stopped moving and what is in it has finished
+    /// appearing (a sheet is caught halfway otherwise: sliding up, its symbols and text still fading in). The
+    /// detail sheets are pictured from here: nothing can tap from the command line.
+    /// `xcrun xcresulttool export attachments --path TestResults.xcresult --output-path <folder>` takes them out.
+    @MainActor
+    private func attachScreenshot(named name: String, whenStill element: XCUIElement) {
+        var frame = element.frame
+        for _ in 0..<20 {
+            usleep(150_000)
+            let next = element.frame
+            if next == frame { break }
+            frame = next
+        }
+        sleep(1)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

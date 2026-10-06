@@ -106,6 +106,9 @@ schemes:
     test:
       config: Debug
       gatherCoverageData: false
+      # Tests compare English strings and en_US formats whatever language the simulator is set to.
+      language: en
+      region: US
       targets:
         - SlotRemindTests
         - SlotRemindUITests

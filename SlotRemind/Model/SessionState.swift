@@ -34,3 +34,15 @@ enum SignedOutReason: Equatable, Sendable {
         }
     }
 }
+
+/// What signing in to 42 again, while signed in, came to (docs/app-ios.md §5.1).
+enum ReloginOutcome: Equatable, Sendable {
+    /// The same account answered: only the session token was replaced.
+    case renewed(User)
+    /// Another 42 account answered: the app is that user's from here on, as after a logout and a login.
+    case switchedAccount(User)
+    /// The user closed the browser. Nothing changed.
+    case cancelled
+    /// Nothing changed: the session from before is still the one in use.
+    case failed(LoginError)
+}

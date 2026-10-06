@@ -91,14 +91,18 @@ final class SessionStore {
     func logIn(code: String) async {
         state = .authenticating
         await attempt {
-            switch try await client.exchangeLoginCode(.init(body: .json(.init(code: code)))) {
-            case .ok(let ok):
-                return try ok.body.json
-            case .unauthorized, .badRequest:
-                throw LoginError.loginCodeRejected
-            case .undocumented(let status, _):
-                throw LoginError.api(.unexpectedResponse(status: status))
-            }
+            try await exchange(code: code)
+        }
+    }
+
+    private func exchange(code: String) async throws -> Components.Schemas.Session {
+        switch try await client.exchangeLoginCode(.init(body: .json(.init(code: code)))) {
+        case .ok(let ok):
+            return try ok.body.json
+        case .unauthorized, .badRequest:
+            throw LoginError.loginCodeRejected
+        case .undocumented(let status, _):
+            throw LoginError.api(.unexpectedResponse(status: status))
         }
     }
 
@@ -119,22 +123,87 @@ final class SessionStore {
         }
     }
 
-    /// Runs one login call and applies its outcome: token to the Keychain, profile to the cache, state to `signedIn`.
+    /// Runs one login call and applies its outcome: the session is adopted, or the reason is on the login screen.
     private func attempt(_ call: () async throws -> Components.Schemas.Session) async {
         do {
-            let session = try await call()
-            let user = User(session.user)
-            do {
-                try await vault.store(.init(token: session.session_token, expiresAt: session.expires_at))
-            } catch {
-                throw LoginError.keychainFailed
-            }
-            profiles.save(user)
-            state = .signedIn(user)
+            _ = try await adopt(try await call())
         } catch let error as LoginError {
             state = .signedOut(.loginFailed(error))
         } catch {
             state = .signedOut(.loginFailed(.api(APIFailure(thrown: error))))
+        }
+    }
+
+    /// A session the server issued: token to the Keychain, profile to the cache, state to `signedIn`.
+    private func adopt(_ session: Components.Schemas.Session) async throws -> User {
+        let user = User(session.user)
+        do {
+            try await vault.store(.init(token: session.session_token, expiresAt: session.expires_at))
+        } catch {
+            throw LoginError.keychainFailed
+        }
+        profiles.save(user)
+        state = .signedIn(user)
+        return user
+    }
+
+    // MARK: - Signing in again, changing the zone
+
+    /// The 42 round trip once more while signed in (docs/app-ios.md §5.1): "Sign in" on the paused-sync banner.
+    /// The app stays as it is while the browser is up. When the same account comes back only the session token is
+    /// replaced; when another one does, the app is that user's from here on — `RootView` sees the user change and
+    /// starts over, as after a logout and a login. A closed browser or a failure changes nothing: the session from
+    /// before is still in use.
+    ///
+    /// The session that was replaced is left to run out on the server (§12): revoking it takes a `logout` sent
+    /// with the old token, and a 401 on that call would sign the app out through the middleware.
+    func logInAgainWith42(browser: (URL) async throws -> URL) async -> ReloginOutcome {
+        guard case .signedIn(let previous) = state else { return .cancelled }
+        let callback: URL
+        do {
+            callback = try await browser(loginURL)
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return .cancelled
+        } catch {
+            return .failed(.browserFailed)
+        }
+        let code: String
+        switch LoginLink.parse(callback) {
+        case .success(let value): code = value
+        case .failure(let error): return .failed(error)
+        }
+        do {
+            let user = try await adopt(try await exchange(code: code))
+            return user.id == previous.id ? .renewed(user) : .switchedAccount(user)
+        } catch let error as LoginError {
+            return .failed(error)
+        } catch {
+            return .failed(.api(APIFailure(thrown: error)))
+        }
+    }
+
+    /// `PATCH /me` with a time zone (docs/app-ios.md §2): the server then expands the timetable and times the
+    /// notifications in it. The profile becomes the server's answer; a failure changes nothing.
+    func updateTimeZone(to identifier: String) async -> Result<User, APIFailure> {
+        guard case .signedIn(let current) = state else { return .failure(.unauthorized) }
+        do {
+            switch try await client.updateMe(.init(body: .json(.init(timezone: identifier)))) {
+            case .ok(let ok):
+                let user = User(try ok.body.json)
+                // Signed out, or another account in, while the call was under way: that answer is nobody's now.
+                guard state.user?.id == current.id, user.id == current.id else { return .failure(.sessionExpired) }
+                profiles.save(user)
+                state = .signedIn(user)
+                return .success(user)
+            case .badRequest(let badRequest):
+                return .failure(APIFailure(try badRequest.body.json))
+            case .unauthorized:
+                return .failure(.unauthorized)
+            case .undocumented(let status, _):
+                return .failure(.unexpectedResponse(status: status))
+            }
+        } catch {
+            return .failure(APIFailure(thrown: error))
         }
     }
 

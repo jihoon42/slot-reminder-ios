@@ -64,9 +64,14 @@ actor SessionVault {
     var expiresAt: Date? { credentials?.expiresAt }
 
     func store(_ credentials: Credentials) throws {
-        let data = try Self.encoder.encode(credentials)
-        try secrets.write(String(decoding: data, as: UTF8.self), key: Self.sessionKey)
+        try secrets.write(try Self.encoded(credentials), key: Self.sessionKey)
         self.credentials = credentials
+    }
+
+    /// A session as it is kept under `sessionKey`. `-uiTesting` writes one into its in-memory store to start
+    /// signed in.
+    static func encoded(_ credentials: Credentials) throws -> String {
+        String(decoding: try encoder.encode(credentials), as: UTF8.self)
     }
 
     func clear() throws {

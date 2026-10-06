@@ -29,7 +29,7 @@
 | 로그인 | `ASWebAuthenticationSession(url: /auth/login?platform=ios, callbackURLScheme: "slotreminder")` → `slotreminder://auth?code=` → `exchangeLoginCode` | 서버가 그 흐름으로 만들어져 있다(서버 §5.1). universal link는 v1.1(Associated Domains는 유료 계정) |
 | 세션 저장 | `session_token`·`install_id`는 Keychain(`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) | 재설치 후에도 같은 `install_id`를 쓰면 서버의 기기 upsert 규칙(§5.4)과 맞는다 |
 | 로컬 저장 | SwiftData·CoreData 없음. 마지막 아젠다 JSON을 Application Support에 캐시 | 서버가 진실이고 아젠다는 호출 하나. 위젯이 생기면 App Group 컨테이너로 옮긴다(경로 한 줄) |
-| 시간대 | API는 UTC. 표시는 **기기 현재 시간대**. 기기 시간대 ≠ `user.timezone`이면 배너로 알리고 한 번에 서버 값을 바꾼다(`updateMe`) | 서버는 `user.timezone`으로 시간표를 펼치고 알림 시각을 정한다(data-model §4) — 둘이 다르면 격자와 알림이 어긋난다 |
+| 시간대 | API는 UTC. 표시는 **기기 현재 시간대**. 기기 시간대와 `user.timezone`이 이름도 다르고 지금 시각의 UTC 오프셋도 다르면(서울–도쿄는 아니고, 피닉스–덴버는 덴버가 서머타임인 동안만) 배너로 알리고 한 번에 서버 값을 바꾼다(`updateMe`) | 서버는 `user.timezone`으로 시간표를 펼치고 알림 시각을 정한다(data-model §4) — 둘이 다르면 격자와 알림이 어긋난다 |
 | 주 시작 | 항상 **월요일**(ISO) | 시간표 칸이 `weekday 1=월`이고 42 평가 리듬도 주 단위. 로케일 첫 요일을 따르지 않는다 |
 | 다국어 | String Catalog, 개발 언어 **en**, v1 출하 en·ko·fr | §8 |
 | 테스트 | Swift Testing + 가짜 `ClientTransport` + 실서버 응답 픽스처, XCUITest는 스모크 1개 | §9 |
@@ -47,19 +47,19 @@ ios/
   Config/                       Debug.xcconfig·Release.xcconfig(API_BASE_URL), Local.xcconfig(서명 팀, 커밋하지 않음)
   .swift-format                 swift-format 스타일(make lint / make format)
   SlotRemind/
-    App/                        SlotRemindApp, AppDependencies(조립: `Stores` = SessionStore + AgendaStore, 운영 서비스 또는 -uiTesting 대역), RootView(로그인 게이트 + 포그라운드·로그인·로그아웃 때 아젠다 로드/리셋), MainTabView, AppDelegate(APNs), Router
+    App/                        SlotRemindApp, AppDependencies(조립: `Stores` = SessionStore + AgendaStore + BannerDismissals, 운영 서비스 또는 -uiTesting 대역과 그 옵션 §9), RootView(로그인 게이트 + 포그라운드·로그인·로그아웃·계정 전환 때 아젠다 로드/리셋, 사용자가 바뀌면 탭을 처음 상태로), MainTabView, AppDelegate(APNs), Router
     Features/
       Auth/                     LoginView, DemoLoginView(심사용 코드 시트) — 흐름은 SessionStore가 가진다
-      Week/                     WeekView(자리 표시, 3b), WeekGrid(3b), WeekLayout(순수, 3a 완료), DayColumn(3b)
+      Week/                     WeekView(주 이동·툴바·배너 동작 + 값만 받는 WeekContent), WeekStatus(순수: 상태 줄·배너 판정과 문구), WeekStatusBar(상태 줄·배너 그리기), WeekGrid(머리글·종일 띠·시간 축·현재 시각 선), DayColumn(블록 그리기), WeekLayout(순수: 어디에 무엇이), WeekGridMetrics(순수: 치수와 배치 계산), WeekText(순수: 제목·축·블록 글자·VoiceOver 문구), WeekSelection(순수: 보고 있는 주·스와이프 판정·첫 스크롤을 적용하는 때), WeekPreviews(Debug, design.md §6의 상태: 격자·상태 줄·배너)
       Upcoming/                 UpcomingView(+ UpcomingRow·UpcomingDayHeader), UpcomingSections(순수 선택: 14일·종류·취소 필터와 날짜 묶기)
-      Detail/                   EvaluationDetailView, SlotWindowDetailView
+      Detail/                   ItemDetailSheet(격자의 블록·종일 칩이 여는 시트: 직접 그린 요약 + 종류별 `List`), EvaluationDetailView, SlotWindowDetailView, DetailText(순수: 시각 범위·길이·청크 수·상태 문구), DetailPreviews(Debug, design.md §6의 상태)
       Timetable/                TimetableListView, TimetableItemEditor, CellEditor
       Events/                   EventEditor
       Settings/                 SettingsView, LeadsPicker, QuietHoursPicker, FeedsView
       Notifications/            NotificationHistoryView
-    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SecretStore(KeychainStore·InMemorySecretStore), SessionVault(토큰·install_id, 401 신호), SessionStore(상태 기계), UserProfileCache(UserDefaults의 프로필), AgendaStore(주별 아젠다·동기화 요청·상태, §6), AgendaCache(Application Support의 주별 JSON, actor), UITestTransport(-uiTesting 가짜 서버), PushRegistrar, LocaleSync
-    Model/                      User·ServerLocale, SessionState, APIFailure(§5.5), LoginError, LoginLink(로그인 URL·콜백 파싱), AgendaItem(ClassOccurrence·PersonalEvent·Evaluation·SlotWindow·ConflictRef), Agenda·SyncStatus, AgendaState(SyncState·TimeZoneMismatch·RefreshOutcome), TimeRules(주 경계·현지 분)
-    Resources/                  Localizable.xcstrings, Assets.xcassets
+    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SecretStore(KeychainStore·InMemorySecretStore), SessionVault(토큰·install_id, 401 신호), SessionStore(상태 기계), UserProfileCache(UserDefaults의 프로필), AgendaStore(주별 아젠다·동기화 요청·상태, §6), AgendaCache(Application Support의 주별 JSON, actor), BannerDismissals(시간대 배너에서 "Keep"을 누른 (기기, 서버) 쌍, 프로세스 수명), UITestTransport(-uiTesting 가짜 서버와 `UITestOptions`: 계정 둘과 시나리오), SampleAgenda(Debug: 가짜 서버·Preview·테스트가 같이 쓰는 샘플 주, §9), PushRegistrar, LocaleSync
+    Model/                      User·ServerLocale, SessionState, APIFailure(§5.5), LoginError, LoginLink(로그인 URL·콜백 파싱), AgendaItem(ClassOccurrence·PersonalEvent·Evaluation·SlotWindow·ConflictRef), AgendaItemText(항목의 이름·심볼·역할 문구: 격자·목록·시트가 같이 쓴다), IntraLinks(순수: 인트라 프로젝트·슬롯 페이지 URL, 슬러그는 경로 조각 하나로 인코딩), Agenda·SyncStatus, AgendaState(SyncState·TimeZoneMismatch·RefreshOutcome), TimeRules(주 경계·현지 분)
+    Resources/                  Localizable.xcstrings, Assets.xcassets(design.md §4.1의 colorset), DesignTokens(`enum Token`: 색 이름과 hex 해석은 여기에만)
   SlotRemindTests/              Swift Testing
   SlotRemindUITests/            스모크 1개
   Packages/APIClient/
@@ -68,10 +68,11 @@ ios/
       openapi.yaml              서버 스펙 사본(sync-spec.sh)
       openapi.commit            복사한 서버 커밋
       openapi-generator-config.yaml   generate: [types, client]
-      AuthMiddleware.swift      Bearer 헤더, 401 → SessionExpired
+      AuthMiddleware.swift      Bearer 헤더, 401 → SessionExpired; 스펙의 `security: []` operation에는 토큰을 붙이지 않는다
       DateTranscoder.swift      RFC 3339를 소수점 초 유무와 관계없이 디코드(서버 Go의 time.Time 출력)
       APIClient.swift           baseURL·미들웨어·트랜스코더를 묶은 팩토리
   scripts/sync-spec.sh
+  scripts/check-design.sh       design.md §8.2의 금지 패턴 검사(make lint)
   .github/workflows/ci.yml
 ```
 
@@ -79,15 +80,17 @@ ios/
 
 ## 4. 화면과 흐름
 
-탭 4개: **주간 · 다가오는 · 시간표 · 설정**. 알림 이력은 주간 탭 툴바의 종 아이콘. 모든 화면은 375pt 폭에서 먼저 그린다.
+탭 4개: **주간 · 다가오는 · 시간표 · 설정**. 알림 이력은 주간 탭 툴바의 종 아이콘으로 들어가는데, **종 아이콘은 알림 이력 화면과 함께 5단계에서 넣는다**(3b의 툴바에는 없다). 모든 화면은 375pt 폭에서 먼저 그린다.
 
 | 화면 | 내용 | API |
 |---|---|---|
 | 로그인 | 앱 설명 한 줄, "42로 로그인" 버튼, 하단에 작은 "심사용 로그인"(코드 입력 시트). 오류 `access_denied`(거부)·`intra_denied`·`intra_unavailable`·`internal`은 문구로 매핑 | `startLogin`(브라우저), `exchangeLoginCode`, `demoLogin` |
-| 주간 | 월~일 7열 × 시간 행 격자(§7). 위: 주 이동(스와이프·화살표·"오늘"), 동기화 상태 줄(`last_sync_at`, 일시정지 배너). 블록 탭 → 상세 시트. 빈 칸 길게 누르기 → 일정/수업 추가 메뉴 | `getAgenda(from,to)` — 현재 주 −1주 ~ +2주(4주 = 28일 ≤ 62일)를 호출 하나로 미리 받는다(다가오는 14일을 늘 채우기 위해 +2주). 주를 더 넘기면 `AgendaStore.load(weekStarts:)`로 주 단위 추가 로드 |
+| 주간 | 월~일 7열 × 시간 행 격자(§7). 툴바: 제목 = 그 주의 범위(월~일, `Date.IntervalFormatStyle`; 올해가 아니면 연도 포함) · 이전/다음 주 화살표 · "오늘". 주 이동은 화살표와 좌우 스와이프 둘 다. "오늘"은 늘 보이고, 다른 주에서는 이번 주로 돌아가며 이번 주에서는 현재 시각 − 1시간으로 스크롤한다(축 밖이면 08:00). 그 아래 상태 줄과 배너(아래 "상태 줄·배너" 행). 블록·종일 칩 탭 → 상세 시트. 격자도 당겨서 새로고침(§5.2). 이번 주에 아무것도 없으면 격자 위에 안심 문구 한 줄, 처음 읽는 중이면 진행 표시. 빈 칸 길게 누르기 → 일정/수업 추가 메뉴는 4단계 | `getAgenda(from,to)` — 현재 주 −1주 ~ +2주(4주 = 28일 ≤ 62일)를 호출 하나로 미리 받는다(다가오는 14일을 늘 채우기 위해 +2주). 그 4주 밖의 주로 가면 `AgendaStore.load(weekStarts:user:trigger: .navigation)`으로 그 주만 받는다 — 캐시 먼저, `getAgenda` 하나, 동기화 호출(`requestSync`·`getSyncStatus`)은 하지 않는다 |
+| 상태 줄·배너(주간) | 툴바와 격자 사이. **상태 줄**은 늘 한 줄 높이를 차지한다: "Updated {상대 시각}"(`last_sync_at`; 1분 안은 "just now") / 읽는 중 "Updating…" / 서버에 닿지 않으면 "Offline · last updated {상대 시각}" / `last_sync_at`이 없으면(데모) 빈 줄. **배너**는 한 번에 하나(일시정지 > 시간대, 375pt에서 격자가 너무 줄지 않게)이고 데모 계정에는 띄우지 않는다. 일시정지 배너 = "Your 42 login expired. Sign in again to keep syncing." + "Sign in" → 재로그인(§5.1). 시간대 배너 = "This device is in {기기}, but your timetable and notifications use {서버}."(IANA 이름 그대로) + "Switch time zone"(확인 창 "Switch to {기기}?" → `updateMe(timezone)` → 성공하면 그 사용자의 캐시를 지우고 로드된 주 전부를 서버에서 다시 받는다; `updateMe`가 실패하면 아무것도 바꾸지 않는다) / "Keep"(그 (기기, 서버) 쌍을 프로세스가 사는 동안 숨긴다 — 로그아웃 뒤에도, `BannerDismissals`). 재로그인·시간대 변경의 실패는 배너 안 한 줄(취소는 표시 없음). 판정과 문구는 `WeekStatus`(순수), 그리기는 `WeekStatusBar`. 다가오는 탭에는 없다 | `updateMe`, `startLogin`(브라우저), `exchangeLoginCode`, `getSyncStatus` |
 | 다가오는 | 오늘부터 14일의 **평가·슬롯 창·일정**(수업은 격자에만)을 날짜별 섹션으로. 끝난 항목과 취소된 평가(`status == cancelled`)는 빼고, 시작했지만 안 끝난 항목은 "오늘" 섹션에. 행 = 종류 아이콘(`design.md` §4.4) + 제목(`body`: 프로젝트명·"열린 슬롯"·일정 제목) + 부제(`subheadline`: 시각 범위 · 역할/길이/장소 · 남은 시간, 전부 `FormatStyle`) + 충돌 배지. 빈 상태는 안심 문구 한 줄. 당겨서 새로고침 = §5.2 | 같은 아젠다 캐시(`AgendaStore.allItems` → `UpcomingSections.make`) |
-| 평가 상세 | 프로젝트명, 역할(평가자/피평가자), 시각(현지)·길이, 팀·상대 로그인(`corrector_login`이 null이면 "비공개"), 상태, 충돌 목록(수업·일정), "인트라 프로젝트 열기"(`https://projects.intra.42.fr/projects/<slug>`) | 아젠다 항목 |
-| 슬롯 창 상세 | 시각·길이(청크 수 × 15분), 충돌 목록, "인트라 슬롯 페이지 열기"(`https://profile.intra.42.fr/slots`) — 읽기 전용임을 한 줄로 | 아젠다 항목 |
+| 상세 시트 | 격자의 블록·종일 칩을 누르면 뜬다(`ItemDetailSheet`, 중간·전체 높이, "Done"으로 닫는다). 위는 직접 그린 요약 — 종류 아이콘·제목(`title2`)·시각 범위(`headline`)·길이·역할(전체 단어)·충돌 수 — 아래는 종류별 시스템 `List`. 수업·일정은 장소·메모만 보여 준다(편집은 4단계). 읽기 전용이다 | 아젠다 항목 |
+| 평가 상세 | 요약(프로젝트명, 역할 평가자/피평가자, 시각(현지)·길이) 아래에 팀 이름, 상대 로그인(내가 평가자면 팀원 로그인들, 피평가자면 평가자 로그인 — `corrector_login`이 null이면 "비공개"), 상태, 충돌 목록(수업·일정), "인트라 프로젝트 열기"(`https://projects.intra.42.fr/projects/<slug>`, `IntraLinks`). 로그인은 42가 이 사용자에게 준 값을 이 화면에 보여 주는 데만 쓴다: 로그(`os.Logger`)·오류 문구에 넣지 않고 따로 모으지 않는다 | 아젠다 항목 |
+| 슬롯 창 상세 | 요약(시각·길이) 아래에 청크 수 × 15분, 충돌 목록, "인트라 슬롯 페이지 열기"(`https://profile.intra.42.fr/slots`) — 읽기 전용임을 한 줄로 | 아젠다 항목 |
 | 시간표 | 세트 목록(이름·유효기간) → 세트의 수업 목록 → 수업 편집(제목·색·장소·메모·칸 1~14개: 요일·시작·끝 15분 단위). 409 `overlap`은 겹치는 칸에 인라인 오류 | `listTimetables`, `createTimetable`, `updateTimetable`, `deleteTimetable`, `createTimetableItem`, `replaceTimetableItem`, `deleteTimetableItem` |
 | 일정 편집 | 제목·시작·끝·종일·장소·메모·색. 종일이면 현지 자정으로 맞춰 보낸다 | `createEvent`, `updateEvent`, `deleteEvent` |
 | 설정 | 평가 리마인더 리드(다중 선택: 1일·2시간·1시간·30분·15분 + 직접 입력), 슬롯 리드, 토글 3개(생성·취소·충돌), 일일 요약 시각, 조용한 시간, 알림 언어(§8), 시간대(기기 vs 서버), 피드, 계정(로그인 정보·로그아웃·**계정 삭제**), 정보(버전) | `getNotificationSettings`, `updateNotificationSettings`(**PUT 전체 객체**), `updateMe`, `logout`, `deleteMe` |
@@ -111,12 +114,14 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 - 앱 시작: Keychain에 만료 전 토큰이 있으면 `UserProfileCache`(UserDefaults, 비밀 아님)의 프로필로 바로 `signedIn`을 그리고 `getMe`로 갱신한다. 프로필 캐시가 없으면(재설치) `authenticating`으로 `getMe`를 기다리고, 실패하면 로그인 화면으로. `expires_at`이 지났으면 지우고 `signedOut(expired)`. 포그라운드마다 같은 `refresh()`.
 - 브라우저: `logInWith42`가 `/auth/login?platform=ios`를 `WebAuthenticationSession`으로 열고 `slotreminder://auth?code=`를 받아 `exchangeLoginCode`. 사용자가 브라우저를 닫으면 `signedOut(nil)`(문구 없음), `?error=`면 `LoginError`로 매핑. 같은 링크가 `onOpenURL`로 와도 같은 경로.
 - 로그아웃: `logout`은 최선 노력(401·오프라인이어도) → Keychain·프로필 캐시 삭제 → `signedOut(nil)`.
-- `getSyncStatus.paused_reason == token_invalid`(또는 `requestSync` 409 `sync_paused`)면 주간 화면에 "42 로그인이 만료됐어요 — 다시 로그인" 배너. 다시 로그인하면 서버가 토큰을 새로 저장하고 일시정지를 푼다.
+- `getSyncStatus.paused_reason == token_invalid`(또는 `requestSync` 409 `sync_paused`)면 주간 화면에 일시정지 배너(§4). "Sign in" = **재로그인**(`SessionStore.logInAgainWith42`): 로그인된 채로 42 왕복을 다시 한다. 같은 계정이 돌아오면 토큰만 교체하고(탭·캐시 유지) `AgendaStore.refresh(trigger: .relogin)`으로 `getSyncStatus`와 `getAgenda`를 읽는다 — `requestSync`는 부르지 않는다. 서버가 재로그인 때 `EnsureSyncState`로 일시정지를 풀고 `next_sync_at = now()`로 만들어 두므로 `requestSync`는 `requested:false`만 돌려주고, 새 42 데이터는 스케줄러 틱(기본 10초) 뒤의 당겨서 새로고침에 보인다. 브라우저를 닫거나 실패하면 아무것도 바뀌지 않는다(쓰던 세션 그대로).
+- 재로그인 때 **다른 계정**이 돌아오면 계정 전환이고 "A 로그아웃 → B 로그인"으로 취급한다: `RootView`가 사용자 변경을 `AgendaStore.sessionUserChanged(from:to:)`에 넘기고, 스토어는 `reset()`(A의 메모리와 캐시 파일 삭제) 뒤 B의 아젠다를 읽는다. 탭은 사용자 id로 정체성을 바꿔(`MainTabView().id(user.id)`) 보던 주·첫 스크롤까지 처음 상태로 돌아간다. A의 세션 폐기와 `unregisterDevice`는 아직 하지 않는다(§12-7, 6단계).
+- `exchangeLoginCode`·`demoLogin` 같은 스펙의 `security: []` operation은 로그인돼 있어도 토큰 없이 보낸다(`AuthMiddleware.publicOperations`): 재로그인에서 코드가 거부(401)돼도 쓰던 세션이 만료로 처리되지 않는다.
 - 데모 세션(`user.is_demo`)은 동기화 상태를 묻지 않는다(서버가 404를 준다).
 
 ### 5.2 포그라운드 동기화(`SyncCoordinator`)
 
-`scenePhase == .active`마다(`RootView` → `AgendaStore.refresh(user:trigger:)`): 캐시를 먼저 보여 준 뒤 `requestSync`(서버가 60초 안에 돌았으면 `requested:false`) → `requested:true`면 1.5초 뒤, 아니면 바로 `getAgenda`(현재 주 −1 ~ +2주, 호출 하나) → 주 단위로 쪼개 메모리·디스크 캐시 갱신 → `registerDevice`(현재 권한 상태·시간대; 6단계에서 붙인다). 당겨서 새로고침도 같은 경로이되 `requestSync`를 **항상** 보낸다; 포그라운드·시작은 이 앱이 60초 안에 이미 요청했으면 `getSyncStatus`로 대체한다(서버도 60초 안은 무시하므로 결과는 같고, 일시정지는 여기서도 잡힌다). 데모 계정은 동기화 호출을 하지 않는다(서버가 404). 응답 실패 시 캐시를 그대로 보여 주고 `syncState = .offline(lastSyncAt:)` → 상태 줄에 "오프라인 · 마지막 갱신 …"(3b). 401은 미들웨어가 처리하고 스토어는 그 호출을 그냥 버린다.
+`scenePhase == .active`마다(`RootView` → `AgendaStore.refresh(user:trigger:)`): 캐시를 먼저 보여 준 뒤 `requestSync`(서버가 60초 안에 돌았으면 `requested:false`) → `requested:true`면 1.5초 뒤, 아니면 바로 `getAgenda`(현재 주 −1 ~ +2주, 호출 하나) → 주 단위로 쪼개 메모리·디스크 캐시 갱신 → `registerDevice`(현재 권한 상태·시간대; 6단계에서 붙인다). 당겨서 새로고침도 같은 경로이되 `requestSync`를 **항상** 보낸다; 포그라운드·시작은 이 앱이 60초 안에 이미 요청했으면 `getSyncStatus`로 대체한다(서버도 60초 안은 무시하므로 결과는 같고, 일시정지는 여기서도 잡힌다). 데모 계정은 동기화 호출을 하지 않는다(서버가 404). 응답 실패 시 캐시를 그대로 보여 주고 `syncState = .offline(lastSyncAt:)` → 상태 줄에 "오프라인 · 마지막 갱신 …"(3b). 401은 미들웨어가 처리하고 스토어는 그 호출을 그냥 버린다. 동기화를 요청하지 않는 로드가 셋 있다: 주 이동(`.navigation`, 아젠다만), 재로그인 뒤(`.relogin`, `getSyncStatus` + 아젠다), 서버 시간대 변경 뒤(`.serverZoneChanged`, 캐시를 지우고 아젠다만).
 
 ### 5.3 기기 등록과 푸시(`PushRegistrar`)
 
@@ -142,14 +147,14 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 ## 6. 데이터 계층
 
 - `APIClient` 패키지: `Client(serverURL: https://api.slotremind.com/v1, transport: URLSessionTransport(), middlewares: [AuthMiddleware])`. 서버 URL은 `Info.plist`의 `API_BASE_URL`(xcconfig로 Debug/Release 분리; 로컬 서버는 `http://localhost:8080/v1` + ATS 예외는 Debug 전용).
-- 스토어는 둘이고 `AppDependencies.Stores`로 함께 조립해 환경에 넣는다: `SessionStore`(§5.1)와 `AgendaStore`. 화면은 여기서 읽고, 쓰기는 `Services`를 통해 한다. 설정(`settings`)은 5단계에서 같은 자리에 붙인다.
+- 스토어는 둘이고 `AppDependencies.Stores`로 함께 조립해 환경에 넣는다(`.environment(stores:)`): `SessionStore`(§5.1; `updateTimeZone(to:)`는 `updateMe` 성공 때만 프로필을 바꾼다)와 `AgendaStore`. 같이 들어가는 `BannerDismissals`는 시간대 배너의 "Keep"을 프로세스가 사는 동안 기억한다(스토어의 `reset()`과 무관). 화면은 여기서 읽고, 쓰기는 `Services`를 통해 한다. 설정(`settings`)은 5단계에서 같은 자리에 붙인다.
 - `AgendaStore`(`@Observable`, `@MainActor`, 3a 완료):
   - `weeks: [Date: Agenda]` — 키는 표시 시간대(`timeZone`, 새로고침마다 `TimeZone.current`를 다시 읽음)의 **월요일 00:00 인스턴트**. 주 경계를 넘는 항목은 두 주에 다 들어 있고 `allItems`가 `id`로 한 번씩만 돌려준다. 시간대나 사용자가 바뀌면 메모리를 비우고 다시 시작한다.
   - `syncState: SyncState` — `.unknown` / `.synced(lastSyncAt:)` / `.offline(lastSyncAt:)` / `.paused(lastSyncAt:)`(`paused_reason == token_invalid` 또는 `requestSync` 409). 한 번에 하나. `lastSyncAt`은 아젠다의 `last_sync_at`(데모는 nil).
-  - `timeZoneMismatch: TimeZoneMismatch?` — `TimeZone(identifier:)`로 정규화한 identifier가 다르면 `(device, server)`. 3b 배너가 `updateMe`를 제안한다.
+  - `timeZoneMismatch: TimeZoneMismatch?` — 기기와 서버의 identifier가 다르고 **지금 시각의 UTC 오프셋도 다를 때만** `(device, server)`(`mismatch(device:serverIdentifier:now:)`: 서울–도쿄 없음, 서울–파리 있음, 피닉스–덴버는 여름에만; 기기가 모르는 서버 zone은 건드리지 않는다). 주간 탭의 배너가 `updateMe`를 제안한다.
   - `lastRefresh: RefreshOutcome?` — `.requested(Bool)`(`requestSync`의 `requested`) / `.notRequested`(데모, 또는 60초 안의 재요청 생략) / `.failed(APIFailure)`(409는 `.syncPaused`).
   - `isLoading: Bool`.
-  - `refresh(user:trigger:)` — `.launch` / `.foreground` / `.pullToRefresh`. 기본 4주(`defaultWeekStarts(now:timeZone:)`). `load(weekStarts:user:trigger:)` — 임의의 월요일 묶음(3b의 주 이동): 연속 구간마다 `getAgenda` 하나. 새로고침은 직렬로 돈다. `reset()` — 로그아웃: 메모리와 그 사용자의 캐시 파일 삭제(`RootView`가 `user`가 nil이 될 때 부른다).
+  - `refresh(user:trigger:)` — `.launch` / `.foreground` / `.pullToRefresh`. 기본 4주(`defaultWeekStarts(now:timeZone:)`). `load(weekStarts:user:trigger:)` — 임의의 월요일 묶음: 연속 구간마다 `getAgenda` 하나. 격자의 주 이동은 네 번째 트리거 `.navigation`으로 부른다 — 동기화 호출 없이 아젠다만 읽고 `lastRefresh`는 건드리지 않는다(실패하면 `syncState`는 `.offline`). 나머지 두 트리거도 동기화를 요청하지 않는다: `.relogin`(재로그인 뒤: `getSyncStatus`로 일시정지가 풀렸는지 읽고 아젠다, `lastRefresh = .notRequested`)과 `.serverZoneChanged`(`reloadAfterServerZoneChange(user:)`: 그 사용자의 캐시 파일을 지우고 로드된 주 전부 + 기본 4주를 서버에서 다시 — 수업 발생 시각이 옛 시간대 기준이라 캐시를 쓰지 않는다; 실패하면 주는 그대로 두고 `.offline`). 새로고침은 직렬로 돈다. `reset()` — 로그아웃: 메모리와 그 사용자의 캐시 파일 삭제. `sessionUserChanged(from:to:)` — `RootView`가 세션 사용자가 바뀔 때 부른다: 로그인은 로드, 로그아웃은 `reset()`, 다른 계정으로 바뀌면 `reset()` 뒤 로드, 같은 사용자의 프로필 갱신은 아무것도 하지 않는다.
 - `AgendaCache`(actor): `Application Support/agenda-v1/u<user id>/<주 월요일 yyyy-MM-dd>.json`, 내용은 `Components.Schemas.Agenda`를 `Codable` 그대로(`secondsSince1970`), 주 단위로 잘라 `from`/`to`를 그 주 경계로 둔다. 로드 때 `from`/`to`가 요청한 주와 다르면(시간대가 바뀜) 미스, 깨진 파일은 삭제, 현재 주 ±8주 밖 파일은 정리, iCloud 백업 제외. 앱 시작 시 캐시를 먼저 그리고 네트워크로 갱신. 위젯이 생기면 App Group으로 옮긴다(§12-4).
 - 생성 타입 `Components.Schemas.AgendaItem`은 `oneOf` + discriminator라 `._class(…)`, `.event(…)`, `.evaluation(…)`, `.slot_window(…)` enum으로 나온다 → `Model.AgendaItem`(`.classOccurrence` / `.event` / `.evaluation` / `.slotWindow`; `class`는 예약어)으로 변환. 스펙의 nullable(`corrector_login`·`project`·`team.name`·`color`·`location`·`memo`·`final_mark`·`flag_name`·`filled_at`·`cancelled_at`·`ConflictRef.id`)만 Optional이고, 서버(Go `omitempty`)는 null인 키를 **생략**하므로 픽스처도 그 모양을 따른다. `conflicts`는 서버 값만 쓰고 클라이언트가 다시 계산하지 않는다. 공통 접근자: `id`(안정 키: `evaluation:<id>`, `event:<id>`, `class:<item_id>:<start epoch>`, `slot_window:<begin epoch>`), `startsAt`·`endsAt`·`kind`·`isAllDay`·`isIntraItem`·`conflicts`·`hasConflict`·`color`.
 
@@ -161,11 +166,12 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
   - `axisStart`/`axisEnd`(분): 기본 480–1320. `hasAllDayItems`, `axisHeight`.
   - DST: 전환일(예: Europe/Paris 2026-10-25, 25시간)은 벽시계 분을 쓰므로 02:00–03:00이 두 번 지나는 그 한 시간 안의 항목만 같은 자리에 겹쳐 보일 수 있고 그 외 시각은 정확하다(Apple 캘린더와 같은 선택).
 - 시간 축: 기본 08:00–22:00, 항목이 벗어나면 그 시각을 포함하는 정시까지만 늘리고(23:30 → 24:00, 06:40 → 06:00) 줄이지는 않는다. 자정 넘김은 당일 조각(`continues`) + 다음 열 조각(`isContinuation`, 00:00부터); 일→월은 다음 주 레이아웃이 그린다. 종일이 아닌 다중일 항목은 날마다 0–1440. 1분 = 1pt(60pt/시간), 15분 눈금.
-- 열 폭: `(폭 − 시간 거터 34pt) / 7` ≈ 48pt(375pt 기준). 블록 텍스트는 11pt 2줄 말줄임.
-- 겹침: 같은 열에서 시간이 겹치는 블록 중 42 항목(평가·슬롯 창)은 lane을 나누지 않고(`isOverlay`, `lane 0 / laneCount 1`) 다른 블록 위에 2pt 안쪽으로 겹쳐 그리고 `hasConflict`(서버 `conflicts`가 비어 있지 않음)면 충돌 배지(⚠)를 우상단에 붙인다(`design.md` §5.3). lane 배정(구간 분할 그리디: 시작순으로 마지막 끝 ≤ 시작인 가장 낮은 lane, 반개구간이라 10–11과 11–12는 같은 lane)은 42 항목이 아닌 것끼리(일정 vs 수업) 겹칠 때만 쓰고, `laneCount`는 서로 이어진 겹침 묶음의 lane 수(홀로 있는 블록은 1 = 전체 폭). lane이 3개 이상이면 48pt 열에서 16pt가 되는데 그건 3b가 겹쳐 그리기로 대체할 문제고 레이아웃은 `laneCount`만 정확히 준다. 수업(시간표)은 서로 겹칠 수 없으니(서버 EXCLUDE) 겹침은 "수업 vs 평가/슬롯/일정"과 "일정 vs 수업" 조합에서만 생긴다.
+- 열 폭: `(폭 − 시간 거터 34pt) / 7` ≈ 48pt(375pt 기준). 블록 텍스트는 11pt 2줄 말줄임(자세한 규칙은 `design.md` §4.2).
+- 겹침: 같은 열에서 시간이 겹치는 블록 중 42 항목(평가·슬롯 창)은 lane을 나누지 않고(`isOverlay`, `lane 0 / laneCount 1`) 다른 블록 위에 2pt 안쪽으로 겹쳐 그리고 `hasConflict`(서버 `conflicts`가 비어 있지 않음)면 충돌 배지(⚠)를 우상단에 붙인다(`design.md` §5.3). lane 배정(구간 분할 그리디: 시작순으로 마지막 끝 ≤ 시작인 가장 낮은 lane, 반개구간이라 10–11과 11–12는 같은 lane)은 42 항목이 아닌 것끼리(일정 vs 수업) 겹칠 때만 쓰고, `laneCount`는 서로 이어진 겹침 묶음의 lane 수(홀로 있는 블록은 1 = 전체 폭). lane이 3개 이상이면 48pt 열에서 16pt가 되는데, 레이아웃은 `laneCount`만 정확히 주고 그리는 쪽(`WeekGridMetrics.frame(for:)`)이 한 lane이 20pt 미만이면 lane을 무시하고 lane 번호 × 2pt씩 안쪽으로 겹쳐 그린다(`design.md` §5.3). 수업(시간표)은 서로 겹칠 수 없으니(서버 EXCLUDE) 겹침은 "수업 vs 평가/슬롯/일정"과 "일정 vs 수업" 조합에서만 생긴다.
 - 종류별 모양: 수업 = 항목 색(없으면 회색) 채움, 평가 = 강조색 채움 + 역할 글자(평가/피평가), 슬롯 창 = 점선 테두리 + 8% 틴트(예약되지 않은 "열린 시간", `design.md` §5.1), 일정 = 항목 색 테두리. 취소된 평가는 아젠다에 오지 않는다(이력에서 본다).
 - 종일 일정은 격자 위 "종일" 띠.
-- 테스트(`WeekLayoutTests`, 테이블): 수업 vs 평가, 수업 vs 일정, 셋이 겹침, lane 그리디(9–11·10–12·11–13 → 0·1·0), 겹치는 오버레이 둘, 서버 충돌만 반영, 자정 넘김(수→목, 일→월, 주 전 시작, 다중일), 종일, 빈 주, 축 확장(06:40·23:30·07:59·22:01, 정각은 안 늘림), 초 단위 올림, Asia/Seoul 열 배치, Europe/Paris DST 주(2026-10-25 포함).
+- 그리기(3b): `WeekGrid`가 머리글(요일 약자 + 날짜, 오늘은 강조색 원)·종일 띠·세로 스크롤 시간 축을 그리고 `DayColumn`이 블록을 놓는다. 블록은 SwiftUI 버튼(탭 영역 세로 44pt 이상, `accessibilityLabel` = 종류·제목·시각·충돌), 눈금선과 시 숫자만 `Canvas`. **치수와 배치는 전부 `WeekGridMetrics`(순수), 문구는 `WeekText`(순수)** — 뷰에는 계산이 없다. `y = 8pt 여백 + (분 − axisStart)`; 열 사이 1pt 간격; 42 항목은 좌우 2pt 안쪽(세로는 시각 그대로); 현재 시각 선은 오늘 열에, 지금이 축 위에 있을 때만(`TimelineView(.everyMinute)`가 `now`를 준다); 첫 스크롤 위치(08:00 또는 지금 − 1시간)는 격자가 처음 보일 때 한 번과 보고 있는 주의 첫 로드(캐시든 네트워크든)가 끝났을 때 한 번(`WeekFirstScroll`, 순수: 주가 도착해 종일 띠가 생기면 스크롤 영역이 줄어 축 끝의 첫 위치가 탭 바 뒤로 밀린다), 그리고 "오늘"을 이번 주에서 눌렀을 때와 축 시작이 바뀌었을 때. 격자 안의 글자는 Dynamic Type을 따르지 않고 기본 크기로 고정한다(§8). 주가 바뀌면 그 주의 머리글·종일 띠·블록만 들어온 쪽에서 미끄러져 들어오고 시간 축과 눈금선은 그대로 있다 — 전환되는 뷰를 고정된 컨테이너(`ZStack`) 안에 둬야 거터에서 잘린다(전환은 가장 가까운 컨테이너가 수행하므로, 컨테이너 없이 `.clipped()`만 붙이면 클립이 같이 움직인다). 툴바 제목은 `.principal` 자리에 직접 그려 70%까지 줄어들 수 있게 했다(fr의 "28 sept. – 4 oct."가 "Aujourd'hui" 옆 375pt에 들어가지 않아 잘리던 것).
+- 테스트(`WeekLayoutTests`, 테이블): 수업 vs 평가, 수업 vs 일정, 셋이 겹침, lane 그리디(9–11·10–12·11–13 → 0·1·0), 겹치는 오버레이 둘, 서버 충돌만 반영, 자정 넘김(수→목, 일→월, 주 전 시작, 다중일), 종일, 빈 주, 축 확장(06:40·23:30·07:59·22:01, 정각은 안 늘림), 초 단위 올림, Asia/Seoul 열 배치, Europe/Paris DST 주(2026-10-25 포함). 그리기 규칙은 `WeekGridMetricsTests`(분→pt, 줄 수 14·15·29·30pt, lane 분할과 20pt 미만 겹치기, 오버레이 2pt, 탭 영역 44pt, 종일 `+n`, 현재 시각 선, 첫 스크롤 위치), 문구는 `WeekTextTests`(주 제목, 축·머리글, 블록 두 줄, VoiceOver 라벨), 주 이동과 첫 스크롤을 적용하는 때는 `WeekSelectionTests`.
 
 ## 8. 다국어
 
@@ -174,15 +180,17 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 - 언어 추가 절차(짝으로 한다): ① 앱 — 카탈로그에 언어 열 추가 → AI 초벌 → 그 캠퍼스 42 학생 검수(42 Slack) → 12 mini 스크린샷 점검 ② 서버 — `Locale` enum + `internal/i18n` 카탈로그 + placeholder parity 테스트(스펙 범프) ③ App Store 메타데이터. 앱에만 있고 서버에 없는 언어는 알림이 서버 `locale`로 나간다(허용, 임시).
 - 앱 언어는 iOS 앱별 언어 설정을 따른다(설정 → SlotRemind → 언어). 앱 안에 언어 선택기를 두지 않는다.
 - `LocaleSync`: 로그인·포그라운드 때 `Locale.preferredLanguages`의 첫 언어를 서버 enum(`ko,en,fr,pt`)에 맞춰 보고 `user.locale`과 다르면 `updateMe(locale:)`. 설정 화면의 "알림 언어"는 그 결과를 보여 주기만 한다.
-- 규칙: 문자열 연결 금지(인자는 보간·`comment`로), 복수는 카탈로그 plural, 날짜·숫자는 FormatStyle, 텍스트 +40%(독일어) 여유 — 격자 밖 화면은 Dynamic Type 접근성 크기까지, 격자는 최소 10pt 2줄. Xcode 스킴의 "Double-Length Pseudolanguage"로 점검.
+- 규칙: 문자열 연결 금지(인자는 보간·`comment`로), 복수는 카탈로그 plural, 날짜·숫자는 FormatStyle, 텍스트 +40%(독일어) 여유 — 격자 밖 화면은 Dynamic Type 접근성 크기까지, 격자 안(머리글·종일 띠·블록·시간 축)은 기본 크기로 고정(`.dynamicTypeSize(.large)`: caption2 11pt 두 줄이 30분 = 30pt에 들어가야 하므로 사용자 설정을 따르지 않는다; 격자 위의 안심 문구·진행 표시·툴바는 따른다). Xcode 스킴의 "Double-Length Pseudolanguage"로 점검.
 
 ## 9. 테스트 전략과 CI
 
-- 단위(Swift Testing): `WeekLayout`, `TimeRules`(주 경계·DST 주 길이·현지 분), Model 변환(픽스처 전체: 키 생략·명시적 null), `AgendaCache`(왕복·범위 불일치·깨진 파일·정리·삭제), `AgendaStore`(가짜 트랜스포트: 4주 분할·쿼리 경계·60초 대체·409·오프라인·캐시 콜드 스타트·시간대·401·reset·추가 주), `UpcomingSections`(14일·종류·취소·진행 중·중복), `SessionStore`(가짜 Keychain, 상태 전이), `AuthMiddleware`(헤더·401), 시간표 칸 검증(끝>시작, 15분 스냅, 최대 14개), 설정 매핑(리드 중복 제거·정렬, 조용한 시간 자정 넘김), `LocaleSync` 매핑.
+- 단위(Swift Testing): `WeekLayout`, `WeekGridMetrics`·`WeekText`·`WeekSelection`(§7), `DesignTokens`(colorset 값 = `design.md` §4.1 표, 팔레트 매핑, 대비), `SampleAgenda`(아래), `TimeRules`(주 경계·DST 주 길이·현지 분), Model 변환(픽스처 전체: 키 생략·명시적 null), `AgendaCache`(왕복·범위 불일치·깨진 파일·정리·삭제), `AgendaStore`(가짜 트랜스포트: 4주 분할·쿼리 경계·60초 대체·409·오프라인·캐시 콜드 스타트·시간대 판정 표·401·reset·추가 주·`.navigation`은 아젠다만·`.relogin`은 상태와 아젠다만·시간대 변경 뒤 재로드(성공·실패)·계정 전환이 `reset()`을 거치는지), `WeekStatus`(`SyncState`·`isLoading` → 상태 줄, 배너 우선순위, 데모 계정 배너 없음, 숨긴 쌍, 문구와 "just now"), `UpcomingSections`(14일·종류·취소·진행 중·중복), `IntraLinks`(슬러그 인코딩: 공백·`/`·`?`·`#`·`%`·한글, 빈 값), `DetailText`(시각 범위·자정 넘김·종일·길이·청크·상태), `SessionStore`(가짜 Keychain, 상태 전이, 재로그인: 같은 계정·다른 계정·취소·브라우저/콜백/교환 오류, 시간대 변경: 성공·400·오프라인), `AuthMiddleware`(헤더·401, 공개 operation은 토큰 없이 — 목록이 스펙의 `security: []`와 같은지), 시간표 칸 검증(끝>시작, 15분 스냅, 최대 14개), 설정 매핑(리드 중복 제거·정렬, 조용한 시간 자정 넘김), `LocaleSync` 매핑.
 - 통합: 가짜 `ClientTransport`가 픽스처 JSON(운영 서버에서 받은 본인 데이터, 토큰 제거)을 돌려준다. 뷰모델은 이걸로 돈다.
-- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행(Debug 전용 `UITestTransport`가 서버 역할, Keychain·UserDefaults는 메모리 대역, 아젠다 캐시는 임시 폴더) → 로그인 화면 → 심사용 로그인 → 탭 4개 → 다가오는 탭에 가짜 서버의 열린 슬롯·평가 행이 보인다(3a) → 설정에 로그인이 보인다 → 로그아웃. 3b에서 주간 격자에 블록이 보이는지 추가.
+- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행(Debug 전용 `UITestTransport`가 서버 역할, Keychain·UserDefaults는 메모리 대역, 아젠다 캐시는 임시 폴더) → 로그인 화면 → 심사용 로그인 → 탭 4개 → 주간 격자에 가짜 서버의 평가 블록이 첫 화면에 보이고(VoiceOver 라벨까지) 평가 블록과 슬롯 창 블록을 누르면 상세 시트가 뜨고(요약에 제목·역할·충돌 수) "Done"으로 닫히며, 화살표·스와이프로 주가 바뀌고 "Today"로 돌아온다 → 다가오는 탭에 열린 슬롯·평가 행이 보인다 → 설정에 로그인이 보인다 → 로그아웃. 상세 시트 두 장은 테스트 첨부(`detail-evaluation`, `detail-slot-window`)로 결과 번들에 남는다 — 명령줄에는 탭할 방법이 없어서 시트 스크린샷은 여기서 꺼낸다: `xcrun xcresulttool export attachments --path TestResults.xcresult --output-path <폴더>`.
+- `-uiTesting`의 데이터와 옵션(전부 Debug 전용, 뷰 코드에는 훅이 없다): 가짜 서버는 `SampleAgenda` — 요청한 범위의 **주마다 같은 패턴**(수업 위의 평가 충돌, 일정 위의 슬롯 창 충돌, 색 없는 수업, 수업‖일정 lane, 피평가, 종일 3개인 날, 15분 슬롯)을 스펙의 생성 타입으로 만들어 돌려준다. 패턴은 고정 시각이 아니라 **기준 시**(앱을 켠 시각의 시, 8~15시로 제한; 축 밖이면 8시)에 매달려 있어, 언제 켜도 격자의 첫 화면 안에 전부 들어온다(스크린샷과 스모크가 시각에 흔들리지 않는다). 로그인은 `demo`·`student1`·`student2` 같은 지어낸 이름만. Preview와 단위 테스트도 같은 `SampleAgenda`를 쓴다(`design.md` §6의 상태별 변형 포함). 가짜 서버는 계정 둘을 세션 토큰으로 구분한다: 심사용 로그인은 **데모 계정**(`demo`: 동기화 없음 404, `last_sync_at` 없음 → 상태 줄이 비고 배너가 없다), 42 로그인(코드 교환)은 **일반 학생**(`student1`: 동기화가 2분 전에 돌았고 `requestSync`는 `requested:false`). 실행 인자 `-uiTestSignedIn`은 일반 학생의 세션과 프로필을 미리 넣어 로그인 화면 없이 탭에서 시작한다 — `simctl`에는 탭할 방법이 없어서 스크린샷용이다: `xcrun simctl launch booted com.slotremind.app -uiTesting -uiTestSignedIn`. 그 계정에 `-uiTestScenario <이름>`으로 서버 상태를 준다: `paused`(`requestSync` 409, 상태는 `token_invalid`, 마지막 동기화 이틀 전 → 일시정지 배너), `timezone`(서버 zone이 기기와 다른 오프셋 → 시간대 배너; `updateMe`를 받으면 그 zone으로 바뀐다), `offline`(첫 아젠다만 답하고 그 뒤로는 연결 실패 → 다른 앱에 갔다 오거나 당겨서 새로고침하면 오프라인 상태 줄).
+- 테스트는 스킴에서 언어 en·지역 US로 돈다(`project.yml`의 test `language`·`region`): 현지화 문자열과 `FormatStyle` 출력을 영어로 비교한다. ICU가 OS 버전마다 줄표 앞뒤와 AM/PM 앞에 넣는 공백(얇은 공백, 좁은 줄바꿈 없는 공백)이 달라 비교 전에 공백을 정규화한다. 테스트가 실패하면 Xcode 27의 `xcodebuild`가 시뮬레이터 진단을 모으느라 10분쯤 더 걸린다(멈춘 것이 아니다; 급하면 `-collect-test-diagnostics never`).
 - 수동: 시뮬레이터에서 운영 서버 실제 로그인(`ASWebAuthenticationSession`은 시뮬레이터에서 동작), 실기기에서 푸시.
-- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 문서(`*.md`, `docs/`)만 바뀐 PR도 건너뛴다(`paths-ignore`; 브랜치 보호로 `test` 체크를 필수로 걸면 그런 PR은 오지 않는 체크를 기다리게 되니 그때는 필터를 빼거나 항상 초록인 대체 잡을 둔다). 테스트는 2분 안에.
+- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format + `scripts/check-design.sh`) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 문서(`*.md`, `docs/`)만 바뀐 PR도 건너뛴다(`paths-ignore`; 브랜치 보호로 `test` 체크를 필수로 걸면 그런 PR은 오지 않는 체크를 기다리게 되니 그때는 필터를 빼거나 항상 초록인 대체 잡을 둔다). 테스트는 2분 안에. CI는 macos-15 이미지 기본 Xcode(16.4, iOS 18.5 시뮬레이터)로 돌고 로컬은 최신 iOS라, 날짜·시간 포맷은 로컬 통과 ≠ CI 통과다. 구형 iOS 검증이라 일부러 둔다.
 
 ## 10. Apple 계정·키 — 무엇이 언제 필요한가
 
@@ -202,11 +210,11 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 1. **골격** — `project.yml`, 앱 타깃(iOS 17, Swift 6), `Packages/APIClient`(생성 플러그인, `sync-spec.sh`, `AuthMiddleware`), 빈 탭 4개, `Makefile`, CI. 완료 기준: `make test` 초록, CI 초록, 시뮬레이터에서 실행.
 2. **세션·로그인** — `SessionStore`, 로그인 화면, `ASWebAuthenticationSession` → `exchangeLoginCode` → `getMe`, 로그아웃, 데모 로그인, 401 처리. 완료 기준: 시뮬레이터에서 운영 서버로 실제 42 로그인 → 내 로그인·캠퍼스가 보인다. 테스트: 상태 전이·미들웨어.
 3. **주간·다가오는** — 두 세션으로 나눈다.
-   - **3a(데이터·레이아웃·다가오는) — 완료(2026-10-06, 브랜치 `step3a-agenda`)**: `Model`의 아젠다 타입과 변환, `TimeRules`, `WeekLayout`(순수, §7), `AgendaCache`·`AgendaStore`(§6: 4주 로드, 디스크 캐시, 포그라운드·당겨서 새로고침, `SyncState`·`TimeZoneMismatch`·`RefreshOutcome`), 다가오는 탭(시스템 `List`, ko·fr 문자열), 스모크에 다가오는 행 확인. 주간 탭은 자리 표시 그대로. `requested`와 상태는 Debug 빌드의 다가오는 탭 하단 한 줄과 `os.Logger`(`com.slotremind.app` / `agenda`)로 확인한다.
-   - **3b(격자 그리기)**: `DesignTokens`·colorset(`design.md` §4.1·§8.1), `check-design.sh`(§8.2), `WeekGrid`·`DayColumn`·`WeekView`(주 이동, `AgendaStore.load(weekStarts:)`), 평가·슬롯 창 상세 시트, 상태 줄·일시정지 배너·시간대 배너(`updateMe`), 다가오는 행 충돌 배지에 `Token.conflictBadge`, §6의 Preview 목록. 완료 기준: 본인 계정의 열린 슬롯 창이 격자에 점선 블록으로 보이고(`design.md` §5.1), 당겨서 새로고침이 `requested:true/false`를 반영한다. 375pt 폭(iPhone SE 시뮬레이터)에서 읽힌다.
-4. **시간표·일정 편집** — 세트·수업·칸 편집, 409 인라인 오류, 일정 편집, 격자에 즉시 반영. 완료 기준: 수업 하나를 넣으면 다음 주간 로드에서 `class` 블록이 나오고, 겹치는 칸은 409 문구가 그 칸에 뜬다.
+   - **3a(데이터·레이아웃·다가오는) — 완료(2026-10-06, 브랜치 `step3a-agenda`)**: `Model`의 아젠다 타입과 변환, `TimeRules`, `WeekLayout`(순수, §7), `AgendaCache`·`AgendaStore`(§6: 4주 로드, 디스크 캐시, 포그라운드·당겨서 새로고침, `SyncState`·`TimeZoneMismatch`·`RefreshOutcome`), 다가오는 탭(시스템 `List`, ko·fr 문자열), 스모크에 다가오는 행 확인. 주간 탭은 자리 표시 그대로. `requested`와 상태는 `os.Logger`(`com.slotremind.app` / `agenda`)로 확인한다(3a의 Debug 하단 줄은 3b에서 상태 줄이 생기며 없앴다).
+   - **3b(격자 그리기) — 완료(2026-10-06, 브랜치 `step3b-grid`)**: `DesignTokens`·colorset(`design.md` §4.1·§8.1), `check-design.sh`(§8.2), `WeekGrid`·`DayColumn`·`WeekView`(주 이동, `AgendaStore.load(weekStarts:)`, 첫 스크롤 위치 §7), 상세 시트(`ItemDetailSheet`·`IntraLinks`, §4), 상태 줄과 일시정지·시간대 배너(`WeekStatus`·`WeekStatusBar`·`BannerDismissals`, §4), 재로그인과 계정 전환(§5.1), 시간대 판정과 `updateMe`(§2·§6), 다가오는 탭의 Debug 줄 제거와 충돌 심볼의 `Token.conflictBadge`, `-uiTesting`의 계정 둘과 시나리오(§9), §6의 Preview 목록(`WeekPreviews`·`DetailPreviews`). 완료 기준: 본인 계정의 열린 슬롯 창이 격자에 점선 블록으로 보이고(`design.md` §5.1), 당겨서 새로고침이 `requested:true/false`를 반영한다 — 화면의 Debug 줄을 없앴으므로 로그(`com.slotremind.app` / `agenda`의 `sync requested=…`)로 확인한다(README "실제 로그인 확인" 4). 375pt 폭(iPhone SE 시뮬레이터)에서 읽힌다. 운영 서버에서의 확인은 사용자 몫.
+4. **시간표·일정 편집** — 세트·수업·칸 편집, 409 인라인 오류, 일정 편집, 격자에 즉시 반영. 다가오는 행 탭 → 같은 상세 시트(일정은 편집까지). 완료 기준: 수업 하나를 넣으면 다음 주간 로드에서 `class` 블록이 나오고, 겹치는 칸은 409 문구가 그 칸에 뜬다.
 5. **설정·이력·피드** — 설정 왕복(PUT 전체), 알림 이력 페이지네이션, 피드 생성 → URL 1회 표시 → `webcal` 구독, 폐기, 계정 삭제. 완료 기준: 아이폰 캘린더에 피드가 구독되고 슬롯 창이 보인다(실기기 권장).
-6. **푸시** — (유료 계정·APNs 키·서버 `.env` 반영 뒤) 권한 설명 화면, `PushRegistrar`(§5.3): `registerDevice`(로그인 뒤·포그라운드마다·토큰 변경 때; `install_id`는 2단계의 `SessionVault`가 이미 만들어 둔다; 권한이 없어도 `push_enabled:false`로 등록)와 `unregisterDevice`(로그아웃·계정 삭제 전), 딥링크, 포그라운드 배너. 완료 기준: 슬롯 창 하나 열고 30분 전 리마인더가 실기기에 도착, 탭하면 상세로 간다. 그 전에 `simctl push`로 페이로드 처리 테스트.
+6. **푸시** — (유료 계정·APNs 키·서버 `.env` 반영 뒤) 권한 설명 화면, `PushRegistrar`(§5.3): `registerDevice`(로그인 뒤·포그라운드마다·토큰 변경 때; `install_id`는 2단계의 `SessionVault`가 이미 만들어 둔다; 권한이 없어도 `push_enabled:false`로 등록)와 `unregisterDevice`(로그아웃·계정 삭제 전), 재로그인으로 계정이 바뀔 때 이전 계정의 `unregisterDevice`와 세션 폐기(§12-7), 딥링크, 포그라운드 배너. 완료 기준: 슬롯 창 하나 열고 30분 전 리마인더가 실기기에 도착, 탭하면 상세로 간다. 그 전에 `simctl push`로 페이로드 처리 테스트.
 7. **마무리** — ko·en·fr 검수(Pseudolanguage 포함), 다크 모드, Dynamic Type, VoiceOver 라벨, 12 mini 실기기 점검, 개인정보 처리방침 페이지(§12-3), 데모 계정 시드·`DEMO_ENABLED`(서버 런북 §8), 스크린샷, TestFlight.
 8. **심사·출시** — App Store Connect, 리뷰 노트에 데모 코드, 계정 삭제 경로 명시. universal link와 위젯은 v1.1.
 
@@ -218,3 +226,4 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 4. **위젯의 데이터 공유** — App Group이 유료 계정 항목이라 v1.1에서 캐시 경로를 App Group으로 옮긴다.
 5. **iPhone 12 mini 상태** — 방전된 채 오래 둔 기기라 부팅·iOS 업데이트 확인이 먼저. 안 되면 최신 공기계(예정)로.
 6. **취소된 평가 표시** — 아젠다는 취소를 뺀다. 다가오는 목록에서 "최근 취소됨"을 알림 이력에서 끌어와 보여 줄지(v1.1).
+7. **재로그인으로 교체된 옛 세션** — 일시정지 배너의 재로그인은 새 세션 토큰으로 바꾸기만 하고 옛 세션은 서버에서 만료될 때까지 남는다. `logout`은 부르지 않는다: 옛 토큰으로 보내야 하는데, 그 호출이 401이면 미들웨어가 앱을 로그아웃시킨다. 다른 계정으로 바뀌는 경우(§5.1)도 지금은 데이터 리셋까지만 한다 — A 세션 폐기와 A 기기의 `unregisterDevice`는 6단계에서(서버에 "이 토큰의 세션을 폐기"를 인증 없이 받는 길이 필요한지 그때 정한다).

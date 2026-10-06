@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Evaluations, open slot windows and personal events for the next 14 days (docs/app-ios.md §4), as a system
 /// `List` with a section per day (design.md §3). Pull down to ask the server for a 42 sync and reload.
-/// The empty state is one reassuring line; nothing explains itself. Debug builds add a one-line readout of the
-/// sync state at the bottom until the status line of 3b exists.
+/// The empty state is one reassuring line; nothing explains itself. Where the sync stands is on the Week tab's
+/// status line; what a pull did about it is in the log (`com.slotremind.app` / `agenda`).
 struct UpcomingView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -45,44 +45,8 @@ struct UpcomingView: View {
                 }
             }
             .navigationTitle(Text("Upcoming", comment: "Tab title: the next 14 days as a list"))
-            #if DEBUG
-                .safeAreaInset(edge: .bottom) {
-                    Text(verbatim: debugReadout)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(8)
-                    .background(.bar)
-                }
-            #endif
         }
     }
-
-    #if DEBUG
-        /// Not localized: a developer readout, replaced by the status line and banners of 3b.
-        private var debugReadout: String {
-            let sync: String
-            switch agenda.syncState {
-            case .unknown: sync = "unknown"
-            case .synced(let date): sync = "synced \(date.map(Self.stamp) ?? "–")"
-            case .offline(let date): sync = "offline \(date.map(Self.stamp) ?? "–")"
-            case .paused(let date): sync = "paused \(date.map(Self.stamp) ?? "–")"
-            }
-            let refresh: String
-            switch agenda.lastRefresh {
-            case nil: refresh = "–"
-            case .requested(let requested): refresh = "requested=\(requested)"
-            case .notRequested: refresh = "not requested"
-            case .failed(let failure): refresh = "failed \(failure)"
-            }
-            let zone = agenda.timeZoneMismatch.map { "mismatch \($0.server.identifier)" } ?? "ok"
-            return "sync: \(sync) · refresh: \(refresh) · tz: \(zone) · loading: \(agenda.isLoading)"
-        }
-
-        private static func stamp(_ date: Date) -> String {
-            date.formatted(date: .omitted, time: .shortened)
-        }
-    #endif
 }
 
 /// "Today", "Tomorrow", else the weekday and date.
@@ -100,8 +64,8 @@ struct UpcomingDayHeader: View {
     }
 }
 
-/// Kind icon (design.md §4.4), title in `body`, detail in `subheadline` (§4.2), a warning symbol when the server
-/// found a class or event overlapping the item. 3b colours the symbol with the conflict token.
+/// Kind icon (design.md §4.4), title in `body`, detail in `subheadline` (§4.2), a warning symbol in the conflict
+/// colour when the server found a class or event overlapping the item.
 struct UpcomingRow: View {
     let item: AgendaItem
     let now: Date
@@ -122,7 +86,7 @@ struct UpcomingRow: View {
             Spacer(minLength: 0)
             if item.hasConflict {
                 Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Token.conflictBadge)
                     .accessibilityLabel(
                         Text(
                             "Conflict",
@@ -210,7 +174,6 @@ struct UpcomingRow: View {
     #Preview {
         let stores = AppDependencies.makeUITesting()
         UpcomingView()
-            .environment(stores.session)
-            .environment(stores.agenda)
+            .environment(stores: stores)
     }
 #endif

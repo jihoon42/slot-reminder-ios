@@ -307,6 +307,171 @@ struct SessionStoreTests {
         #expect(await harness.vault.token == nil)
     }
 
+    // MARK: - Signing in again
+
+    static let renewedToken = "fixture-renewed-session-token"
+    static let callback = URL(string: "slotreminder://auth?code=second-code")
+
+    /// A store with a session in use, as the paused-sync banner finds it.
+    static func signedIn(responses: [FakeTransport.Scripted]) async throws -> Harness {
+        try Harness(responses: responses, secrets: try await seededSecrets(), cachedUser: cachedUser)
+    }
+
+    @Test("signing in to 42 again with the same account replaces the token and nothing else")
+    func reloginSameAccount() async throws {
+        let harness = try await Self.signedIn(responses: [.json(status: 200, fixture: "session-renewed")])
+        var opened: URL?
+        let outcome = await harness.store.logInAgainWith42 { url in
+            opened = url
+            return try #require(Self.callback)
+        }
+
+        let user = try #require(harness.store.state.user)
+        #expect(outcome == .renewed(user))
+        #expect(user.id == Self.cachedUser.id)
+        #expect(opened?.absoluteString == "https://api.example.com/v1/auth/login?platform=ios")
+        #expect(await harness.vault.token == Self.renewedToken)
+        #expect(harness.profiles.load() == user)
+
+        let recorded = await harness.transport.recorded
+        #expect(recorded.count == 1, "the session that was replaced is not revoked: no logout is sent")
+        #expect(recorded.first?.path == "/auth/exchange")
+        #expect(recorded.first?.authorization == nil, "the code is exchanged without the old session's token")
+        let body = try JSONDecoder().decode([String: String].self, from: try #require(recorded.first?.body))
+        #expect(body == ["code": "second-code"])
+    }
+
+    @Test("another account answering the second login becomes the session's user")
+    func reloginOtherAccount() async throws {
+        let harness = try await Self.signedIn(responses: [.json(status: 200, fixture: "session-other")])
+        let outcome = await harness.store.logInAgainWith42 { _ in try #require(Self.callback) }
+
+        let user = try #require(harness.store.state.user)
+        #expect(outcome == .switchedAccount(user))
+        #expect(user.id == 654_321)
+        #expect(user.login == "student2")
+        #expect(await harness.vault.token == "fixture-other-session-token")
+        #expect(harness.profiles.load() == user)
+    }
+
+    @Test("closing the browser while signing in again changes nothing")
+    func reloginCancelled() async throws {
+        let harness = try await Self.signedIn(responses: [])
+        let outcome = await harness.store.logInAgainWith42 { _ in
+            throw ASWebAuthenticationSessionError(.canceledLogin)
+        }
+        #expect(outcome == .cancelled)
+        #expect(harness.store.state == .signedIn(Self.cachedUser))
+        #expect(await harness.vault.token == Self.fixtureToken)
+        #expect(await harness.transport.recorded.isEmpty)
+    }
+
+    @Test("a browser that fails while signing in again is reported and changes nothing")
+    func reloginBrowserFailed() async throws {
+        let harness = try await Self.signedIn(responses: [])
+        let outcome = await harness.store.logInAgainWith42 { _ in
+            throw ASWebAuthenticationSessionError(.presentationContextInvalid)
+        }
+        #expect(outcome == .failed(.browserFailed))
+        #expect(harness.store.state == .signedIn(Self.cachedUser))
+        #expect(await harness.transport.recorded.isEmpty)
+    }
+
+    @Test(
+        "a callback without a code while signing in again is reported and changes nothing",
+        arguments: [
+            ("slotreminder://auth?error=access_denied", LoginError.accessDenied),
+            ("slotreminder://auth?error=intra_unavailable", .intraUnavailable),
+            ("slotreminder://auth", .malformedCallback),
+        ]
+    )
+    func reloginCallbackError(text: String, expected: LoginError) async throws {
+        let harness = try await Self.signedIn(responses: [])
+        let outcome = await harness.store.logInAgainWith42 { _ in try #require(URL(string: text)) }
+        #expect(outcome == .failed(expected))
+        #expect(harness.store.state == .signedIn(Self.cachedUser))
+        #expect(await harness.transport.recorded.isEmpty)
+    }
+
+    @Test(
+        "a rejected or unreachable exchange while signing in again keeps the session that was in use",
+        arguments: [
+            (FakeTransport.Scripted.json(status: 401, fixture: "error-unauthorized"), LoginError.loginCodeRejected),
+            (.json(status: 400, fixture: "error-validation"), .loginCodeRejected),
+            (.networkFailure, .api(.network)),
+            (.status(503), .api(.unexpectedResponse(status: 503))),
+        ]
+    )
+    func reloginExchangeFails(response: FakeTransport.Scripted, expected: LoginError) async throws {
+        let harness = try await Self.signedIn(responses: [response])
+        let outcome = await harness.store.logInAgainWith42 { _ in try #require(Self.callback) }
+        #expect(outcome == .failed(expected))
+        // A 401 here is the code being refused, not the session ending: the app stays signed in.
+        #expect(harness.store.state == .signedIn(Self.cachedUser))
+        #expect(await harness.vault.token == Self.fixtureToken)
+        #expect(harness.profiles.load() == Self.cachedUser)
+    }
+
+    @Test("there is nothing to sign in to again when nobody is signed in")
+    func reloginSignedOut() async throws {
+        let harness = try Harness(responses: [])
+        var opened = false
+        let outcome = await harness.store.logInAgainWith42 { _ in
+            opened = true
+            return try #require(Self.callback)
+        }
+        #expect(outcome == .cancelled)
+        #expect(!opened)
+        #expect(harness.store.state == .signedOut(nil))
+    }
+
+    // MARK: - Time zone
+
+    /// The `details` of the `error-timezone` fixture.
+    nonisolated static let refusedZone = ["timezone": "unknown"]
+
+    @Test("changing the time zone sends it to the server and adopts the profile it answers with")
+    func updateTimeZone() async throws {
+        let harness = try await Self.signedIn(responses: [.json(status: 200, fixture: "me")])
+        let result = await harness.store.updateTimeZone(to: "Europe/Paris")
+
+        let user = try #require(harness.store.state.user)
+        #expect(result == .success(user))
+        #expect(user.timeZoneIdentifier == "Europe/Paris")
+        #expect(harness.profiles.load() == user)
+
+        let request = try #require(await harness.transport.recorded.first)
+        #expect(request.method == .patch)
+        #expect(request.path == "/me")
+        #expect(request.authorization == "Bearer \(Self.fixtureToken)")
+        let body = try JSONDecoder().decode([String: String].self, from: try #require(request.body))
+        #expect(body == ["timezone": "Europe/Paris"], "the locale is not sent along")
+    }
+
+    @Test(
+        "a refused or unreachable time zone change leaves the profile as it was",
+        arguments: [
+            (FakeTransport.Scripted.json(status: 400, fixture: "error-timezone"), APIFailure.validation(refusedZone)),
+            (.networkFailure, .network),
+            (.status(500), .unexpectedResponse(status: 500)),
+        ]
+    )
+    func updateTimeZoneFails(response: FakeTransport.Scripted, expected: APIFailure) async throws {
+        let harness = try await Self.signedIn(responses: [response])
+        let result = await harness.store.updateTimeZone(to: "Mars/Olympus_Mons")
+        #expect(result == .failure(expected))
+        #expect(harness.store.state == .signedIn(Self.cachedUser))
+        #expect(harness.profiles.load() == Self.cachedUser)
+        #expect(await harness.vault.token == Self.fixtureToken)
+    }
+
+    @Test("a time zone cannot be changed when nobody is signed in")
+    func updateTimeZoneSignedOut() async throws {
+        let harness = try Harness(responses: [])
+        #expect(await harness.store.updateTimeZone(to: "Europe/Paris") == .failure(.unauthorized))
+        #expect(await harness.transport.recorded.isEmpty)
+    }
+
     // MARK: - Logout
 
     @Test("logging out revokes the session and forgets it locally")

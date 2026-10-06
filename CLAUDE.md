@@ -37,6 +37,7 @@ make lint        # swift format lint --recursive SlotRemind SlotRemindTests Pack
 open SlotRemind.xcodeproj            # 실기기·서명은 여기서(사용자)
 xcrun simctl list devices available  # 시뮬레이터 목록
 xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드 시험
+xcrun simctl launch --terminate-running-process booted com.slotremind.app -uiTesting -uiTestSignedIn   # 가짜 서버로 탭에서 시작(스크린샷용; -uiTestScenario paused|timezone|offline, README)
 ```
 
 - 시뮬레이터 대상은 `iPhone 16`(일반)과 `iPhone SE (3rd generation)`(375pt 폭 확인용) 둘을 쓴다.
@@ -57,4 +58,4 @@ xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드
 
 ## 현재 상태 (자세한 건 README.md)
 
-`docs/app-ios.md` §11의 1단계(골격)는 PR #1, 2단계(세션·로그인)는 PR #2~#4로 머지됨. **3a(아젠다 데이터·`WeekLayout`·다가오는 탭)는 브랜치 `step3a-agenda`에서 로컬 완료(2026-10-06)**: `make lint` 통과, `make test`가 iPhone 16·SE 시뮬레이터에서 초록(88건). 운영 서버에서 실제 42 로그인 → 다가오는 탭에 열린 슬롯 창이 보이는지 확인하는 것은 사용자 몫(README "실제 로그인 확인"). 다음은 **3b(격자 그리기)**: `DesignTokens`·colorset·`check-design.sh`·`WeekGrid`·상세 시트·상태 줄·배너 — `docs/design.md` v0.2 §4·§5가 진실이고 `WeekLayout.Block`과 `AgendaStore`의 상태(`SyncState`·`TimeZoneMismatch`·`RefreshOutcome`)는 `docs/app-ios.md` §6·§7에 적혀 있다. 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).
+`docs/app-ios.md` §11의 1단계(골격)는 PR #1, 2단계(세션·로그인)는 PR #2~#4, 3a(아젠다 데이터·`WeekLayout`·다가오는 탭)는 PR #6으로 머지됨. **3b(격자 그리기·상세 시트·상태 줄·배너)는 브랜치 `step3b-grid`에서 로컬 완료(2026-10-06)**: `make lint`(`check-design.sh` 포함) 통과, `make test`가 iPhone 16·SE 시뮬레이터에서 초록(200건). PR을 열고, 운영 서버에서 본인 계정의 열린 슬롯 창이 격자에 점선 블록으로 보이는지와 당겨서 새로고침이 로그에 `requested=true/false`로 찍히는지 확인하는 것은 사용자 몫(README "실제 로그인 확인"). 다음은 **4단계(시간표·일정 편집)**: 세트·수업·칸 편집, 409 인라인 오류, 일정 편집, 다가오는 행 탭 → 상세 시트(`docs/app-ios.md` §4·§11). 화면을 만들 때는 `docs/design.md` §4(토큰)·§8(코드로 옮기는 규칙)을 따르고, 거슬리는 것은 고치지 말고 §10에 적는다. 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).

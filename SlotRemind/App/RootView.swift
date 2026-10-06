@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Login in front of the app (docs/app-ios.md §5.1): the tabs show only for a signed-in session.
 /// Launch and every return to the foreground refresh the session and the agenda (§5.2); a login that completes
-/// loads the agenda, a logout forgets it; `slotreminder://auth` links finish a login.
+/// loads the agenda, a logout forgets it, and another account taking the session over is both — with the tabs
+/// started over for the new user; `slotreminder://auth` links finish a login.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -10,8 +11,10 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if case .signedIn = session.state {
+            if case .signedIn(let user) = session.state {
+                // Another account: the week on screen, the scroll position and every tab's state begin again.
                 MainTabView()
+                    .id(user.id)
             } else {
                 LoginView()
             }
@@ -25,14 +28,7 @@ struct RootView: View {
             }
         }
         .onChange(of: session.state.user) { previous, current in
-            switch (previous, current) {
-            case (nil, let user?):
-                Task { await agenda.refresh(user: user, trigger: .launch) }
-            case (.some, nil):
-                Task { await agenda.reset() }
-            case (nil, nil), (.some, .some):
-                break
-            }
+            Task { await agenda.sessionUserChanged(from: previous, to: current) }
         }
         .onOpenURL { url in
             Task { await session.completeLogin(callback: url) }
@@ -44,7 +40,6 @@ struct RootView: View {
     #Preview {
         let stores = AppDependencies.makeUITesting()
         RootView()
-            .environment(stores.session)
-            .environment(stores.agenda)
+            .environment(stores: stores)
     }
 #endif
