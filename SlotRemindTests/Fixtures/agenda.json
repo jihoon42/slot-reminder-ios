@@ -1,0 +1,162 @@
+{
+  "from": "2026-09-27T15:00:00Z",
+  "to": "2026-10-25T15:00:00Z",
+  "generated_at": "2026-10-07T03:00:00Z",
+  "last_sync_at": "2026-10-07T02:55:00Z",
+  "items": [
+    {
+      "type": "evaluation",
+      "id": 9004,
+      "role": "corrected",
+      "status": "completed",
+      "begin_at": "2026-09-29T01:00:00Z",
+      "end_at": "2026-09-29T01:30:00Z",
+      "duration_seconds": 1800,
+      "project": { "id": 1314, "name": "Libft", "slug": "libft" },
+      "team": { "id": 8004, "name": "user01's group" },
+      "corrector_login": "user02",
+      "corrected_logins": ["user01"],
+      "final_mark": 100,
+      "flag_name": "Ok",
+      "filled_at": "2026-09-29T01:25:00Z",
+      "conflicts": []
+    },
+    {
+      "type": "class",
+      "item_id": 11,
+      "timetable_id": 1,
+      "title": "운영체제",
+      "color": "#C9E6F8",
+      "location": "B101",
+      "starts_at": "2026-10-05T00:00:00Z",
+      "ends_at": "2026-10-05T01:30:00Z"
+    },
+    {
+      "type": "evaluation",
+      "id": 9001,
+      "role": "corrector",
+      "status": "scheduled",
+      "begin_at": "2026-10-05T00:30:00Z",
+      "end_at": "2026-10-05T01:00:00Z",
+      "duration_seconds": 1800,
+      "project": { "id": 1327, "name": "Philosophers", "slug": "philosophers" },
+      "team": { "id": 8001, "name": "user03's group" },
+      "corrector_login": "user01",
+      "corrected_logins": ["user03"],
+      "conflicts": [
+        {
+          "type": "class",
+          "id": 11,
+          "title": "운영체제",
+          "starts_at": "2026-10-05T00:00:00Z",
+          "ends_at": "2026-10-05T01:30:00Z"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "id": 201,
+      "title": "치과",
+      "starts_at": "2026-10-06T06:00:00Z",
+      "ends_at": "2026-10-06T07:00:00Z",
+      "all_day": false,
+      "memo": "정기 검진",
+      "color": "#FBD5DC"
+    },
+    {
+      "type": "slot_window",
+      "begin_at": "2026-10-06T06:00:00Z",
+      "end_at": "2026-10-06T07:00:00Z",
+      "chunk_count": 4,
+      "conflicts": [
+        {
+          "type": "event",
+          "id": 201,
+          "title": "치과",
+          "starts_at": "2026-10-06T06:00:00Z",
+          "ends_at": "2026-10-06T07:00:00Z"
+        }
+      ]
+    },
+    {
+      "type": "slot_window",
+      "begin_at": "2026-10-07T02:30:00Z",
+      "end_at": "2026-10-07T03:30:00Z",
+      "chunk_count": 4,
+      "conflicts": []
+    },
+    {
+      "type": "class",
+      "item_id": 12,
+      "timetable_id": 1,
+      "title": "알고리즘",
+      "starts_at": "2026-10-07T04:00:00Z",
+      "ends_at": "2026-10-07T05:00:00Z"
+    },
+    {
+      "type": "evaluation",
+      "id": 9002,
+      "role": "corrected",
+      "status": "scheduled",
+      "begin_at": "2026-10-08T05:00:00Z",
+      "end_at": "2026-10-08T05:30:00Z",
+      "duration_seconds": 1800,
+      "team": { "id": 8002, "name": null },
+      "corrected_logins": ["user01"],
+      "conflicts": []
+    },
+    {
+      "type": "event",
+      "id": 203,
+      "title": "야간 작업",
+      "starts_at": "2026-10-08T14:00:00Z",
+      "ends_at": "2026-10-08T16:00:00Z",
+      "all_day": false
+    },
+    {
+      "type": "event",
+      "id": 202,
+      "title": "한글날",
+      "starts_at": "2026-10-08T15:00:00Z",
+      "ends_at": "2026-10-09T15:00:00Z",
+      "all_day": true
+    },
+    {
+      "type": "evaluation",
+      "id": 9003,
+      "role": "corrected",
+      "status": "cancelled",
+      "begin_at": "2026-10-09T01:00:00Z",
+      "end_at": "2026-10-09T02:00:00Z",
+      "duration_seconds": 3600,
+      "project": { "id": 1327, "name": "Philosophers", "slug": "philosophers" },
+      "team": { "id": 8003, "name": "user01's group" },
+      "corrector_login": null,
+      "corrected_logins": ["user01"],
+      "cancelled_at": "2026-10-06T09:00:00Z",
+      "conflicts": []
+    },
+    {
+      "type": "event",
+      "id": 204,
+      "title": "주간 경계",
+      "starts_at": "2026-10-11T14:30:00Z",
+      "ends_at": "2026-10-11T15:30:00Z",
+      "all_day": false
+    },
+    {
+      "type": "slot_window",
+      "begin_at": "2026-10-17T05:00:00Z",
+      "end_at": "2026-10-17T06:30:00Z",
+      "chunk_count": 6,
+      "conflicts": []
+    },
+    {
+      "type": "slot_window",
+      "begin_at": "2026-10-22T01:00:00Z",
+      "end_at": "2026-10-22T02:00:00Z",
+      "chunk_count": 4,
+      "conflicts": []
+    }
+  ]
+}
