@@ -7,6 +7,7 @@
 | 파일 | 역할 |
 |---|---|
 | `docs/app-ios.md` | 앱 설계의 원천: 결정(§2), 구조(§3), 화면(§4), 흐름(§5), 격자(§7), 다국어(§8), 테스트(§9), 계정·키(§10), **구현 순서(§11)**, 열린 문제(§12) |
+| `docs/design.md` | 디자인 규칙 v0.2: 토큰 값(§4), 격자 시각 규칙(§5), 상태별 Preview 목록(§6), 코드로 옮기는 규칙(§8). 3단계 격자 그리기는 이 문서가 진실이고 피그마는 쓰지 않는다 |
 | `../server/api/openapi.yaml` | API 계약. `scripts/sync-spec.sh`로 `Packages/APIClient/Sources/APIClient/openapi.yaml`에 복사해 쓴다(복사한 서버 커밋은 `openapi.commit`) |
 | `../server/docs/architecture.md` §5 | 로그인·동기화·알림·아젠다 흐름의 서버 쪽 |
 | `../server/docs/data-model.md` §4·§6 | 시간 규칙, 알림 종류 |
@@ -56,4 +57,4 @@ xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드
 
 ## 현재 상태 (자세한 건 README.md)
 
-`docs/app-ios.md` §11의 1단계(골격)는 PR #1로 머지됨. 2단계(세션·로그인)는 로컬 완료(2026-09-18): `make test`가 iPhone 16·SE 시뮬레이터에서 초록(35건), 운영 서버 실제 42 로그인 확인은 사용자 몫(README "실제 로그인 확인"). 그다음 3단계(주간·다가오는). 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).
+`docs/app-ios.md` §11의 1단계(골격)는 PR #1로 머지됨. 2단계(세션·로그인)는 로컬 완료(2026-09-18): `make test`가 iPhone 16·SE 시뮬레이터에서 초록(35건), 운영 서버 실제 42 로그인 확인은 사용자 몫(README "실제 로그인 확인"). 그다음 3단계(주간·다가오는) — 격자 그리기(3b)의 착수 조건은 `docs/design.md` v0.2(2026-10-06)로 충족됨. 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).
