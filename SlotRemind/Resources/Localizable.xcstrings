@@ -12,6 +12,40 @@
         }
       }
     },
+    "%@ · %@" : {
+      "comment" : "Upcoming row subtitle without a detail: time range · time left",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@" : {
+      "comment" : "Upcoming row subtitle: time range · detail (role, length or place) · time left",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
     "42 Intra is not reachable right now. Please try again later." : {
       "comment" : "Login error: intra_unavailable"
     },
@@ -33,6 +67,40 @@
     "Account" : {
       "comment" : "Settings section: who is logged in"
     },
+    "All day" : {
+      "comment" : "Upcoming row: shown instead of the time range for an all-day event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute la journée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종일"
+          }
+        }
+      }
+    },
+    "Being evaluated" : {
+      "comment" : "Upcoming row detail: the user is being evaluated (role corrected)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigé"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피평가자"
+          }
+        }
+      }
+    },
     "Campus" : {
       "comment" : "Settings row: 42 campus id (the API carries no campus name)"
     },
@@ -42,11 +110,62 @@
     "Coming soon." : {
       "comment" : "Placeholder for a screen that is not built yet"
     },
+    "Conflict" : {
+      "comment" : "Accessibility label of the badge on an item overlapping a class or event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "충돌"
+          }
+        }
+      }
+    },
     "Could not reach the server. Check your connection and try again." : {
       "comment" : "Error: no network"
     },
     "Demo account for App Store review. Nothing here is synced with 42." : {
       "comment" : "Settings footer shown for the demo user"
+    },
+    "Evaluation" : {
+      "comment" : "Upcoming row title when the evaluation's project is not known yet",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évaluation"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가"
+          }
+        }
+      }
+    },
+    "Evaluator" : {
+      "comment" : "Upcoming row detail: the user evaluates someone (role corrector)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correcteur"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가자"
+          }
+        }
+      }
     },
     "For App Store review only: the access code from the review notes opens a demo account with sample data." : {
       "comment" : "Reviewer login: explanation under the field"
@@ -72,6 +191,57 @@
     "Not configured" : {
       "comment" : "Shown when API_BASE_URL is missing or invalid"
     },
+    "Nothing scheduled in the next two weeks." : {
+      "comment" : "Upcoming: the empty state, one reassuring line",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de prévu dans les deux prochaines semaines."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 2주 동안 예정된 것이 없어요."
+          }
+        }
+      }
+    },
+    "Now" : {
+      "comment" : "Upcoming row: the item has started and is not over",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진행 중"
+          }
+        }
+      }
+    },
+    "Open slot" : {
+      "comment" : "Upcoming row title and grid label for an open, unbooked slot window",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créneau ouvert"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열린 슬롯"
+          }
+        }
+      }
+    },
     "Reviewer login" : {
       "comment" : "Login screen: small button for App Store reviewers"
     },
@@ -82,7 +252,21 @@
       "comment" : "Settings row: API server address"
     },
     "Settings" : {
-      "comment" : "Tab title: notification and account settings"
+      "comment" : "Tab title: notification and account settings",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정"
+          }
+        }
+      }
     },
     "Some fields are not valid." : {
       "comment" : "Error: the server rejected a field value"
@@ -121,19 +305,95 @@
       "comment" : "Settings row: the time zone the server schedules with"
     },
     "Timetable" : {
-      "comment" : "Tab title: weekly class timetables"
+      "comment" : "Tab title: weekly class timetables",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emploi du temps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "comment" : "Upcoming section header",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd'hui"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘"
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "comment" : "Upcoming section header",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내일"
+          }
+        }
+      }
     },
     "Too many attempts. Please wait a moment and try again." : {
       "comment" : "Error: 429"
     },
     "Upcoming" : {
-      "comment" : "Tab title: the next 14 days as a list"
+      "comment" : "Tab title: the next 14 days as a list",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À venir"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다가오는"
+          }
+        }
+      }
     },
     "Version" : {
       "comment" : "Settings row: app version"
     },
     "Week" : {
-      "comment" : "Tab title: the weekly grid"
+      "comment" : "Tab title: the weekly grid",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semaine"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주간"
+          }
+        }
+      }
     },
     "You do not have access to this." : {
       "comment" : "Error: 403"
