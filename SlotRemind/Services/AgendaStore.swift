@@ -1,0 +1,341 @@
+import APIClient
+import Foundation
+import Observation
+import OpenAPIRuntime
+import os
+
+/// The agenda as the screens see it (docs/app-ios.md §6): weeks keyed by their Monday 00:00 in the display zone,
+/// loaded in one `getAgenda` call for last week, this week and the two after, shown from the disk cache first.
+///
+/// Every refresh (launch, foreground, pull) asks the server for a 42 sync before reading the agenda (§5.2):
+/// `requestSync`, then 1.5 s for it to run when the server says it moved, then `getAgenda`. Demo accounts have no
+/// sync. A sync requested less than a minute ago is not repeated — the server would ignore it — and
+/// `getSyncStatus` is read instead, so a paused sync is still noticed. 401s never reach this class: the middleware
+/// signs the session out and the call is simply abandoned.
+@MainActor
+@Observable
+final class AgendaStore {
+    enum Trigger: Equatable, Sendable {
+        /// The session was just restored or created.
+        case launch
+        /// `scenePhase == .active`.
+        case foreground
+        /// The user pulled a list down; the sync is always requested.
+        case pullToRefresh
+    }
+
+    nonisolated static let weeksBefore = 1
+    nonisolated static let weeksAfter = 2
+    /// How long a `requestSync` keeps the next refresh from requesting again.
+    nonisolated static let syncRequestInterval: TimeInterval = 60
+    /// How long a requested sync is given before the agenda is read (architecture.md §5.2: a 10 s scheduler tick).
+    nonisolated static let syncSettleDelay: Duration = .milliseconds(1500)
+
+    /// Loaded weeks by Monday 00:00 in `timeZone`. Items that cross a week boundary are in both weeks.
+    private(set) var weeks: [Date: Agenda] = [:]
+    private(set) var syncState: SyncState = .unknown
+    /// Set while the device zone differs from the server's; nil when they agree or no user is loaded.
+    private(set) var timeZoneMismatch: TimeZoneMismatch?
+    /// What the last refresh did about the sync; nil before the first one.
+    private(set) var lastRefresh: RefreshOutcome?
+    private(set) var isLoading = false
+    /// The zone `weeks` is keyed in: `TimeZone.current` as of the last refresh.
+    private(set) var timeZone: TimeZone
+
+    @ObservationIgnored private let client: Client
+    @ObservationIgnored private let cache: AgendaCache
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let currentTimeZone: @Sendable () -> TimeZone
+    @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
+    @ObservationIgnored private var userID: Int64?
+    @ObservationIgnored private var lastSyncRequestAt: Date?
+    @ObservationIgnored private var inFlight: Task<Void, Never>?
+    /// Bumped by `reset()`; a refresh that outlives it drops its results.
+    @ObservationIgnored private var generation = 0
+
+    private static let logger = Logger(subsystem: "com.slotremind.app", category: "agenda")
+
+    /// - Parameters:
+    ///   - now: the clock; tests pin it.
+    ///   - timeZone: the display zone, read at every refresh; `TimeZone.current` in the app.
+    ///   - sleep: how to wait for a requested sync; tests make it instant.
+    init(
+        client: Client,
+        cache: AgendaCache,
+        now: @escaping @Sendable () -> Date = { Date() },
+        timeZone: @escaping @Sendable () -> TimeZone = { .current },
+        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) {
+        self.client = client
+        self.cache = cache
+        self.now = now
+        self.currentTimeZone = timeZone
+        self.sleep = sleep
+        self.timeZone = timeZone()
+    }
+
+    // MARK: - Reading
+
+    /// Monday 00:00 of the week containing `now`, in the current display zone.
+    var currentWeekStart: Date {
+        TimeRules.weekStart(containing: now(), in: timeZone)
+    }
+
+    /// Every loaded item once, weeks in order and the server's order inside a week.
+    var allItems: [AgendaItem] {
+        var seen = Set<String>()
+        return weeks.keys.sorted().flatMap { weeks[$0]?.items ?? [] }.filter { seen.insert($0.id).inserted }
+    }
+
+    /// The Mondays a refresh keeps warm around `now`: last week, this week and the two after (docs/app-ios.md §6).
+    nonisolated static func defaultWeekStarts(now: Date, timeZone: TimeZone) -> [Date] {
+        let current = TimeRules.weekStart(containing: now, in: timeZone)
+        return (-weeksBefore...weeksAfter).map { TimeRules.weekStart(current, offsetBy: $0, in: timeZone) }
+    }
+
+    // MARK: - Loading
+
+    /// The standard refresh: the four weeks around today.
+    func refresh(user: User, trigger: Trigger) async {
+        await load(
+            weekStarts: Self.defaultWeekStarts(now: now(), timeZone: currentTimeZone()), user: user, trigger: trigger)
+    }
+
+    /// Any Mondays (3b: the week the user swiped to), cache first, then one `getAgenda` per run of consecutive
+    /// weeks. Refreshes run one after another, never interleaved.
+    func load(weekStarts: [Date], user: User, trigger: Trigger) async {
+        let previous = inFlight
+        let task = Task { [weak self] in
+            await previous?.value
+            await self?.perform(weekStarts: weekStarts.sorted(), user: user, trigger: trigger)
+        }
+        inFlight = task
+        await task.value
+        if inFlight == task {
+            inFlight = nil
+        }
+    }
+
+    /// Signed out: forget the memory and the user's files. A refresh still running drops its results.
+    func reset() async {
+        generation += 1
+        let departing = userID
+        weeks = [:]
+        syncState = .unknown
+        timeZoneMismatch = nil
+        lastRefresh = nil
+        isLoading = false
+        userID = nil
+        lastSyncRequestAt = nil
+        if let departing {
+            try? await cache.removeAll(userID: departing)
+        }
+    }
+
+    // MARK: - One refresh
+
+    private func perform(weekStarts: [Date], user: User, trigger: Trigger) async {
+        let generation = generation
+        let zone = currentTimeZone()
+        if zone != timeZone || userID != user.id {
+            // The keys changed meaning (or the person did): start over.
+            weeks = [:]
+            syncState = .unknown
+            if userID != user.id {
+                lastSyncRequestAt = nil
+            }
+            timeZone = zone
+            userID = user.id
+        }
+        timeZoneMismatch = Self.mismatch(device: zone, serverIdentifier: user.timeZoneIdentifier)
+        isLoading = true
+        defer {
+            if self.generation == generation {
+                isLoading = false
+            }
+        }
+
+        for start in weekStarts where weeks[start] == nil {
+            guard let cached = await cache.load(userID: user.id, weekStart: start, timeZone: zone) else { continue }
+            guard self.generation == generation else { return }
+            weeks[start] = Agenda(cached)
+            if syncState == .unknown {
+                syncState = .synced(lastSyncAt: cached.last_sync_at)
+            }
+        }
+
+        if user.isDemo {
+            lastRefresh = .notRequested
+        } else {
+            guard await requestSync(trigger: trigger, generation: generation) else { return }
+        }
+
+        for run in Self.consecutiveRuns(weekStarts, in: zone) {
+            guard await fetch(run: run, user: user, zone: zone, generation: generation) else { return }
+        }
+    }
+
+    /// `requestSync`, or `getSyncStatus` when one was requested less than a minute ago. Returns false when the
+    /// session expired and nothing more should be done.
+    private func requestSync(trigger: Trigger, generation: Int) async -> Bool {
+        let recentlyRequested =
+            lastSyncRequestAt.map { now().timeIntervalSince($0) < Self.syncRequestInterval } ?? false
+        if trigger != .pullToRefresh, recentlyRequested {
+            lastRefresh = .notRequested
+            do {
+                switch try await client.getSyncStatus(.init()) {
+                case .ok(let ok):
+                    let status = SyncStatus(try ok.body.json)
+                    guard self.generation == generation else { return false }
+                    apply(status)
+                case .unauthorized, .undocumented:
+                    break  // the demo 404 and anything else: the agenda call decides the state
+                }
+            } catch {
+                if APIFailure(thrown: error) == .sessionExpired { return false }
+            }
+            return self.generation == generation
+        }
+
+        do {
+            switch try await client.requestSync(.init()) {
+            case .accepted(let accepted):
+                let status = SyncStatus(try accepted.body.json)
+                guard self.generation == generation else { return false }
+                lastSyncRequestAt = now()
+                lastRefresh = .requested(status.requested)
+                apply(status)
+                Self.logger.notice(
+                    "sync requested=\(status.requested, privacy: .public) trigger=\(String(describing: trigger), privacy: .public)"
+                )
+                if status.requested {
+                    await sleep(Self.syncSettleDelay)
+                }
+            case .conflict(let conflict):
+                let failure = APIFailure(try conflict.body.json)
+                guard self.generation == generation else { return false }
+                lastRefresh = .failed(failure)
+                syncState = .paused(lastSyncAt: syncState.lastSyncAt)
+                Self.logger.notice("sync paused (409)")
+            case .unauthorized:
+                guard self.generation == generation else { return false }
+                lastRefresh = .failed(.unauthorized)
+            case .undocumented(let status, _):
+                guard self.generation == generation else { return false }
+                lastRefresh = .failed(.unexpectedResponse(status: status))
+            }
+        } catch {
+            let failure = APIFailure(thrown: error)
+            if failure == .sessionExpired { return false }
+            guard self.generation == generation else { return false }
+            lastRefresh = .failed(failure)
+            Self.logger.notice("sync request failed: \(String(describing: failure), privacy: .public)")
+        }
+        return self.generation == generation
+    }
+
+    /// A status from either sync call: paused when it says so, otherwise no longer paused.
+    private func apply(_ status: SyncStatus) {
+        if status.pausedReason != nil {
+            syncState = .paused(lastSyncAt: status.lastSuccessAt ?? syncState.lastSyncAt)
+        } else if case .paused = syncState {
+            syncState = .synced(lastSyncAt: status.lastSuccessAt ?? syncState.lastSyncAt)
+        }
+    }
+
+    /// One `getAgenda` for consecutive weeks, split into the weeks and cached. Returns false when the session expired.
+    private func fetch(run: [Date], user: User, zone: TimeZone, generation: Int) async -> Bool {
+        guard let first = run.first, let last = run.last else { return true }
+        let from = first
+        let to = TimeRules.weekRange(start: last, in: zone).upperBound
+        do {
+            switch try await client.getAgenda(.init(query: .init(from: from, to: to))) {
+            case .ok(let ok):
+                let schema = try ok.body.json
+                guard self.generation == generation else { return false }
+                for start in run {
+                    let slice = Self.slice(schema, to: TimeRules.weekRange(start: start, in: zone))
+                    weeks[start] = Agenda(slice)
+                    try? await cache.save(slice, userID: user.id, weekStart: start, timeZone: zone)
+                    guard self.generation == generation else { return false }
+                }
+                await cache.prune(userID: user.id, around: currentWeekStart, timeZone: zone)
+                guard self.generation == generation else { return false }
+                if case .paused = syncState {
+                    syncState = .paused(lastSyncAt: schema.last_sync_at)
+                } else {
+                    syncState = .synced(lastSyncAt: schema.last_sync_at)
+                }
+                Self.logger.notice(
+                    "agenda loaded weeks=\(run.count, privacy: .public) items=\(schema.items.count, privacy: .public)"
+                )
+            case .badRequest:
+                // Our own range was wrong: a programming error, not a state the user can act on.
+                Self.logger.error("agenda rejected the range (400)")
+            case .unauthorized:
+                break  // unreachable with a token: the middleware throws instead
+            case .undocumented(let status, _):
+                guard self.generation == generation else { return false }
+                markOffline(.unexpectedResponse(status: status))
+            }
+        } catch {
+            let failure = APIFailure(thrown: error)
+            if failure == .sessionExpired { return false }
+            guard self.generation == generation else { return false }
+            markOffline(failure)
+        }
+        return true
+    }
+
+    /// The agenda could not be loaded: keep what is shown and say so, unless the sync is paused (more actionable).
+    private func markOffline(_ failure: APIFailure) {
+        if case .paused = syncState { return }
+        syncState = .offline(lastSyncAt: syncState.lastSyncAt)
+        Self.logger.notice("agenda offline: \(String(describing: failure), privacy: .public)")
+    }
+
+    // MARK: - Pure helpers
+
+    nonisolated static func mismatch(device: TimeZone, serverIdentifier: String) -> TimeZoneMismatch? {
+        guard let server = TimeZone(identifier: serverIdentifier), server.identifier != device.identifier else {
+            return nil
+        }
+        return TimeZoneMismatch(device: device, server: server)
+    }
+
+    /// Sorted Mondays grouped into runs where each week starts where the previous one ends.
+    nonisolated static func consecutiveRuns(_ weekStarts: [Date], in timeZone: TimeZone) -> [[Date]] {
+        var runs: [[Date]] = []
+        for start in weekStarts.sorted() {
+            if let last = runs.last?.last, TimeRules.weekRange(start: last, in: timeZone).upperBound == start {
+                runs[runs.count - 1].append(start)
+            } else if runs.last?.last != start {
+                runs.append([start])
+            }
+        }
+        return runs
+    }
+
+    /// The part of a response that touches `range`, with `from`/`to` set to the range (what the cache checks).
+    nonisolated static func slice(
+        _ agenda: Components.Schemas.Agenda, to range: Range<Date>
+    ) -> Components.Schemas.Agenda {
+        var slice = agenda
+        slice.from = range.lowerBound
+        slice.to = range.upperBound
+        slice.items = agenda.items.filter { item in
+            let (start, end) = bounds(of: item)
+            return start < range.upperBound && end > range.lowerBound
+        }
+        return slice
+    }
+
+    nonisolated static func bounds(of item: Components.Schemas.AgendaItem) -> (start: Date, end: Date) {
+        switch item {
+        case ._class(let occurrence): (occurrence.starts_at, occurrence.ends_at)
+        case .event(let event): (event.starts_at, event.ends_at)
+        case .evaluation(let evaluation): (evaluation.begin_at, evaluation.end_at)
+        case .slot_window(let window): (window.begin_at, window.end_at)
+        }
+    }
+}

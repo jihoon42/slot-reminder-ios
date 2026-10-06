@@ -2,18 +2,20 @@ import SwiftUI
 
 @main
 struct SlotRemindApp: App {
-    /// nil only when `API_BASE_URL` is missing or invalid — a build misconfiguration, shown as such.
-    private let session: SessionStore?
+    /// nil only when `API_BASE_URL` is missing or invalid or Application Support cannot be used — build or device
+    /// misconfigurations, shown as such.
+    private let stores: AppDependencies.Stores?
 
     init() {
-        session = try? AppDependencies.makeSessionStore()
+        stores = try? AppDependencies.make()
     }
 
     var body: some Scene {
         WindowGroup {
-            if let session {
+            if let stores {
                 RootView()
-                    .environment(session)
+                    .environment(stores.session)
+                    .environment(stores.agenda)
             } else {
                 ContentUnavailableView {
                     Label {
