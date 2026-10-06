@@ -13,7 +13,7 @@
       }
     },
     "%@ · %@" : {
-      "comment" : "Upcoming row subtitle without a detail: time range · time left",
+      "comment" : "Upcoming row subtitle without a detail: time range · time left. Detail sheet summary of an evaluation: how long it lasts · the user's role",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -80,6 +80,59 @@
         }
       }
     },
+    "%lld conflicts" : {
+      "comment" : "Detail sheet summary: how many classes and events the evaluation or slot overlaps",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conflict"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conflicts"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conflit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conflits"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "충돌 %lld건"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld more all-day events" : {
       "comment" : "VoiceOver, all-day strip: the +n chip for events that have no row of their own",
       "localizations" : {
@@ -129,6 +182,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld × %@" : {
+      "comment" : "Slot window detail: how many 15-minute slots the window has, then the length of one (15 min)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@"
           }
         }
       }
@@ -211,6 +281,23 @@
     "Cancel" : {
       "comment" : "Button: close without doing anything"
     },
+    "Cancelled" : {
+      "comment" : "Evaluation detail, status: the evaluation was cancelled",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소됨"
+          }
+        }
+      }
+    },
     "Class, %@" : {
       "comment" : "VoiceOver, grid block: a class and its title",
       "localizations" : {
@@ -231,6 +318,23 @@
     "Coming soon." : {
       "comment" : "Placeholder for a screen that is not built yet"
     },
+    "Completed" : {
+      "comment" : "Evaluation detail, status: the evaluation was filled in",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료"
+          }
+        }
+      }
+    },
     "Conflict" : {
       "comment" : "Accessibility label of the badge on an item overlapping a class or event",
       "localizations" : {
@@ -238,6 +342,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conflit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "충돌"
+          }
+        }
+      }
+    },
+    "Conflicts" : {
+      "comment" : "Detail sheet: header over the classes and events an evaluation or slot window overlaps",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflits"
           }
         },
         "ko" : {
@@ -270,6 +391,23 @@
     },
     "Demo account for App Store review. Nothing here is synced with 42." : {
       "comment" : "Settings footer shown for the demo user"
+    },
+    "Done" : {
+      "comment" : "Detail sheet: close it",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료"
+          }
+        }
+      }
     },
     "Eval" : {
       "comment" : "Grid block, second line: the user evaluates someone (role corrector). An abbreviation of at most 7 Latin letters",
@@ -376,6 +514,40 @@
     "For App Store review only: the access code from the review notes opens a demo account with sample data." : {
       "comment" : "Reviewer login: explanation under the field"
     },
+    "Hidden" : {
+      "comment" : "Evaluation detail: shown in place of the evaluator's login while 42 keeps it hidden",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqué"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비공개"
+          }
+        }
+      }
+    },
+    "Location" : {
+      "comment" : "Detail sheet row: where a class or event takes place",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieu"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소"
+          }
+        }
+      }
+    },
     "Log in" : {
       "comment" : "Reviewer login: submit button"
     },
@@ -390,6 +562,23 @@
     },
     "Login was cancelled on the 42 consent page." : {
       "comment" : "Login error: access_denied"
+    },
+    "Members" : {
+      "comment" : "Evaluation detail row: the logins of the team the user evaluates",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membres"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀원"
+          }
+        }
+      }
     },
     "Name" : {
       "comment" : "Settings row: display name from 42"
@@ -413,6 +602,23 @@
     },
     "Not configured" : {
       "comment" : "Shown when API_BASE_URL is missing or invalid"
+    },
+    "Notes" : {
+      "comment" : "Detail sheet row: the user's own note on an event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모"
+          }
+        }
+      }
     },
     "Nothing scheduled in the next two weeks." : {
       "comment" : "Upcoming: the empty state, one reassuring line",
@@ -465,6 +671,23 @@
         }
       }
     },
+    "Open project on Intra" : {
+      "comment" : "Evaluation detail: opens the project's page on the 42 intra in the browser",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le projet sur l'intra"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인트라 프로젝트 열기"
+          }
+        }
+      }
+    },
     "Open slot" : {
       "comment" : "Upcoming row title and grid label for an open, unbooked slot window",
       "localizations" : {
@@ -478,6 +701,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "열린 슬롯"
+          }
+        }
+      }
+    },
+    "Open slots page on Intra" : {
+      "comment" : "Slot window detail: opens the slots page of the 42 intra in the browser",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la page des slots sur l'intra"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인트라 슬롯 페이지 열기"
           }
         }
       }
@@ -505,6 +745,23 @@
     "Reviewer login is not enabled on this server." : {
       "comment" : "Error: demo mode is off"
     },
+    "Scheduled" : {
+      "comment" : "Evaluation detail, status: it has not taken place yet",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévue"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예정"
+          }
+        }
+      }
+    },
     "Server" : {
       "comment" : "Settings row: API server address"
     },
@@ -525,8 +782,76 @@
         }
       }
     },
+    "Slots" : {
+      "comment" : "Slot window detail row: the 15-minute slots the open window is made of",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slots"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "슬롯"
+          }
+        }
+      }
+    },
+    "Slots are opened and closed on the Intra. This app only shows them." : {
+      "comment" : "Slot window detail: one line saying the app cannot change slots",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les slots s'ouvrent et se ferment sur l'intra. Cette app ne fait que les afficher."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "슬롯은 인트라에서 열고 닫아요. 이 앱은 보여 주기만 해요."
+          }
+        }
+      }
+    },
     "Some fields are not valid." : {
       "comment" : "Error: the server rejected a field value"
+    },
+    "Status" : {
+      "comment" : "Evaluation detail row: scheduled, completed or cancelled",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statut"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상태"
+          }
+        }
+      }
+    },
+    "Team" : {
+      "comment" : "Evaluation detail row: the name of the team being evaluated",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équipe"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀"
+          }
+        }
+      }
     },
     "That access code was not accepted." : {
       "comment" : "Login error: demo 401"

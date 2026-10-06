@@ -14,6 +14,16 @@ extension AgendaItem.Kind {
     }
 }
 
+extension ConflictRef.Kind {
+    /// The symbol of the class or event an item overlaps: the same as on that item itself.
+    var symbolName: String {
+        switch self {
+        case .classOccurrence: AgendaItem.Kind.classOccurrence.symbolName
+        case .event: AgendaItem.Kind.event.symbolName
+        }
+    }
+}
+
 extension AgendaItem {
     /// What the item is called: the project of an evaluation ("Evaluation" until the server knows it), "Open slot"
     /// for a slot window, the user's own title for a class or event.

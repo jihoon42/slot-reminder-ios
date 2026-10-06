@@ -11,6 +11,8 @@ struct WeekView: View {
     @State private var selection = WeekSelection()
     @State private var entersFrom: Edge = .trailing
     @State private var scrollTrigger = 0
+    /// The block or all-day chip that was tapped: its detail sheet is up.
+    @State private var selectedItem: AgendaItem?
 
     var body: some View {
         NavigationStack {
@@ -28,6 +30,7 @@ struct WeekView: View {
                     placeholder: .make(isLoaded: week != nil, isLoading: agenda.isLoading, layout: layout),
                     scrollTrigger: scrollTrigger,
                     entersFrom: entersFrom,
+                    onSelect: { selectedItem = $0 },
                     onRefresh: { await refresh(showing: weekStart) }
                 )
                 .simultaneousGesture(
@@ -50,6 +53,9 @@ struct WeekView: View {
         // The weeks are keyed in the display zone: a Monday of the old zone is not one of the new.
         .onChange(of: agenda.timeZone) {
             selection.showCurrentWeek()
+        }
+        .sheet(item: $selectedItem) { item in
+            ItemDetailSheet(item: item, timeZone: agenda.timeZone)
         }
     }
 
