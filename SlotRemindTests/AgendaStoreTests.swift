@@ -304,6 +304,39 @@ struct AgendaStoreTests {
         #expect(harness.store.weeks[Self.rangeEnd]?.items.isEmpty == true)
     }
 
+    @Test("moving to another week reads only that week's agenda and leaves the sync alone")
+    func navigationSkipsSync() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 200, fixture: "agenda-empty"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        harness.advanceClock(by: 300)
+        await harness.store.load(weekStarts: [Self.rangeEnd], user: Self.user, trigger: .navigation)
+
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/agenda", "GET /me/agenda"])
+        let query = try await harness.query(2)
+        #expect(query == ["from": "2026-10-25T15:00:00Z", "to": "2026-11-01T15:00:00Z"])
+        #expect(harness.store.weeks.count == 5)
+        #expect(harness.store.weeks[Self.rangeEnd]?.items.isEmpty == true)
+        #expect(harness.store.lastRefresh == .requested(true), "still what the last sync request did")
+        #expect(harness.slept.withLock { $0 } == [.milliseconds(1500)], "nothing new to wait for")
+        #expect(!harness.store.isLoading)
+    }
+
+    @Test("a week that cannot be loaded while moving is reported as offline; the others stay")
+    func navigationOffline() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .networkFailure,
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        await harness.store.load(weekStarts: [Self.rangeEnd], user: Self.user, trigger: .navigation)
+        #expect(harness.store.weeks.count == 4)
+        #expect(harness.store.weeks[Self.rangeEnd] == nil)
+        #expect(harness.store.syncState == .offline(lastSyncAt: Self.fixtureLastSync))
+    }
+
     @Test("consecutive weeks are grouped into runs")
     func consecutiveRuns() {
         let m = Self.mondays

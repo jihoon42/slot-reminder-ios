@@ -10,8 +10,9 @@ import os
 /// Every refresh (launch, foreground, pull) asks the server for a 42 sync before reading the agenda (§5.2):
 /// `requestSync`, then 1.5 s for it to run when the server says it moved, then `getAgenda`. Demo accounts have no
 /// sync. A sync requested less than a minute ago is not repeated — the server would ignore it — and
-/// `getSyncStatus` is read instead, so a paused sync is still noticed. 401s never reach this class: the middleware
-/// signs the session out and the call is simply abandoned.
+/// `getSyncStatus` is read instead, so a paused sync is still noticed. Moving to another week in the grid only
+/// reads that week's agenda. 401s never reach this class: the middleware signs the session out and the call is
+/// simply abandoned.
 @MainActor
 @Observable
 final class AgendaStore {
@@ -22,6 +23,8 @@ final class AgendaStore {
         case foreground
         /// The user pulled a list down; the sync is always requested.
         case pullToRefresh
+        /// The user moved to another week in the grid: the agenda is read and the sync is left alone.
+        case navigation
     }
 
     nonisolated static let weeksBefore = 1
@@ -101,8 +104,8 @@ final class AgendaStore {
             weekStarts: Self.defaultWeekStarts(now: now(), timeZone: currentTimeZone()), user: user, trigger: trigger)
     }
 
-    /// Any Mondays (3b: the week the user swiped to), cache first, then one `getAgenda` per run of consecutive
-    /// weeks. Refreshes run one after another, never interleaved.
+    /// Any Mondays (the week the user moved to in the grid, with `.navigation`), cache first, then one `getAgenda`
+    /// per run of consecutive weeks. Refreshes run one after another, never interleaved.
     func load(weekStarts: [Date], user: User, trigger: Trigger) async {
         let previous = inFlight
         let task = Task { [weak self] in
@@ -166,7 +169,7 @@ final class AgendaStore {
 
         if user.isDemo {
             lastRefresh = .notRequested
-        } else {
+        } else if trigger != .navigation {
             guard await requestSync(trigger: trigger, generation: generation) else { return }
         }
 

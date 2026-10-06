@@ -4,6 +4,8 @@
 # A file opts out with a comment line containing "design-lint: allow" — DesignTokens.swift does; the Canvas code
 # of the weekly grid may if it ever needs one of these.
 #
+# A name is matched only where it starts: `Color(hex` is forbidden, `Token.classColor(hex:` is not.
+#
 # Usage: scripts/check-design.sh [directory]     default: SlotRemind (the app sources)
 set -eu
 
@@ -25,27 +27,34 @@ if [ ! -s "$checked" ]; then
     exit 2
 fi
 
+# Not the tail of a longer identifier.
+start='(^|[^[:alnum:]_])'
+
 findings=0
-while IFS= read -r pattern; do
-    [ -n "$pattern" ] || continue
+# Each line: what is forbidden, as it is written in design.md §8.2, then the expression that finds it.
+while IFS='|' read -r name expression; do
+    [ -n "$name" ] || continue
+    case $expression in
+        @*) expression="$start${expression#@}" ;;
+    esac
     # grep's own status is not used: with several xargs batches it only says that some batch had no match.
-    matches=$(xargs -0 grep -n -F -e "$pattern" /dev/null < "$checked" || true)
+    matches=$(xargs -0 grep -n -E -e "$expression" /dev/null < "$checked" || true)
     if [ -n "$matches" ]; then
         printf '%s\n' "$matches" | while IFS= read -r line; do
-            printf '%s    <- forbidden: %s\n' "${line#"$here"/}" "$pattern"
+            printf '%s    <- forbidden: %s\n' "${line#"$here"/}" "$name"
         done
         findings=$((findings + $(printf '%s\n' "$matches" | wc -l)))
     fi
 done <<'PATTERNS'
-.system(size:
-Font.custom(
-Color(red:
-Color(hex
-UIColor(red:
-Color("
-UIColor(named:
-.shadow(
-LinearGradient
+.system(size:|\.system\(size:
+Font.custom(|@Font\.custom\(
+Color(red:|@Color\(red:
+Color(hex|@Color\(hex
+UIColor(red:|@UIColor\(red:
+Color("|@Color\("
+UIColor(named:|@UIColor\(named:
+.shadow(|\.shadow\(
+LinearGradient|@LinearGradient
 PATTERNS
 
 if [ "$findings" -gt 0 ]; then

@@ -47,19 +47,19 @@ ios/
   Config/                       Debug.xcconfig·Release.xcconfig(API_BASE_URL), Local.xcconfig(서명 팀, 커밋하지 않음)
   .swift-format                 swift-format 스타일(make lint / make format)
   SlotRemind/
-    App/                        SlotRemindApp, AppDependencies(조립: `Stores` = SessionStore + AgendaStore, 운영 서비스 또는 -uiTesting 대역), RootView(로그인 게이트 + 포그라운드·로그인·로그아웃 때 아젠다 로드/리셋), MainTabView, AppDelegate(APNs), Router
+    App/                        SlotRemindApp, AppDependencies(조립: `Stores` = SessionStore + AgendaStore, 운영 서비스 또는 -uiTesting 대역과 그 옵션 §9), RootView(로그인 게이트 + 포그라운드·로그인·로그아웃 때 아젠다 로드/리셋), MainTabView, AppDelegate(APNs), Router
     Features/
       Auth/                     LoginView, DemoLoginView(심사용 코드 시트) — 흐름은 SessionStore가 가진다
-      Week/                     WeekView(자리 표시, 3b), WeekGrid(3b), WeekLayout(순수, 3a 완료), DayColumn(3b)
+      Week/                     WeekView(주 이동·툴바 + 값만 받는 WeekContent), WeekGrid(머리글·종일 띠·시간 축·현재 시각 선), DayColumn(블록 그리기), WeekLayout(순수: 어디에 무엇이), WeekGridMetrics(순수: 치수와 배치 계산), WeekText(순수: 제목·축·블록 글자·VoiceOver 문구), WeekSelection(순수: 보고 있는 주·스와이프 판정), WeekPreviews(Debug, design.md §6의 상태)
       Upcoming/                 UpcomingView(+ UpcomingRow·UpcomingDayHeader), UpcomingSections(순수 선택: 14일·종류·취소 필터와 날짜 묶기)
       Detail/                   EvaluationDetailView, SlotWindowDetailView
       Timetable/                TimetableListView, TimetableItemEditor, CellEditor
       Events/                   EventEditor
       Settings/                 SettingsView, LeadsPicker, QuietHoursPicker, FeedsView
       Notifications/            NotificationHistoryView
-    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SecretStore(KeychainStore·InMemorySecretStore), SessionVault(토큰·install_id, 401 신호), SessionStore(상태 기계), UserProfileCache(UserDefaults의 프로필), AgendaStore(주별 아젠다·동기화 요청·상태, §6), AgendaCache(Application Support의 주별 JSON, actor), UITestTransport(-uiTesting 가짜 서버), PushRegistrar, LocaleSync
-    Model/                      User·ServerLocale, SessionState, APIFailure(§5.5), LoginError, LoginLink(로그인 URL·콜백 파싱), AgendaItem(ClassOccurrence·PersonalEvent·Evaluation·SlotWindow·ConflictRef), Agenda·SyncStatus, AgendaState(SyncState·TimeZoneMismatch·RefreshOutcome), TimeRules(주 경계·현지 분)
-    Resources/                  Localizable.xcstrings, Assets.xcassets
+    Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SecretStore(KeychainStore·InMemorySecretStore), SessionVault(토큰·install_id, 401 신호), SessionStore(상태 기계), UserProfileCache(UserDefaults의 프로필), AgendaStore(주별 아젠다·동기화 요청·상태, §6), AgendaCache(Application Support의 주별 JSON, actor), UITestTransport(-uiTesting 가짜 서버와 `UITestOptions`), SampleAgenda(Debug: 가짜 서버·Preview·테스트가 같이 쓰는 샘플 주, §9), PushRegistrar, LocaleSync
+    Model/                      User·ServerLocale, SessionState, APIFailure(§5.5), LoginError, LoginLink(로그인 URL·콜백 파싱), AgendaItem(ClassOccurrence·PersonalEvent·Evaluation·SlotWindow·ConflictRef), AgendaItemText(항목의 이름·심볼·역할 문구: 격자·목록·시트가 같이 쓴다), Agenda·SyncStatus, AgendaState(SyncState·TimeZoneMismatch·RefreshOutcome), TimeRules(주 경계·현지 분)
+    Resources/                  Localizable.xcstrings, Assets.xcassets(design.md §4.1의 colorset), DesignTokens(`enum Token`: 색 이름과 hex 해석은 여기에만)
   SlotRemindTests/              Swift Testing
   SlotRemindUITests/            스모크 1개
   Packages/APIClient/
@@ -72,6 +72,7 @@ ios/
       DateTranscoder.swift      RFC 3339를 소수점 초 유무와 관계없이 디코드(서버 Go의 time.Time 출력)
       APIClient.swift           baseURL·미들웨어·트랜스코더를 묶은 팩토리
   scripts/sync-spec.sh
+  scripts/check-design.sh       design.md §8.2의 금지 패턴 검사(make lint)
   .github/workflows/ci.yml
 ```
 
@@ -79,12 +80,12 @@ ios/
 
 ## 4. 화면과 흐름
 
-탭 4개: **주간 · 다가오는 · 시간표 · 설정**. 알림 이력은 주간 탭 툴바의 종 아이콘. 모든 화면은 375pt 폭에서 먼저 그린다.
+탭 4개: **주간 · 다가오는 · 시간표 · 설정**. 알림 이력은 주간 탭 툴바의 종 아이콘으로 들어가는데, **종 아이콘은 알림 이력 화면과 함께 5단계에서 넣는다**(3b의 툴바에는 없다). 모든 화면은 375pt 폭에서 먼저 그린다.
 
 | 화면 | 내용 | API |
 |---|---|---|
 | 로그인 | 앱 설명 한 줄, "42로 로그인" 버튼, 하단에 작은 "심사용 로그인"(코드 입력 시트). 오류 `access_denied`(거부)·`intra_denied`·`intra_unavailable`·`internal`은 문구로 매핑 | `startLogin`(브라우저), `exchangeLoginCode`, `demoLogin` |
-| 주간 | 월~일 7열 × 시간 행 격자(§7). 위: 주 이동(스와이프·화살표·"오늘"), 동기화 상태 줄(`last_sync_at`, 일시정지 배너). 블록 탭 → 상세 시트. 빈 칸 길게 누르기 → 일정/수업 추가 메뉴 | `getAgenda(from,to)` — 현재 주 −1주 ~ +2주(4주 = 28일 ≤ 62일)를 호출 하나로 미리 받는다(다가오는 14일을 늘 채우기 위해 +2주). 주를 더 넘기면 `AgendaStore.load(weekStarts:)`로 주 단위 추가 로드 |
+| 주간 | 월~일 7열 × 시간 행 격자(§7). 툴바: 제목 = 그 주의 범위(월~일, `Date.IntervalFormatStyle`; 올해가 아니면 연도 포함) · 이전/다음 주 화살표 · "오늘". 주 이동은 화살표와 좌우 스와이프 둘 다. "오늘"은 늘 보이고, 다른 주에서는 이번 주로 돌아가며 이번 주에서는 현재 시각 − 1시간으로 스크롤한다(축 밖이면 08:00). 그 아래 동기화 상태 줄(`last_sync_at`)과 일시정지·시간대 배너. 블록·종일 칩 탭 → 상세 시트. 격자도 당겨서 새로고침(§5.2). 이번 주에 아무것도 없으면 격자 위에 안심 문구 한 줄, 처음 읽는 중이면 진행 표시. 빈 칸 길게 누르기 → 일정/수업 추가 메뉴는 4단계 | `getAgenda(from,to)` — 현재 주 −1주 ~ +2주(4주 = 28일 ≤ 62일)를 호출 하나로 미리 받는다(다가오는 14일을 늘 채우기 위해 +2주). 그 4주 밖의 주로 가면 `AgendaStore.load(weekStarts:user:trigger: .navigation)`으로 그 주만 받는다 — 캐시 먼저, `getAgenda` 하나, 동기화 호출(`requestSync`·`getSyncStatus`)은 하지 않는다 |
 | 다가오는 | 오늘부터 14일의 **평가·슬롯 창·일정**(수업은 격자에만)을 날짜별 섹션으로. 끝난 항목과 취소된 평가(`status == cancelled`)는 빼고, 시작했지만 안 끝난 항목은 "오늘" 섹션에. 행 = 종류 아이콘(`design.md` §4.4) + 제목(`body`: 프로젝트명·"열린 슬롯"·일정 제목) + 부제(`subheadline`: 시각 범위 · 역할/길이/장소 · 남은 시간, 전부 `FormatStyle`) + 충돌 배지. 빈 상태는 안심 문구 한 줄. 당겨서 새로고침 = §5.2 | 같은 아젠다 캐시(`AgendaStore.allItems` → `UpcomingSections.make`) |
 | 평가 상세 | 프로젝트명, 역할(평가자/피평가자), 시각(현지)·길이, 팀·상대 로그인(`corrector_login`이 null이면 "비공개"), 상태, 충돌 목록(수업·일정), "인트라 프로젝트 열기"(`https://projects.intra.42.fr/projects/<slug>`) | 아젠다 항목 |
 | 슬롯 창 상세 | 시각·길이(청크 수 × 15분), 충돌 목록, "인트라 슬롯 페이지 열기"(`https://profile.intra.42.fr/slots`) — 읽기 전용임을 한 줄로 | 아젠다 항목 |
@@ -149,7 +150,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
   - `timeZoneMismatch: TimeZoneMismatch?` — `TimeZone(identifier:)`로 정규화한 identifier가 다르면 `(device, server)`. 3b 배너가 `updateMe`를 제안한다.
   - `lastRefresh: RefreshOutcome?` — `.requested(Bool)`(`requestSync`의 `requested`) / `.notRequested`(데모, 또는 60초 안의 재요청 생략) / `.failed(APIFailure)`(409는 `.syncPaused`).
   - `isLoading: Bool`.
-  - `refresh(user:trigger:)` — `.launch` / `.foreground` / `.pullToRefresh`. 기본 4주(`defaultWeekStarts(now:timeZone:)`). `load(weekStarts:user:trigger:)` — 임의의 월요일 묶음(3b의 주 이동): 연속 구간마다 `getAgenda` 하나. 새로고침은 직렬로 돈다. `reset()` — 로그아웃: 메모리와 그 사용자의 캐시 파일 삭제(`RootView`가 `user`가 nil이 될 때 부른다).
+  - `refresh(user:trigger:)` — `.launch` / `.foreground` / `.pullToRefresh`. 기본 4주(`defaultWeekStarts(now:timeZone:)`). `load(weekStarts:user:trigger:)` — 임의의 월요일 묶음: 연속 구간마다 `getAgenda` 하나. 격자의 주 이동은 네 번째 트리거 `.navigation`으로 부른다 — 동기화 호출 없이 아젠다만 읽고 `lastRefresh`는 건드리지 않는다(실패하면 `syncState`는 `.offline`). 새로고침은 직렬로 돈다. `reset()` — 로그아웃: 메모리와 그 사용자의 캐시 파일 삭제(`RootView`가 `user`가 nil이 될 때 부른다).
 - `AgendaCache`(actor): `Application Support/agenda-v1/u<user id>/<주 월요일 yyyy-MM-dd>.json`, 내용은 `Components.Schemas.Agenda`를 `Codable` 그대로(`secondsSince1970`), 주 단위로 잘라 `from`/`to`를 그 주 경계로 둔다. 로드 때 `from`/`to`가 요청한 주와 다르면(시간대가 바뀜) 미스, 깨진 파일은 삭제, 현재 주 ±8주 밖 파일은 정리, iCloud 백업 제외. 앱 시작 시 캐시를 먼저 그리고 네트워크로 갱신. 위젯이 생기면 App Group으로 옮긴다(§12-4).
 - 생성 타입 `Components.Schemas.AgendaItem`은 `oneOf` + discriminator라 `._class(…)`, `.event(…)`, `.evaluation(…)`, `.slot_window(…)` enum으로 나온다 → `Model.AgendaItem`(`.classOccurrence` / `.event` / `.evaluation` / `.slotWindow`; `class`는 예약어)으로 변환. 스펙의 nullable(`corrector_login`·`project`·`team.name`·`color`·`location`·`memo`·`final_mark`·`flag_name`·`filled_at`·`cancelled_at`·`ConflictRef.id`)만 Optional이고, 서버(Go `omitempty`)는 null인 키를 **생략**하므로 픽스처도 그 모양을 따른다. `conflicts`는 서버 값만 쓰고 클라이언트가 다시 계산하지 않는다. 공통 접근자: `id`(안정 키: `evaluation:<id>`, `event:<id>`, `class:<item_id>:<start epoch>`, `slot_window:<begin epoch>`), `startsAt`·`endsAt`·`kind`·`isAllDay`·`isIntraItem`·`conflicts`·`hasConflict`·`color`.
 
@@ -161,11 +162,12 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
   - `axisStart`/`axisEnd`(분): 기본 480–1320. `hasAllDayItems`, `axisHeight`.
   - DST: 전환일(예: Europe/Paris 2026-10-25, 25시간)은 벽시계 분을 쓰므로 02:00–03:00이 두 번 지나는 그 한 시간 안의 항목만 같은 자리에 겹쳐 보일 수 있고 그 외 시각은 정확하다(Apple 캘린더와 같은 선택).
 - 시간 축: 기본 08:00–22:00, 항목이 벗어나면 그 시각을 포함하는 정시까지만 늘리고(23:30 → 24:00, 06:40 → 06:00) 줄이지는 않는다. 자정 넘김은 당일 조각(`continues`) + 다음 열 조각(`isContinuation`, 00:00부터); 일→월은 다음 주 레이아웃이 그린다. 종일이 아닌 다중일 항목은 날마다 0–1440. 1분 = 1pt(60pt/시간), 15분 눈금.
-- 열 폭: `(폭 − 시간 거터 34pt) / 7` ≈ 48pt(375pt 기준). 블록 텍스트는 11pt 2줄 말줄임.
-- 겹침: 같은 열에서 시간이 겹치는 블록 중 42 항목(평가·슬롯 창)은 lane을 나누지 않고(`isOverlay`, `lane 0 / laneCount 1`) 다른 블록 위에 2pt 안쪽으로 겹쳐 그리고 `hasConflict`(서버 `conflicts`가 비어 있지 않음)면 충돌 배지(⚠)를 우상단에 붙인다(`design.md` §5.3). lane 배정(구간 분할 그리디: 시작순으로 마지막 끝 ≤ 시작인 가장 낮은 lane, 반개구간이라 10–11과 11–12는 같은 lane)은 42 항목이 아닌 것끼리(일정 vs 수업) 겹칠 때만 쓰고, `laneCount`는 서로 이어진 겹침 묶음의 lane 수(홀로 있는 블록은 1 = 전체 폭). lane이 3개 이상이면 48pt 열에서 16pt가 되는데 그건 3b가 겹쳐 그리기로 대체할 문제고 레이아웃은 `laneCount`만 정확히 준다. 수업(시간표)은 서로 겹칠 수 없으니(서버 EXCLUDE) 겹침은 "수업 vs 평가/슬롯/일정"과 "일정 vs 수업" 조합에서만 생긴다.
+- 열 폭: `(폭 − 시간 거터 34pt) / 7` ≈ 48pt(375pt 기준). 블록 텍스트는 11pt 2줄 말줄임(자세한 규칙은 `design.md` §4.2).
+- 겹침: 같은 열에서 시간이 겹치는 블록 중 42 항목(평가·슬롯 창)은 lane을 나누지 않고(`isOverlay`, `lane 0 / laneCount 1`) 다른 블록 위에 2pt 안쪽으로 겹쳐 그리고 `hasConflict`(서버 `conflicts`가 비어 있지 않음)면 충돌 배지(⚠)를 우상단에 붙인다(`design.md` §5.3). lane 배정(구간 분할 그리디: 시작순으로 마지막 끝 ≤ 시작인 가장 낮은 lane, 반개구간이라 10–11과 11–12는 같은 lane)은 42 항목이 아닌 것끼리(일정 vs 수업) 겹칠 때만 쓰고, `laneCount`는 서로 이어진 겹침 묶음의 lane 수(홀로 있는 블록은 1 = 전체 폭). lane이 3개 이상이면 48pt 열에서 16pt가 되는데, 레이아웃은 `laneCount`만 정확히 주고 그리는 쪽(`WeekGridMetrics.frame(for:)`)이 한 lane이 20pt 미만이면 lane을 무시하고 lane 번호 × 2pt씩 안쪽으로 겹쳐 그린다(`design.md` §5.3). 수업(시간표)은 서로 겹칠 수 없으니(서버 EXCLUDE) 겹침은 "수업 vs 평가/슬롯/일정"과 "일정 vs 수업" 조합에서만 생긴다.
 - 종류별 모양: 수업 = 항목 색(없으면 회색) 채움, 평가 = 강조색 채움 + 역할 글자(평가/피평가), 슬롯 창 = 점선 테두리 + 8% 틴트(예약되지 않은 "열린 시간", `design.md` §5.1), 일정 = 항목 색 테두리. 취소된 평가는 아젠다에 오지 않는다(이력에서 본다).
 - 종일 일정은 격자 위 "종일" 띠.
-- 테스트(`WeekLayoutTests`, 테이블): 수업 vs 평가, 수업 vs 일정, 셋이 겹침, lane 그리디(9–11·10–12·11–13 → 0·1·0), 겹치는 오버레이 둘, 서버 충돌만 반영, 자정 넘김(수→목, 일→월, 주 전 시작, 다중일), 종일, 빈 주, 축 확장(06:40·23:30·07:59·22:01, 정각은 안 늘림), 초 단위 올림, Asia/Seoul 열 배치, Europe/Paris DST 주(2026-10-25 포함).
+- 그리기(3b): `WeekGrid`가 머리글(요일 약자 + 날짜, 오늘은 강조색 원)·종일 띠·세로 스크롤 시간 축을 그리고 `DayColumn`이 블록을 놓는다. 블록은 SwiftUI 버튼(탭 영역 세로 44pt 이상, `accessibilityLabel` = 종류·제목·시각·충돌), 눈금선과 시 숫자만 `Canvas`. **치수와 배치는 전부 `WeekGridMetrics`(순수), 문구는 `WeekText`(순수)** — 뷰에는 계산이 없다. `y = 8pt 여백 + (분 − axisStart)`; 열 사이 1pt 간격; 42 항목은 좌우 2pt 안쪽(세로는 시각 그대로); 현재 시각 선은 오늘 열에, 지금이 축 위에 있을 때만(`TimelineView(.everyMinute)`가 `now`를 준다); 첫 스크롤 위치(08:00 또는 지금 − 1시간)는 격자가 처음 보일 때 한 번, 그리고 "오늘"을 이번 주에서 눌렀을 때와 축 시작이 바뀌었을 때. 격자 안의 글자는 Dynamic Type을 따르지 않고 기본 크기로 고정한다(§8). 주가 바뀌면 그 주의 머리글·종일 띠·블록만 들어온 쪽에서 미끄러져 들어오고 시간 축과 눈금선은 그대로 있다 — 전환되는 뷰를 고정된 컨테이너(`ZStack`) 안에 둬야 거터에서 잘린다(전환은 가장 가까운 컨테이너가 수행하므로, 컨테이너 없이 `.clipped()`만 붙이면 클립이 같이 움직인다). 툴바 제목은 `.principal` 자리에 직접 그려 70%까지 줄어들 수 있게 했다(fr의 "28 sept. – 4 oct."가 "Aujourd'hui" 옆 375pt에 들어가지 않아 잘리던 것).
+- 테스트(`WeekLayoutTests`, 테이블): 수업 vs 평가, 수업 vs 일정, 셋이 겹침, lane 그리디(9–11·10–12·11–13 → 0·1·0), 겹치는 오버레이 둘, 서버 충돌만 반영, 자정 넘김(수→목, 일→월, 주 전 시작, 다중일), 종일, 빈 주, 축 확장(06:40·23:30·07:59·22:01, 정각은 안 늘림), 초 단위 올림, Asia/Seoul 열 배치, Europe/Paris DST 주(2026-10-25 포함). 그리기 규칙은 `WeekGridMetricsTests`(분→pt, 줄 수 14·15·29·30pt, lane 분할과 20pt 미만 겹치기, 오버레이 2pt, 탭 영역 44pt, 종일 `+n`, 현재 시각 선, 첫 스크롤 위치), 문구는 `WeekTextTests`(주 제목, 축·머리글, 블록 두 줄, VoiceOver 라벨), 주 이동은 `WeekSelectionTests`.
 
 ## 8. 다국어
 
@@ -174,15 +176,17 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 - 언어 추가 절차(짝으로 한다): ① 앱 — 카탈로그에 언어 열 추가 → AI 초벌 → 그 캠퍼스 42 학생 검수(42 Slack) → 12 mini 스크린샷 점검 ② 서버 — `Locale` enum + `internal/i18n` 카탈로그 + placeholder parity 테스트(스펙 범프) ③ App Store 메타데이터. 앱에만 있고 서버에 없는 언어는 알림이 서버 `locale`로 나간다(허용, 임시).
 - 앱 언어는 iOS 앱별 언어 설정을 따른다(설정 → SlotRemind → 언어). 앱 안에 언어 선택기를 두지 않는다.
 - `LocaleSync`: 로그인·포그라운드 때 `Locale.preferredLanguages`의 첫 언어를 서버 enum(`ko,en,fr,pt`)에 맞춰 보고 `user.locale`과 다르면 `updateMe(locale:)`. 설정 화면의 "알림 언어"는 그 결과를 보여 주기만 한다.
-- 규칙: 문자열 연결 금지(인자는 보간·`comment`로), 복수는 카탈로그 plural, 날짜·숫자는 FormatStyle, 텍스트 +40%(독일어) 여유 — 격자 밖 화면은 Dynamic Type 접근성 크기까지, 격자는 최소 10pt 2줄. Xcode 스킴의 "Double-Length Pseudolanguage"로 점검.
+- 규칙: 문자열 연결 금지(인자는 보간·`comment`로), 복수는 카탈로그 plural, 날짜·숫자는 FormatStyle, 텍스트 +40%(독일어) 여유 — 격자 밖 화면은 Dynamic Type 접근성 크기까지, 격자 안(머리글·종일 띠·블록·시간 축)은 기본 크기로 고정(`.dynamicTypeSize(.large)`: caption2 11pt 두 줄이 30분 = 30pt에 들어가야 하므로 사용자 설정을 따르지 않는다; 격자 위의 안심 문구·진행 표시·툴바는 따른다). Xcode 스킴의 "Double-Length Pseudolanguage"로 점검.
 
 ## 9. 테스트 전략과 CI
 
-- 단위(Swift Testing): `WeekLayout`, `TimeRules`(주 경계·DST 주 길이·현지 분), Model 변환(픽스처 전체: 키 생략·명시적 null), `AgendaCache`(왕복·범위 불일치·깨진 파일·정리·삭제), `AgendaStore`(가짜 트랜스포트: 4주 분할·쿼리 경계·60초 대체·409·오프라인·캐시 콜드 스타트·시간대·401·reset·추가 주), `UpcomingSections`(14일·종류·취소·진행 중·중복), `SessionStore`(가짜 Keychain, 상태 전이), `AuthMiddleware`(헤더·401), 시간표 칸 검증(끝>시작, 15분 스냅, 최대 14개), 설정 매핑(리드 중복 제거·정렬, 조용한 시간 자정 넘김), `LocaleSync` 매핑.
+- 단위(Swift Testing): `WeekLayout`, `WeekGridMetrics`·`WeekText`·`WeekSelection`(§7), `DesignTokens`(colorset 값 = `design.md` §4.1 표, 팔레트 매핑, 대비), `SampleAgenda`(아래), `TimeRules`(주 경계·DST 주 길이·현지 분), Model 변환(픽스처 전체: 키 생략·명시적 null), `AgendaCache`(왕복·범위 불일치·깨진 파일·정리·삭제), `AgendaStore`(가짜 트랜스포트: 4주 분할·쿼리 경계·60초 대체·409·오프라인·캐시 콜드 스타트·시간대·401·reset·추가 주·`.navigation`은 아젠다만), `UpcomingSections`(14일·종류·취소·진행 중·중복), `SessionStore`(가짜 Keychain, 상태 전이), `AuthMiddleware`(헤더·401), 시간표 칸 검증(끝>시작, 15분 스냅, 최대 14개), 설정 매핑(리드 중복 제거·정렬, 조용한 시간 자정 넘김), `LocaleSync` 매핑.
 - 통합: 가짜 `ClientTransport`가 픽스처 JSON(운영 서버에서 받은 본인 데이터, 토큰 제거)을 돌려준다. 뷰모델은 이걸로 돈다.
-- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행(Debug 전용 `UITestTransport`가 서버 역할, Keychain·UserDefaults는 메모리 대역, 아젠다 캐시는 임시 폴더) → 로그인 화면 → 심사용 로그인 → 탭 4개 → 다가오는 탭에 가짜 서버의 열린 슬롯·평가 행이 보인다(3a) → 설정에 로그인이 보인다 → 로그아웃. 3b에서 주간 격자에 블록이 보이는지 추가.
+- UI 스모크(XCUITest 1개): `-uiTesting`으로 실행(Debug 전용 `UITestTransport`가 서버 역할, Keychain·UserDefaults는 메모리 대역, 아젠다 캐시는 임시 폴더) → 로그인 화면 → 심사용 로그인 → 탭 4개 → 주간 격자에 가짜 서버의 평가 블록이 첫 화면에 보이고(VoiceOver 라벨까지) 화살표·스와이프로 주가 바뀌며 "Today"로 돌아온다 → 다가오는 탭에 열린 슬롯·평가 행이 보인다 → 설정에 로그인이 보인다 → 로그아웃.
+- `-uiTesting`의 데이터와 옵션(전부 Debug 전용, 뷰 코드에는 훅이 없다): 가짜 서버는 `SampleAgenda` — 요청한 범위의 **주마다 같은 패턴**(수업 위의 평가 충돌, 일정 위의 슬롯 창 충돌, 색 없는 수업, 수업‖일정 lane, 피평가, 종일 3개인 날, 15분 슬롯)을 스펙의 생성 타입으로 만들어 돌려준다. 패턴은 고정 시각이 아니라 **기준 시**(앱을 켠 시각의 시, 8~15시로 제한; 축 밖이면 8시)에 매달려 있어, 언제 켜도 격자의 첫 화면 안에 전부 들어온다(스크린샷과 스모크가 시각에 흔들리지 않는다). 로그인은 `demo`·`student2` 같은 지어낸 이름만. Preview와 단위 테스트도 같은 `SampleAgenda`를 쓴다(`design.md` §6의 상태별 변형 포함). 실행 인자 `-uiTestSignedIn`은 가짜 세션과 프로필을 미리 넣어 로그인 화면 없이 탭에서 시작한다 — `simctl`에는 탭할 방법이 없어서 스크린샷용이다: `xcrun simctl launch booted com.slotremind.app -uiTesting -uiTestSignedIn`.
+- 테스트는 스킴에서 언어 en·지역 US로 돈다(`project.yml`의 test `language`·`region`): 현지화 문자열과 `FormatStyle` 출력을 영어로 비교한다. ICU가 OS 버전마다 줄표 앞뒤와 AM/PM 앞에 넣는 공백(얇은 공백, 좁은 줄바꿈 없는 공백)이 달라 비교 전에 공백을 정규화한다. 테스트가 실패하면 Xcode 27의 `xcodebuild`가 시뮬레이터 진단을 모으느라 10분쯤 더 걸린다(멈춘 것이 아니다; 급하면 `-collect-test-diagnostics never`).
 - 수동: 시뮬레이터에서 운영 서버 실제 로그인(`ASWebAuthenticationSession`은 시뮬레이터에서 동작), 실기기에서 푸시.
-- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 문서(`*.md`, `docs/`)만 바뀐 PR도 건너뛴다(`paths-ignore`; 브랜치 보호로 `test` 체크를 필수로 걸면 그런 PR은 오지 않는 체크를 기다리게 되니 그때는 필터를 빼거나 항상 초록인 대체 잡을 둔다). 테스트는 2분 안에.
+- CI(`.github/workflows/ci.yml`, macOS 러너): `brew install xcodegen` → `make generate` → `make lint`(swift-format + `scripts/check-design.sh`) → `make test` = `xcodebuild test -scheme SlotRemind -destination 'platform=iOS Simulator,name=iPhone 16'`. macOS 분은 10배로 차감되므로 **PR에서만** 돌리고 푸시마다는 돌리지 않는다. 문서(`*.md`, `docs/`)만 바뀐 PR도 건너뛴다(`paths-ignore`; 브랜치 보호로 `test` 체크를 필수로 걸면 그런 PR은 오지 않는 체크를 기다리게 되니 그때는 필터를 빼거나 항상 초록인 대체 잡을 둔다). 테스트는 2분 안에.
 
 ## 10. Apple 계정·키 — 무엇이 언제 필요한가
 

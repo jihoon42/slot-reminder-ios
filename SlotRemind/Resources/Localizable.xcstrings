@@ -46,6 +46,110 @@
         }
       }
     },
+    "%@, %@" : {
+      "comment" : "VoiceOver, grid block: what it is, then when",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@, conflict" : {
+      "comment" : "VoiceOver, grid block that overlaps a class or event: what it is, when, and the word conflict",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, 충돌"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, conflit"
+          }
+        }
+      }
+    },
+    "%lld more all-day events" : {
+      "comment" : "VoiceOver, all-day strip: the +n chip for events that have no row of their own",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more all-day event"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more all-day events"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "종일 일정 %lld개 더"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autre événement sur la journée"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autres événements sur la journée"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "+%lld" : {
+      "comment" : "Week grid, all-day strip: how many more all-day events the day has",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        }
+      }
+    },
     "42 Intra is not reachable right now. Please try again later." : {
       "comment" : "Login error: intra_unavailable"
     },
@@ -107,6 +211,23 @@
     "Cancel" : {
       "comment" : "Button: close without doing anything"
     },
+    "Class, %@" : {
+      "comment" : "VoiceOver, grid block: a class and its title",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cours, %@"
+          }
+        }
+      }
+    },
     "Coming soon." : {
       "comment" : "Placeholder for a screen that is not built yet"
     },
@@ -130,8 +251,42 @@
     "Could not reach the server. Check your connection and try again." : {
       "comment" : "Error: no network"
     },
+    "Def" : {
+      "comment" : "Grid block, second line: the user is being evaluated, defending a project (role corrected). An abbreviation of at most 7 Latin letters",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피평가"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Souten"
+          }
+        }
+      }
+    },
     "Demo account for App Store review. Nothing here is synced with 42." : {
       "comment" : "Settings footer shown for the demo user"
+    },
+    "Eval" : {
+      "comment" : "Grid block, second line: the user evaluates someone (role corrector). An abbreviation of at most 7 Latin letters",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éval"
+          }
+        }
+      }
     },
     "Evaluation" : {
       "comment" : "Upcoming row title when the evaluation's project is not known yet",
@@ -150,6 +305,40 @@
         }
       }
     },
+    "Evaluation, %@" : {
+      "comment" : "VoiceOver, grid block: an evaluation whose project is not known yet, and the user's role",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évaluation, %@"
+          }
+        }
+      }
+    },
+    "Evaluation, %@, %@" : {
+      "comment" : "VoiceOver, grid block: an evaluation, its project and the user's role",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가, %1$@, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évaluation, %1$@, %2$@"
+          }
+        }
+      }
+    },
     "Evaluator" : {
       "comment" : "Upcoming row detail: the user evaluates someone (role corrector)",
       "localizations" : {
@@ -163,6 +352,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "평가자"
+          }
+        }
+      }
+    },
+    "Event, %@" : {
+      "comment" : "VoiceOver, grid block: a personal event and its title",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Événement, %@"
           }
         }
       }
@@ -188,6 +394,23 @@
     "Name" : {
       "comment" : "Settings row: display name from 42"
     },
+    "Next week" : {
+      "comment" : "Week toolbar: show the week after",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 주"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semaine suivante"
+          }
+        }
+      }
+    },
     "Not configured" : {
       "comment" : "Shown when API_BASE_URL is missing or invalid"
     },
@@ -204,6 +427,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "앞으로 2주 동안 예정된 것이 없어요."
+          }
+        }
+      }
+    },
+    "Nothing scheduled this week." : {
+      "comment" : "Week grid: the empty state, one reassuring line",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 주에는 예정된 것이 없어요."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de prévu cette semaine."
           }
         }
       }
@@ -231,13 +471,30 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créneau ouvert"
+            "value" : "Slot ouvert"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "열린 슬롯"
+          }
+        }
+      }
+    },
+    "Previous week" : {
+      "comment" : "Week toolbar: show the week before",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 주"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semaine précédente"
           }
         }
       }
@@ -322,7 +579,7 @@
       }
     },
     "Today" : {
-      "comment" : "Upcoming section header",
+      "comment" : "Upcoming section header; Week toolbar: back to this week, then to the current time",
       "localizations" : {
         "fr" : {
           "stringUnit" : {

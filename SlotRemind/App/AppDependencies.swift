@@ -15,8 +15,9 @@ enum AppDependencies {
 
     static func make() throws -> Stores {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
-                return makeUITesting()
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-uiTesting") {
+                return makeUITesting(options: UITestOptions(arguments: arguments))
             }
         #endif
         let baseURL = try AppConfiguration.apiBaseURL
@@ -38,16 +39,26 @@ enum AppDependencies {
 
     #if DEBUG
         /// Nothing persists and nothing leaves the process. Previews use it too.
-        static func makeUITesting() -> Stores {
+        static func makeUITesting(options: UITestOptions = UITestOptions()) -> Stores {
             let suite = "com.slotremind.app.uitesting"
             let defaults = UserDefaults(suiteName: suite) ?? .standard
             defaults.removePersistentDomain(forName: suite)
             let baseURL = URL(string: "https://uitest.invalid/v1") ?? URL(filePath: "/")
-            let vault = SessionVault(secrets: InMemorySecretStore())
+            let transport = UITestTransport(options: options)
+            let secrets = InMemorySecretStore()
+            let profiles = UserProfileCache(defaults: defaults)
+            if options.startsSignedIn {
+                // As an earlier login left things: the session in the secret store, the profile in the defaults.
+                let credentials = SessionVault.Credentials(
+                    token: UITestTransport.sessionToken, expiresAt: UITestTransport.sessionExpiry)
+                try? secrets.write(SessionVault.encoded(credentials), key: SessionVault.sessionKey)
+                profiles.save(User(transport.user))
+            }
+            let vault = SessionVault(secrets: secrets)
             let client = Client(
                 serverURL: baseURL,
                 configuration: APIClientFactory.configuration,
-                transport: UITestTransport(),
+                transport: transport,
                 middlewares: [
                     AuthMiddleware(token: { await vault.token }, onUnauthorized: { await vault.markExpired() })
                 ]
@@ -55,7 +66,7 @@ enum AppDependencies {
             let session = SessionStore(
                 vault: vault,
                 client: client,
-                profiles: UserProfileCache(defaults: defaults),
+                profiles: profiles,
                 loginURL: LoginLink.start(baseURL: baseURL)
             )
             let cacheRoot = FileManager.default.temporaryDirectory.appending(
