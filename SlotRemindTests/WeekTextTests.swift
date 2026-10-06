@@ -93,6 +93,8 @@ struct WeekTextTests {
             ("en_US", 8, "8"), ("en_US", 12, "12"), ("en_US", 14, "2"), ("en_US", 0, "12"), ("en_US", 24, "12"),
             ("fr_FR", 8, "08"), ("fr_FR", 14, "14"), ("fr_FR", 24, "00"), ("ko_KR", 9, "9"), ("ko_KR", 14, "2"),
             ("en_GB", 14, "14"),
+            // The 24-Hour Time switch, as a locale carries it.
+            ("en_US@hours=h23", 14, "14"), ("ko_KR@hours=h23", 9, "09"),
         ]
     )
     func hourLabel(locale: String, hour: Int, expected: String) {

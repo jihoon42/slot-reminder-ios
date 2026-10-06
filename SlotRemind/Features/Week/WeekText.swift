@@ -23,9 +23,23 @@ enum WeekText {
 
     /// A full hour on the time axis, as the locale counts hours and without AM or PM: "9" and "2" where the clock
     /// has 12 hours, "09" and "14" where it has 24. `hour` may be 24, the end of the day.
+    ///
+    /// A verbatim pattern rather than `.hour(.defaultDigits(amPM: .omitted))`: before iOS 26 that keeps the day
+    /// period ("8 AM", "오전 9시") on 12-hour locales. The clock and the padding come from the locale's hour cycle,
+    /// which for `Locale.current` also follows the 24-Hour Time switch.
     static func hourLabel(_ hour: Int, locale: Locale) -> String {
         let date = Date(timeIntervalSinceReferenceDate: TimeInterval(hour) * 3600)
-        return date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).hour(.defaultDigits(amPM: .omitted)))
+        let symbol: Date.FormatStyle.Symbol.VerbatimHour
+        switch locale.hourCycle {
+        case .oneToTwelve: symbol = .defaultDigits(clock: .twelveHour, hourCycle: .oneBased)
+        case .zeroToEleven: symbol = .defaultDigits(clock: .twelveHour, hourCycle: .zeroBased)
+        case .oneToTwentyFour: symbol = .twoDigits(clock: .twentyFourHour, hourCycle: .oneBased)
+        case .zeroToTwentyThree: symbol = .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)
+        @unknown default: symbol = .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)
+        }
+        let style = Date.VerbatimFormatStyle(
+            format: "\(hour: symbol)", locale: locale, timeZone: .gmt, calendar: Calendar(identifier: .gregorian))
+        return date.formatted(style)
     }
 
     /// "Mon": the weekday over a column.

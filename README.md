@@ -15,7 +15,7 @@
 | `Packages/APIClient/` | 서버 스펙 사본(`openapi.yaml`, 원본 서버 커밋은 `openapi.commit`)에서 swift-openapi-generator 플러그인이 **빌드 때** 클라이언트를 생성(생성물은 커밋하지 않음). `AuthMiddleware`(Bearer 헤더, 인증된 요청의 401 → `SessionExpiredError`; 스펙의 `security: []` operation에는 토큰을 붙이지 않는다), `LenientISO8601DateTranscoder`(서버가 소수점 초를 붙이거나 안 붙이거나 디코드), `APIClientFactory` |
 | `scripts/sync-spec.sh` | `../server/api/openapi.yaml`을 패키지로 복사하고 서버 커밋 해시를 기록(`make spec`) |
 | `scripts/check-design.sh` | `docs/design.md` §8.2의 금지 패턴(고정 글자 크기, 색 리터럴, `DesignTokens.swift` 밖의 색 이름, 그림자, 그라데이션) 검사 — `make lint`에 들어 있다 |
-| `.github/workflows/ci.yml` | **PR에서만** 도는 CI(macOS 분은 10배; `*.md`·`docs/`만 바뀐 PR은 건너뛴다) — xcodegen → `make lint`(swift-format + `check-design.sh`) → iPhone 16 시뮬레이터 테스트 |
+| `.github/workflows/ci.yml` | **PR에서만** 도는 CI(macOS 분은 10배; `*.md`·`docs/`만 바뀐 PR은 건너뛴다) — xcodegen → `make lint`(swift-format + `check-design.sh`) → iPhone 16 시뮬레이터 테스트. CI는 macos-15 이미지 기본 Xcode(16.4, iOS 18.5 시뮬레이터)로 돌고 로컬은 최신 iOS라, 날짜·시간 포맷은 로컬 통과 ≠ CI 통과다. 구형 iOS 검증이라 일부러 둔다. |
 | `.swift-format` | 코드 스타일(들여쓰기 4, 120자, 강제 언래핑 금지) |
 
 ## 처음 한 번
