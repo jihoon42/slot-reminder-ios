@@ -1,0 +1,30 @@
+{
+  "id": 12,
+  "name": "Autumn semester",
+  "valid_from": "2026-09-01",
+  "valid_to": "2026-12-31",
+  "items": [
+    {
+      "id": 31,
+      "timetable_id": 12,
+      "title": "운영체제",
+      "color": "#C9E6F8",
+      "location": "B101",
+      "times": [
+        { "id": 301, "weekday": 1, "start_minute": 540, "end_minute": 630 },
+        { "id": 302, "weekday": 3, "start_minute": 540, "end_minute": 630, "location": "B102" }
+      ]
+    },
+    {
+      "id": 32,
+      "timetable_id": 12,
+      "title": "Algorithms",
+      "memo": "Chapters 1–4 first.",
+      "times": [
+        { "id": 303, "weekday": 2, "start_minute": 780, "end_minute": 870 }
+      ]
+    }
+  ],
+  "created_at": "2026-08-25T09:00:00Z",
+  "updated_at": "2026-10-07T03:05:00Z"
+}

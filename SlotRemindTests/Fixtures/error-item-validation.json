@@ -1,0 +1,9 @@
+{
+  "code": "validation",
+  "message": "invalid item",
+  "details": {
+    "title": "must be 1 to 200 characters",
+    "times[1]": "end_minute must be greater than start_minute",
+    "times[0].location": "at most 200 characters"
+  }
+}

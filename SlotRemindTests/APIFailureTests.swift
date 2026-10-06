@@ -15,7 +15,7 @@ struct APIFailureTests {
             (.unauthorized, .unauthorized),
             (.forbidden, .forbidden),
             (.not_found, .notFound),
-            (.overlap, .overlap),
+            (.overlap, .overlap(nil)),
             (.conflict, .conflict),
             (.rate_limited, .rateLimited),
             (.sync_paused, .syncPaused),
@@ -37,6 +37,33 @@ struct APIFailureTests {
         )
         let failure = APIFailure(.init(code: .validation, message: "validation failed", details: details))
         #expect(failure == .validation(["times[1].end_minute": "must be > start_minute"]))
+    }
+
+    @Test("keeps the cell a 409 names, as numbers, and nothing when the details are not three numbers")
+    func overlapDetails() throws {
+        func overlap(_ details: [String: (any Sendable)?]?) throws -> APIFailure {
+            let payload = try details.map {
+                try Components.Schemas._Error.detailsPayload(additionalProperties: .init(unvalidatedValue: $0))
+            }
+            return APIFailure(.init(code: .overlap, message: "a cell overlaps another cell", details: payload))
+        }
+        let cell = CellTime(weekday: 4, startMinute: 570, endMinute: 690)
+        #expect(try overlap(["weekday": 4, "start_minute": 570, "end_minute": 690]) == .overlap(cell))
+        #expect(
+            try overlap(["weekday": 4.0, "start_minute": 570.0, "end_minute": 690.0]) == .overlap(cell),
+            "however the decoder typed the numbers")
+        #expect(try overlap(["weekday": 4, "start_minute": 570]) == .overlap(nil), "one short")
+        #expect(try overlap(["weekday": "4", "start_minute": 570, "end_minute": 690]) == .overlap(nil), "text")
+        #expect(try overlap(["weekday": 4.5, "start_minute": 570, "end_minute": 690]) == .overlap(nil))
+        #expect(try overlap([:]) == .overlap(nil))
+        #expect(try overlap(nil) == .overlap(nil))
+        #expect(APIFailure.overlap(cell).message == APIFailure.overlap(nil).message)
+    }
+
+    @Test("the 409 fixture decodes to its cell")
+    func overlapFixture() throws {
+        let error = try JSONDecoder().decode(Components.Schemas._Error.self, from: Fixtures.data("error-overlap"))
+        #expect(APIFailure(error) == .overlap(CellTime(weekday: 4, startMinute: 570, endMinute: 690)))
     }
 
     struct Other: Error {}

@@ -1,0 +1,11 @@
+{
+  "id": 33,
+  "timetable_id": 12,
+  "title": "Networks",
+  "color": "#C6EBD2",
+  "location": "B102",
+  "times": [
+    { "id": 304, "weekday": 4, "start_minute": 570, "end_minute": 690 },
+    { "id": 305, "weekday": 6, "start_minute": 540, "end_minute": 630 }
+  ]
+}

@@ -12,8 +12,8 @@ import os
 /// sync. A sync requested less than a minute ago is not repeated — the server would ignore it — and
 /// `getSyncStatus` is read instead, so a paused sync is still noticed. Moving to another week in the grid only
 /// reads that week's agenda; signing in to 42 again reads the status and the agenda, and a change of the server's
-/// zone reads the agenda again without the cache. 401s never reach this class: the middleware signs the session
-/// out and the call is simply abandoned.
+/// zone or of a timetable reads the agenda again without the cache. 401s never reach this class: the middleware
+/// signs the session out and the call is simply abandoned.
 @MainActor
 @Observable
 final class AgendaStore {
@@ -32,6 +32,14 @@ final class AgendaStore {
         /// The server now schedules in another zone (`updateMe`): what was cached before is thrown away and the
         /// agenda is read again; the sync is left alone.
         case serverZoneChanged
+        /// A timetable set or one of its classes was written: every week of its period has other classes now, and
+        /// other conflicts. As after a change of zone, the cache goes and the agenda is read again.
+        case timetableChanged
+
+        /// Whether what was cached before is no longer what the server would answer.
+        var discardsCache: Bool {
+            self == .serverZoneChanged || self == .timetableChanged
+        }
     }
 
     nonisolated static let weeksBefore = 1
@@ -132,8 +140,21 @@ final class AgendaStore {
     /// are at the old zone's times. When the server cannot be reached the weeks stay as they are and the state is
     /// offline.
     func reloadAfterServerZoneChange(user: User) async {
+        await reloadDiscardingCache(user: user, trigger: .serverZoneChanged)
+    }
+
+    /// A timetable set or a class of one was created, changed or deleted (docs/app-ios.md §6): classes come and go
+    /// in every week of the set's period, and the server's conflicts with them. The same reload as after a change
+    /// of zone — nothing cached is kept, every week on hand is read again — and no 42 sync is asked for: nothing
+    /// changed on 42.
+    func reloadAfterTimetableChange(user: User) async {
+        await reloadDiscardingCache(user: user, trigger: .timetableChanged)
+    }
+
+    /// Every week on hand and the four around today, from the server.
+    private func reloadDiscardingCache(user: User, trigger: Trigger) async {
         let weekStarts = Set(weeks.keys).union(Self.defaultWeekStarts(now: now(), timeZone: currentTimeZone()))
-        await load(weekStarts: Array(weekStarts), user: user, trigger: .serverZoneChanged)
+        await load(weekStarts: Array(weekStarts), user: user, trigger: trigger)
     }
 
     /// The session's user changed (docs/app-ios.md §5.1): a login loads the agenda, a logout forgets it, and
@@ -193,7 +214,7 @@ final class AgendaStore {
             }
         }
 
-        if trigger == .serverZoneChanged {
+        if trigger.discardsCache {
             try? await cache.removeAll(userID: user.id)
             guard self.generation == generation else { return }
         }
@@ -215,7 +236,7 @@ final class AgendaStore {
             case .relogin:
                 lastRefresh = .notRequested
                 guard await readSyncStatus(generation: generation) else { return }
-            case .navigation, .serverZoneChanged:
+            case .navigation, .serverZoneChanged, .timetableChanged:
                 break
             }
         }

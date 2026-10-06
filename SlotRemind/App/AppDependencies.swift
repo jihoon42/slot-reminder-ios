@@ -8,11 +8,12 @@ import SwiftUI
 /// folder and `UITestTransport` plays the server.
 @MainActor
 enum AppDependencies {
-    /// What the screens read from the environment: the two stores, which talk to the same `Client`, and the
+    /// What the screens read from the environment: the three stores, which talk to the same `Client`, and the
     /// banners the user put away, which outlive a logout.
     struct Stores {
         let session: SessionStore
         let agenda: AgendaStore
+        let timetables: TimetableStore
         let banners: BannerDismissals
     }
 
@@ -37,7 +38,8 @@ enum AppDependencies {
             loginURL: LoginLink.start(baseURL: baseURL)
         )
         let agenda = AgendaStore(client: client, cache: try AgendaCache.inApplicationSupport())
-        return Stores(session: session, agenda: agenda, banners: BannerDismissals())
+        let timetables = TimetableStore(client: client, agenda: agenda)
+        return Stores(session: session, agenda: agenda, timetables: timetables, banners: BannerDismissals())
     }
 
     #if DEBUG
@@ -75,7 +77,8 @@ enum AppDependencies {
             let cacheRoot = FileManager.default.temporaryDirectory.appending(
                 path: "agenda-uitesting-\(UUID().uuidString)")
             let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot))
-            return Stores(session: session, agenda: agenda, banners: BannerDismissals())
+            let timetables = TimetableStore(client: client, agenda: agenda)
+            return Stores(session: session, agenda: agenda, timetables: timetables, banners: BannerDismissals())
         }
 
         /// For previews that only need a session.
@@ -90,6 +93,7 @@ extension View {
     func environment(stores: AppDependencies.Stores) -> some View {
         environment(stores.session)
             .environment(stores.agenda)
+            .environment(stores.timetables)
             .environment(stores.banners)
     }
 }

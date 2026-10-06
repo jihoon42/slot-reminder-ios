@@ -2,11 +2,12 @@ import SwiftUI
 
 /// Login in front of the app (docs/app-ios.md §5.1): the tabs show only for a signed-in session.
 /// Launch and every return to the foreground refresh the session and the agenda (§5.2); a login that completes
-/// loads the agenda, a logout forgets it, and another account taking the session over is both — with the tabs
-/// started over for the new user; `slotreminder://auth` links finish a login.
+/// loads the agenda, a logout forgets it and the timetables, and another account taking the session over is both —
+/// with the tabs started over for the new user; `slotreminder://auth` links finish a login.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
+    @Environment(TimetableStore.self) private var timetables
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -28,6 +29,7 @@ struct RootView: View {
             }
         }
         .onChange(of: session.state.user) { previous, current in
+            timetables.sessionUserChanged(from: previous, to: current)
             Task { await agenda.sessionUserChanged(from: previous, to: current) }
         }
         .onOpenURL { url in
