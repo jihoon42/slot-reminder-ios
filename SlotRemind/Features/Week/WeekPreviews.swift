@@ -5,8 +5,23 @@
     /// Every state has a light and a dark preview. "Now" is fixed — Wednesday 2026-10-07, 10:20 — so the canvas
     /// does not change with the time of day.
     private struct WeekStatePreview: View {
+        /// Where the sync stands, for the status line and the banner over the grid.
+        enum Sync {
+            /// Synced two minutes ago: the everyday state.
+            case synced
+            /// The server cannot be reached; the grid is the cached one.
+            case offline
+            /// The 42 login expired two days ago.
+            case paused
+            /// The server schedules in another zone than the device's.
+            case timeZone
+            /// The same, after "Switch" could not reach the server.
+            case timeZoneChangeFailed
+        }
+
         var variant = SampleAgenda.Variant.full
         var isLoaded = true
+        var sync = Sync.synced
 
         @Environment(\.locale) private var locale
 
@@ -21,13 +36,34 @@
                     layout: layout,
                     now: now,
                     isLoaded: isLoaded,
-                    placeholder: WeekPlaceholder.make(isLoaded: isLoaded, isLoading: !isLoaded, layout: layout)
+                    placeholder: WeekPlaceholder.make(isLoaded: isLoaded, isLoading: !isLoaded, layout: layout),
+                    status: status(now: now, zone: zone),
+                    bannerProgress: sync == .timeZoneChangeFailed
+                        ? WeekBannerProgress(message: WeekStatusText.timeZoneFailure(.network)) : WeekBannerProgress()
                 )
                 .navigationTitle(
                     Text(verbatim: WeekText.title(weekStart: weekStart, timeZone: zone, now: now, locale: locale))
                 )
                 .navigationBarTitleDisplayMode(.inline)
             }
+        }
+
+        /// What the stores' state would make of it (`WeekStatus.make`), for a regular account.
+        private func status(now: Date, zone: TimeZone) -> WeekStatus {
+            let lastSyncAt = now.addingTimeInterval(-130)
+            let syncState: SyncState
+            switch sync {
+            case .synced, .timeZone, .timeZoneChangeFailed: syncState = .synced(lastSyncAt: lastSyncAt)
+            case .offline: syncState = .offline(lastSyncAt: lastSyncAt)
+            case .paused: syncState = .paused(lastSyncAt: now.addingTimeInterval(-2 * 86_400))
+            }
+            var mismatch: TimeZoneMismatch?
+            if sync == .timeZone || sync == .timeZoneChangeFailed {
+                mismatch = TimeZone(identifier: UITestTransport.zone(awayFrom: zone, now: now))
+                    .map { TimeZoneMismatch(device: zone, server: $0) }
+            }
+            return WeekStatus.make(
+                syncState: syncState, isLoading: !isLoaded, mismatch: mismatch, isDemo: false, isKept: { _ in false })
         }
     }
 
@@ -77,6 +113,38 @@
 
     #Preview("Week · first load · dark") {
         WeekStatePreview(variant: .empty, isLoaded: false).preferredColorScheme(.dark)
+    }
+
+    #Preview("Week · offline") {
+        WeekStatePreview(sync: .offline)
+    }
+
+    #Preview("Week · offline · dark") {
+        WeekStatePreview(sync: .offline).preferredColorScheme(.dark)
+    }
+
+    #Preview("Week · sync paused") {
+        WeekStatePreview(sync: .paused)
+    }
+
+    #Preview("Week · sync paused · dark") {
+        WeekStatePreview(sync: .paused).preferredColorScheme(.dark)
+    }
+
+    #Preview("Week · time zone differs") {
+        WeekStatePreview(sync: .timeZone)
+    }
+
+    #Preview("Week · time zone differs · dark") {
+        WeekStatePreview(sync: .timeZone).preferredColorScheme(.dark)
+    }
+
+    #Preview("Week · time zone change failed") {
+        WeekStatePreview(sync: .timeZoneChangeFailed)
+    }
+
+    #Preview("Week · time zone change failed · dark") {
+        WeekStatePreview(sync: .timeZoneChangeFailed).preferredColorScheme(.dark)
     }
 
     #Preview("Week · all-day strip") {
