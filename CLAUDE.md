@@ -57,4 +57,4 @@ xcrun simctl push booted com.slotremind.app payload.json   # 푸시 페이로드
 
 ## 현재 상태 (자세한 건 README.md)
 
-`docs/app-ios.md` §11의 1단계(골격)는 PR #1로 머지됨. 2단계(세션·로그인)는 로컬 완료(2026-09-18): `make test`가 iPhone 16·SE 시뮬레이터에서 초록(35건), 운영 서버 실제 42 로그인 확인은 사용자 몫(README "실제 로그인 확인"). 그다음 3단계(주간·다가오는) — 격자 그리기(3b)의 착수 조건은 `docs/design.md` v0.2(2026-10-06)로 충족됨. 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).
+`docs/app-ios.md` §11의 1단계(골격)는 PR #1, 2단계(세션·로그인)는 PR #2~#4로 머지됨. **3a(아젠다 데이터·`WeekLayout`·다가오는 탭)는 브랜치 `step3a-agenda`에서 로컬 완료(2026-10-06)**: `make lint` 통과, `make test`가 iPhone 16·SE 시뮬레이터에서 초록(88건). 운영 서버에서 실제 42 로그인 → 다가오는 탭에 열린 슬롯 창이 보이는지 확인하는 것은 사용자 몫(README "실제 로그인 확인"). 다음은 **3b(격자 그리기)**: `DesignTokens`·colorset·`check-design.sh`·`WeekGrid`·상세 시트·상태 줄·배너 — `docs/design.md` v0.2 §4·§5가 진실이고 `WeekLayout.Block`과 `AgendaStore`의 상태(`SyncState`·`TimeZoneMismatch`·`RefreshOutcome`)는 `docs/app-ios.md` §6·§7에 적혀 있다. 서버는 운영 중이고 실제 42 로그인·동기화가 확인돼 있다. Apple Developer Program은 아직 없음 — 1~5단계는 무료 Apple ID로 진행, 6단계(푸시)부터 유료 계정과 APNs 키가 필요하다(§10).

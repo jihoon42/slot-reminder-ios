@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The four tabs of docs/app-ios.md §4: Week · Upcoming · Timetable · Settings.
+/// The four tabs of docs/app-ios.md §4: Week · Upcoming · Timetable · Settings. Icons: design.md §4.4.
 struct MainTabView: View {
     var body: some View {
         TabView {
@@ -17,7 +17,7 @@ struct MainTabView: View {
                     Label {
                         Text("Upcoming", comment: "Tab title: the next 14 days as a list")
                     } icon: {
-                        Image(systemName: "clock")
+                        Image(systemName: "list.bullet")
                     }
                 }
             TimetableListView()
@@ -42,7 +42,9 @@ struct MainTabView: View {
 
 #if DEBUG
     #Preview {
+        let stores = AppDependencies.makeUITesting()
         MainTabView()
-            .environment(AppDependencies.makeUITestingSessionStore())
+            .environment(stores.session)
+            .environment(stores.agenda)
     }
 #endif
