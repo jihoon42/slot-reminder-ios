@@ -6,13 +6,15 @@ import OpenAPIRuntime
 ///
 /// Built from the server's `Error.code`, from a transport error, or from a status the spec does not
 /// document — never from the raw server message, so no token or code can reach a screen.
-enum APIFailure: Error, Equatable, Sendable {
+enum APIFailure: Error, Hashable, Sendable {
     /// Field-level messages from `details`, keyed by field path.
     case validation([String: String])
     case unauthorized
     case forbidden
     case notFound
-    case overlap
+    /// `overlap`: a timetable cell would overlap another cell of the same timetable. The cell is the one the
+    /// server could not place, as its `details` name it; nil when they do not.
+    case overlap(CellTime?)
     case conflict
     case rateLimited
     case syncPaused
@@ -32,7 +34,7 @@ enum APIFailure: Error, Equatable, Sendable {
         case .unauthorized: self = .unauthorized
         case .forbidden: self = .forbidden
         case .not_found: self = .notFound
-        case .overlap: self = .overlap
+        case .overlap: self = .overlap(Self.overlapCell(error.details))
         case .conflict: self = .conflict
         case .rate_limited: self = .rateLimited
         case .sync_paused: self = .syncPaused
@@ -58,6 +60,28 @@ enum APIFailure: Error, Equatable, Sendable {
         details?.additionalProperties.value.compactMapValues { $0 as? String } ?? [:]
     }
 
+    /// The cell of a 409: `{"weekday": 1, "start_minute": 540, "end_minute": 630}`, three numbers.
+    private static func overlapCell(_ details: Components.Schemas._Error.detailsPayload?) -> CellTime? {
+        guard
+            let values = details?.additionalProperties.value,
+            let weekday = integer(values["weekday"] ?? nil),
+            let startMinute = integer(values["start_minute"] ?? nil),
+            let endMinute = integer(values["end_minute"] ?? nil)
+        else {
+            return nil
+        }
+        return CellTime(weekday: weekday, startMinute: startMinute, endMinute: endMinute)
+    }
+
+    /// A JSON number that is a whole one, however the decoder typed it.
+    private static func integer(_ value: (any Sendable)?) -> Int? {
+        switch value {
+        case let value as Int: value
+        case let value as Double: Int(exactly: value)
+        default: nil
+        }
+    }
+
     var message: String {
         switch self {
         case .validation:
@@ -70,9 +94,14 @@ enum APIFailure: Error, Equatable, Sendable {
         case .forbidden:
             String(localized: "You do not have access to this.", comment: "Error: 403")
         case .notFound:
-            String(localized: "That item no longer exists. Pull to refresh.", comment: "Error: 404")
+            String(
+                localized: "This was already deleted.",
+                comment: "Error: 404, what was being changed is no longer on the server")
         case .overlap:
-            String(localized: "This time overlaps another cell.", comment: "Error: 409 overlap on a timetable cell")
+            String(
+                localized: "Overlaps another time in this timetable.",
+                comment: "Error: 409 overlap, under a time of a class that overlaps another time of the same timetable"
+            )
         case .conflict:
             String(localized: "This was changed elsewhere. Refresh and try again.", comment: "Error: 409 conflict")
         case .rateLimited:

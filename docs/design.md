@@ -37,7 +37,7 @@
 | 주간 격자 | 커스텀 | Preview, 라이트·다크, 상태별(§6) | 앱의 정체성. 3b에서 §4·§5대로 구현됨. 그 위의 상태 줄·배너는 시스템 조각만(글자·SF Symbol·bordered 버튼·시스템 보조 배경) |
 | 평가·슬롯 창 상세 시트 | 반커스텀 | Preview | 상단 요약(시각·프로젝트·역할·충돌)만 커스텀, 아래는 `List` |
 | 다가오는 | 시스템 `List` | 시스템 그대로 | 날짜 섹션 + 행 |
-| 시간표 목록·수업 편집·일정 편집 | 시스템 `Form` | 시스템 그대로 | 칸 편집 UI만 결정 필요(요일·시작·끝 15분 단위) |
+| 시간표 목록·수업 편집·일정 편집 | 시스템 `Form`/`List` | 시스템 그대로 | 4a 결정(2026-10-07): 칸 하나 = 폼의 두 행 — [요일 `Menu`(닫히면 약자, 열면 `Calendar`의 전체 이름) \| 시작 – 끝] + 장소 `TextField`, 두 행 사이 구분선 숨김, 어느 행이든 스와이프로 삭제. 시작·끝은 `UIDatePicker(.time, .compact, minuteInterval 15)`를 그대로 감싼 `QuarterHourPicker`(유일한 UIKit 예외, app-ios.md §2). 색은 두 줄(기본 + 팔레트 4 / 팔레트 4), 원 28pt에 탭 44×44pt(§4.3), 선택은 `checkmark`. 오류는 해당 필드·칸 아래 `footnote`의 시스템 `red` 한 줄, 필드에 없는 것은 폼 맨 위 섹션. 일정 편집은 4b |
 | 설정·피드·알림 이력 | 시스템 `Form`/`List` | 시스템 그대로 | |
 | 위젯(소·중, 잠금 화면 직사각·인라인) | 커스텀 | Preview(WidgetKit 실제 크기) | roadmap §2에서 v1 편입 제안 |
 | Live Activity(잠금 화면·Dynamic Island 축소/확장) | 커스텀 | Preview | v1.1 |
@@ -102,6 +102,7 @@
 | 알림 이력(툴바) | `bell` |
 | 인트라 열기 | `arrow.up.right.square` |
 | 주 이동(주간 툴바) | `chevron.left` / `chevron.right` |
+| 시간표: 세트 정보 / 추가(세트·수업·칸) / 칸 삭제(스와이프) / 선택한 색 / 요일 메뉴 | `info.circle` / `plus` / `trash` / `checkmark` / `chevron.up.chevron.down` |
 
 ## 5. 격자 — 시각 규칙 (2026-10-06 결정)
 
@@ -127,6 +128,7 @@
 | 위젯(소) | 다음 평가 있음 / 없음(열린 슬롯 요약 "열린 슬롯 2개 · 목 14–16") / 로그인 필요 |
 | 다가오는 | 비어 있음 / 목록 |
 | 상세 시트 | 평가(평가자·피평가자 각각, corrector 비공개) / 슬롯 창 / 충돌 있음 |
+| 시간표 | 세트 목록: 섹션 셋 / 비어 있음 / 첫 로드 중 / 첫 로드 실패 / 목록 위 새로고침 실패 — 세트 화면: 수업 있음 / 없음 — 세트 시트: 새로 / 이름 없음 — 수업 편집기: 만들기 / 고치기 / 409가 칸 아래 / 400이 필드·칸 아래 / 서버에 닿지 않음 |
 | 로그인 | 기본 / 오류 문구(거부·인트라 장애) |
 | 알림 | 평가 리마인더 / 새 예약 / 취소 / 충돌 — 각각 문구와 액션 이름 |
 
@@ -142,7 +144,7 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 
 1. §4.1의 색은 `Assets.xcassets`에 같은 이름의 colorset(Any/Dark)으로 넣고(`OnAccent`, `ClassPalette01`…`08` 포함), `SlotRemind/Resources/DesignTokens.swift`의 `enum Token { static let accent = Color("AccentColor") … }`로만 접근한다. 팔레트의 라이트 hex ↔ 이름 매핑 테이블(`Token.palette`, §4.1의 저장 규칙)과 저장된 hex를 색으로 바꾸는 두 함수(`Token.classColor(hex:)` 채움, `Token.eventBorderColor(hex:)` 테두리)도 이 파일에 둔다. 색 이름 문자열과 hex 파싱이 이 파일 밖에 나오지 않게 한다. 다크 값은 colorset에만 있다(코드는 colorset을 반대 모드로 풀어 쓴다). `DesignTokensTests`가 colorset의 값을 §4.1 표와, 각 규칙의 대비를 숫자로 대조한다 — 표를 바꾸면 그 테스트의 표도 같이 바꾼다.
 2. `scripts/check-design.sh`가 `make lint`에 들어 있다: `SlotRemind/` 아래에서 `.system(size:`, `Font.custom(`, `Color(red:`, `Color(hex`, `UIColor(red:`, `.shadow(`, `LinearGradient`, 그리고 색 이름을 직접 쓰는 `Color("`·`UIColor(named:`(8.1을 기계로 잡는다)가 나오면 실패(이름이 시작하는 자리만 잡는다: `Color(hex`는 걸리고 `Token.classColor(hex:`는 걸리지 않는다). `DesignTokens.swift`와 `WeekGrid`의 `Canvas` 그리기 코드는 허용 목록(파일 단위 주석 `// design-lint: allow`) — 지금 그 주석이 있는 파일은 `DesignTokens.swift` 하나다(격자의 `Canvas`는 금지 패턴이 필요 없었다).
-3. §6의 상태마다 `#Preview`를 만든다(라이트·다크; 주간은 `Features/Week/WeekPreviews.swift`, 상세 시트는 `Features/Detail/DetailPreviews.swift`, 데이터는 Debug 전용 `SampleAgenda`의 변형, "지금"은 고정). Preview가 디자인 캔버스다. CC는 PR마다 시뮬레이터(iPhone SE) 스크린샷을 첨부하고, 이 문서 §4·§5와 대조해 토큰·간격·상태 누락이 없는지 적어 보고한다. 픽셀 일치 대상은 없다.
+3. §6의 상태마다 `#Preview`를 만든다(라이트·다크; 주간은 `Features/Week/WeekPreviews.swift`, 상세 시트는 `Features/Detail/DetailPreviews.swift`, 시간표는 `Features/Timetable/TimetablePreviews.swift`, 데이터는 Debug 전용 `SampleAgenda`·`SampleTimetables`의 변형, "지금"은 고정). Preview가 디자인 캔버스다. CC는 PR마다 시뮬레이터(iPhone SE) 스크린샷을 첨부하고, 이 문서 §4·§5와 대조해 토큰·간격·상태 누락이 없는지 적어 보고한다. 픽셀 일치 대상은 없다.
 4. 구현 순서와의 관계: 3a(아젠다·`WeekLayout`·캐시·동기화)는 이 문서 없이 진행 가능. **3b(`WeekGrid` 그리기)는 §9의 조건이 채워진 뒤에만** — 2026-10-06 기준 채워져 있다.
 5. v1 핵심(격자·아젠다·알림) 이후의 화면 PR에는 디자인 검토 체크 3개를 붙인다: 토큰 준수(§4) / 간격(§4.3) / 상태(빈 화면·로딩·오류, §6).
 6. 만들면서 거슬리는 것은 고치지 말고 §10에 적는다. 폴리시 패스(§7) 때 한 번에 처리한다.
@@ -167,3 +169,6 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 - [ ] 2026-10-06 · 주간 상태 줄 · 미리 받아 둔 4주 밖으로 주를 옮길 때마다 잠깐 "Updating…"으로 바뀌었다 돌아온다 · 주 이동의 아젠다 읽기도 로딩으로 친다
 - [ ] 2026-10-06 · 상세 시트(375×667) · 중간 높이에서는 요약과 목록 두세 줄만 보이고 충돌 목록·인트라 링크는 끌어올려야 보인다 · 요약과 그 위아래 여백이 시트의 절반을 쓴다
 - [ ] 2026-10-06 · 상세 시트(iOS 26 이상) · 중간 높이의 시트가 반투명해 뒤의 격자 블록 색이 요약 뒤로 번져 보인다 · 시스템 시트의 재질 그대로다
+- [ ] 2026-10-07 · 수업 편집기(다크) · "기본" 색 원(`BlockClassDefault` 다크 `#2C2C2E`)이 시트의 행 배경과 같은 값이라 `separator` 테두리로만 보인다 · 토큰은 격자 채움용이라 행 위에 놓일 것을 생각하지 않았다; 폴리시 패스에서 원에 다른 표식(빗금·X)을 둘지 본다
+- [ ] 2026-10-07 · 시간표 폼의 오류 문구 · 시스템 `red`(`#FF3B30`)의 `footnote`가 흰 행 위에서 대비 3.5:1로 4.5:1에 못 미친다 · 텍스트는 시스템 색을 쓴다는 §4.1을 따랐다(Increase Contrast를 켜면 시스템이 짙게 바꾼다); 토큰을 만들지는 않았다
+- [ ] 2026-10-07 · 세트 시트·수업 편집기의 삭제 확인 · iOS 26 이상에서 `confirmationDialog`가 시트 아래에서 올라오지 않고 누른 버튼에 붙은 팝오버로 뜬다 · 시스템 동작 그대로이고 iOS 17·18은 액션 시트다

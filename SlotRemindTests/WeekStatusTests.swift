@@ -64,7 +64,10 @@ struct WeekStatusTests {
         "a sync is just now for its first minute, then counted from the caller's now",
         arguments: [
             (0.0, "just now"), (-59.0, "just now"), (30.0, "just now"),  // a moment `now` has not reached yet
-            (-61.0, "1 minute ago"), (-3_700.0, "1 hour ago"), (-90_000.0, "yesterday"), (-200_000.0, "2 days ago"),
+            (-61.0, "1 minute ago"), (-3_700.0, "1 hour ago"),
+            // Days are counted by the calendar, from the moment the test runs: only whole days back are the same
+            // day count at any hour (25 hours before 00:30 is two days ago, not yesterday).
+            (-86_400.0, "yesterday"), (-172_800.0, "2 days ago"),
         ]
     )
     func relative(offset: Double, expected: String) {

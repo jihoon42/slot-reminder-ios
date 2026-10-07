@@ -3,7 +3,7 @@ import XCTest
 /// The one UI smoke test (docs/app-ios.md §9). Under `-uiTesting` the app talks to `UITestTransport`, so
 /// the reviewer login succeeds with any code: login screen → demo login → the four tabs → the week grid shows the
 /// fake server's blocks, a block opens its detail sheet, the grid moves between weeks → the Upcoming list shows its
-/// open slot → log out.
+/// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → log out.
 final class SmokeTests: XCTestCase {
     @MainActor
     func testReviewerLoginShowsTheFourTabsAndLogsOut() {
@@ -80,6 +80,32 @@ final class SmokeTests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(evaluationRow.exists, "the Upcoming list does not show the evaluation")
+
+        // The Timetable tab: the sample set, then a class added to it — on Saturday, where the sample has no class
+        // whatever hour the week hangs on — and the grid shows the class.
+        tabBar.buttons["Timetable"].tap()
+        let sampleSet = app.descendants(matching: .any)["timetable.set.1"]
+        XCTAssertTrue(sampleSet.waitForExistence(timeout: 10), "the Timetable tab does not list the sample set")
+        sampleSet.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["timetable.item.1"].waitForExistence(timeout: 10),
+            "the set's classes are not listed")
+        app.buttons["Add class"].firstMatch.tap()
+        let title = app.textFields["timetable.item.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the class editor did not open")
+        title.tap()
+        title.typeText("Rust workshop\n")
+        app.descendants(matching: .any)["timetable.cell.0.day"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Saturday"].waitForExistence(timeout: 5), "the day menu did not open")
+        app.buttons["Saturday"].tap()
+        app.buttons["timetable.item.save"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "the editor did not close after saving")
+        XCTAssertTrue(app.staticTexts["Rust workshop"].waitForExistence(timeout: 5), "the saved class is not listed")
+
+        tabBar.buttons["Week"].tap()
+        let newClass = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Class, Rust workshop, Saturday'"))
+            .firstMatch
+        XCTAssertTrue(newClass.waitForExistence(timeout: 10), "the grid does not show the class that was just saved")
 
         tabBar.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not open")

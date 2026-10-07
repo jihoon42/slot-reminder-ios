@@ -430,6 +430,34 @@ struct AgendaStoreTests {
         #expect(!harness.store.isLoading)
     }
 
+    @Test("a timetable change reads every week on hand again from the server, without the cache or the sync")
+    func reloadAfterTimetableChange() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 200, fixture: "agenda-empty"), .json(status: 200, fixture: "agenda-empty"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        await harness.store.load(weekStarts: [Self.rangeEnd], user: Self.user, trigger: .navigation)
+        #expect(harness.store.allItems.count == 14)
+        harness.advanceClock(by: 300)
+
+        await harness.store.reloadAfterTimetableChange(user: Self.user)
+        #expect(
+            await harness.paths() == ["POST /me/sync", "GET /me/agenda", "GET /me/agenda", "GET /me/agenda"],
+            "the agenda only: nothing changed on 42")
+        let query = try await harness.query(3)
+        #expect(query == ["from": "2026-09-27T15:00:00Z", "to": "2026-11-01T15:00:00Z"], "the five loaded weeks")
+        #expect(harness.store.weeks.count == 5)
+        #expect(harness.store.allItems.isEmpty, "the classes the server has now, not the ones cached")
+        let cached = try #require(
+            await harness.cache.load(userID: Self.user.id, weekStart: Self.mondays[1], timeZone: Self.seoul))
+        #expect(cached.items.isEmpty, "the cache holds the new answer")
+        #expect(harness.store.syncState == .synced(lastSyncAt: nil), "what the new answer says")
+        #expect(
+            AgendaStore.Trigger.timetableChanged.discardsCache && AgendaStore.Trigger.serverZoneChanged.discardsCache)
+        #expect(!AgendaStore.Trigger.navigation.discardsCache && !AgendaStore.Trigger.pullToRefresh.discardsCache)
+    }
+
     @Test("another account taking the session over forgets the first user's weeks and files, then loads its own")
     func accountSwitch() async throws {
         let other = User(

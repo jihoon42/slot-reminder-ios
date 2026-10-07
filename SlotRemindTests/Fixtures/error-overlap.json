@@ -1,0 +1,5 @@
+{
+  "code": "overlap",
+  "message": "a cell overlaps another cell of this timetable",
+  "details": { "weekday": 4, "start_minute": 570, "end_minute": 690 }
+}

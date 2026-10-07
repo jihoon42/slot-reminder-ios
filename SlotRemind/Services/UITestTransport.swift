@@ -43,6 +43,11 @@
     /// account: no sync (404, as the real server answers) and no sync time. A 42 login — `-uiTestSignedIn` starts
     /// with its session — gives a regular student whose data is synced, and it is this account the scenarios act
     /// on. The agenda is `SampleAgenda` for whatever range is asked for.
+    ///
+    /// Each account has timetable sets, `SampleTimetables` to begin with, that the timetable operations read and
+    /// write in memory under the server's rules (`FakeTimetableServer`): a cell that overlaps another of its set is
+    /// a 409 that names it. The agenda's classes are expanded from those sets, so what the Timetable tab changes is
+    /// what the grid shows next.
     struct UITestTransport: ClientTransport {
         /// The session of a 42 login: what `-uiTestSignedIn` starts with and what a code exchange gives.
         static let sessionToken = "ui-test-session"
@@ -60,13 +65,16 @@
         let originHour: Int
         /// The student's zone on the server at launch: the device's, or another one in the time zone scenario.
         let studentZoneIdentifier: String
-        private let state = OSAllocatedUnfairLock(initialState: State())
+        private let state: OSAllocatedUnfairLock<State>
 
         /// What changes while the app runs.
         private struct State: Sendable {
             /// The zone `updateMe` gave the student.
             var studentZoneIdentifier: String?
             var agendasServed = 0
+            /// Each account's timetable sets.
+            var demoTimetables: FakeTimetableServer
+            var studentTimetables: FakeTimetableServer
         }
 
         init(options: UITestOptions = UITestOptions(), now: Date = Date(), timeZone: TimeZone = .current) {
@@ -75,6 +83,10 @@
             originHour = SampleAgenda.originHour(now: now, timeZone: timeZone)
             studentZoneIdentifier =
                 options.scenario == .timeZone ? Self.zone(awayFrom: timeZone, now: now) : timeZone.identifier
+            let timetables = FakeTimetableServer(
+                sets: SampleTimetables.sets(now: now, originHour: originHour, timeZone: timeZone))
+            state = OSAllocatedUnfairLock(
+                initialState: State(demoTimetables: timetables, studentTimetables: timetables))
         }
 
         /// The demo account of the reviewer login.
@@ -132,13 +144,136 @@
                 let agenda = SampleAgenda.agenda(
                     from: from, to: to, now: now, originHour: originHour, timeZone: timeZone,
                     login: isDemo ? SampleAgenda.demoLogin : SampleAgenda.studentLogin,
-                    lastSyncAt: isDemo ? nil : now.addingTimeInterval(-lastSyncAge))
+                    lastSyncAt: isDemo ? nil : now.addingTimeInterval(-lastSyncAge),
+                    timetables: withTimetables(isDemo: isDemo) { $0.sets })
                 state.withLock { $0.agendasServed += 1 }
                 return try Self.json(.ok, agenda)
             case (.post, "/auth/logout"):
                 return (HTTPResponse(status: .noContent), nil)
             default:
+                if let route = TimetableRoute(method: request.method, path: components?.path ?? "") {
+                    return try await timetables(route, body: body, isDemo: isDemo)
+                }
                 return try Self.json(.notFound, Components.Schemas._Error(code: .not_found, message: "not found"))
+            }
+        }
+
+        // MARK: - Timetables
+
+        /// The timetable operations of the spec, by method and path.
+        private enum TimetableRoute {
+            case list
+            case create
+            case update(Int64)
+            case delete(Int64)
+            case createItem(timetable: Int64)
+            case replaceItem(timetable: Int64, item: Int64)
+            case deleteItem(timetable: Int64, item: Int64)
+
+            /// `/me/timetables`, `/me/timetables/{id}`, `/me/timetables/{id}/items`, `…/items/{itemId}`.
+            init?(method: HTTPRequest.Method, path: String) {
+                let parts = path.split(separator: "/").map(String.init)
+                guard parts.count >= 2, parts.count <= 5, parts[0] == "me", parts[1] == "timetables" else {
+                    return nil
+                }
+                let timetable = parts.count > 2 ? Int64(parts[2]) : nil
+                let isItems = parts.count > 3 && parts[3] == "items"
+                let item = parts.count > 4 ? Int64(parts[4]) : nil
+                switch (method, parts.count, timetable, item) {
+                case (.get, 2, _, _): self = .list
+                case (.post, 2, _, _): self = .create
+                case (.patch, 3, let timetable?, _): self = .update(timetable)
+                case (.delete, 3, let timetable?, _): self = .delete(timetable)
+                case (.post, 4, let timetable?, _) where isItems: self = .createItem(timetable: timetable)
+                case (.put, 5, let timetable?, let item?) where isItems:
+                    self = .replaceItem(timetable: timetable, item: item)
+                case (.delete, 5, let timetable?, let item?) where isItems:
+                    self = .deleteItem(timetable: timetable, item: item)
+                default: return nil
+                }
+            }
+        }
+
+        /// One timetable operation on the account's sets; what the rules refuse is answered as the server answers
+        /// it — 404, 400 with the fields, 409 with the cell.
+        private func timetables(
+            _ route: TimetableRoute, body: HTTPBody?, isDemo: Bool
+        ) async throws -> (HTTPResponse, HTTPBody?) {
+            var data = Data()
+            if let body {
+                data = try await Data(collecting: body, upTo: 1 << 20)
+            }
+            func decoded<Input: Decodable>(_ type: Input.Type) throws -> Input {
+                do {
+                    return try JSONDecoder().decode(type, from: data)
+                } catch {
+                    throw FakeTimetableServer.Rejection.validation(["body": "invalid JSON body"])
+                }
+            }
+            do {
+                switch route {
+                case .list:
+                    return try Self.json(.ok, withTimetables(isDemo: isDemo) { $0.sets })
+                case .create:
+                    let input = try decoded(Components.Schemas.TimetableInput.self)
+                    let set = try withTimetables(isDemo: isDemo) { try $0.create(input, now: Date()) }
+                    return try Self.json(.created, set)
+                case .update(let id):
+                    let input = try decoded(Components.Schemas.TimetableInput.self)
+                    let set = try withTimetables(isDemo: isDemo) { try $0.update(id: id, input, now: Date()) }
+                    return try Self.json(.ok, set)
+                case .delete(let id):
+                    try withTimetables(isDemo: isDemo) { try $0.delete(id: id) }
+                    return (HTTPResponse(status: .noContent), nil)
+                case .createItem(let timetable):
+                    let input = try decoded(Components.Schemas.TimetableItemInput.self)
+                    let item = try withTimetables(isDemo: isDemo) { try $0.createItem(in: timetable, input) }
+                    return try Self.json(.created, item)
+                case .replaceItem(let timetable, let id):
+                    let input = try decoded(Components.Schemas.TimetableItemInput.self)
+                    let item = try withTimetables(isDemo: isDemo) {
+                        try $0.replaceItem(id: id, in: timetable, input)
+                    }
+                    return try Self.json(.ok, item)
+                case .deleteItem(let timetable, let id):
+                    try withTimetables(isDemo: isDemo) { try $0.deleteItem(id: id, in: timetable) }
+                    return (HTTPResponse(status: .noContent), nil)
+                }
+            } catch let rejection as FakeTimetableServer.Rejection {
+                return try Self.rejected(rejection)
+            }
+        }
+
+        private func withTimetables<Value: Sendable>(
+            isDemo: Bool, _ body: @Sendable (inout FakeTimetableServer) throws -> Value
+        ) rethrows -> Value {
+            try state.withLock { state in
+                if isDemo {
+                    return try body(&state.demoTimetables)
+                }
+                return try body(&state.studentTimetables)
+            }
+        }
+
+        private static func rejected(_ rejection: FakeTimetableServer.Rejection) throws -> (HTTPResponse, HTTPBody?) {
+            typealias Details = Components.Schemas._Error.detailsPayload
+            switch rejection {
+            case .notFound:
+                return try json(.notFound, Components.Schemas._Error(code: .not_found, message: "not found"))
+            case .validation(let fields):
+                let details = Details(
+                    additionalProperties: try .init(unvalidatedValue: fields.mapValues { $0 as (any Sendable)? }))
+                return try json(
+                    .badRequest, Components.Schemas._Error(code: .validation, message: "invalid", details: details))
+            case .overlap(let weekday, let startMinute, let endMinute):
+                let details = Details(
+                    additionalProperties: try .init(unvalidatedValue: [
+                        "weekday": weekday, "start_minute": startMinute, "end_minute": endMinute,
+                    ]))
+                return try json(
+                    .conflict,
+                    Components.Schemas._Error(
+                        code: .overlap, message: "a cell overlaps another cell of this timetable", details: details))
             }
         }
 

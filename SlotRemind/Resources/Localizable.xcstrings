@@ -13,7 +13,7 @@
       }
     },
     "%@ · %@" : {
-      "comment" : "Upcoming row subtitle without a detail: time range · time left. Detail sheet summary of an evaluation: how long it lasts · the user's role",
+      "comment" : "Upcoming row subtitle without a detail: time range · time left. Detail sheet summary of an evaluation: how long it lasts · the user's role. Two things on one line, apart: the times of a class",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -42,6 +42,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "%@ – %@" : {
+      "comment" : "A weekly time that ends at midnight: the day with the start time, then the end time",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@~%2$@"
           }
         }
       }
@@ -76,6 +93,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@, conflit"
+          }
+        }
+      }
+    },
+    "%lld classes will be deleted too." : {
+      "comment" : "Timetable sheet, delete confirmation: how many classes the timetable has",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld class will be deleted too."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld classes will be deleted too."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cours sera aussi supprimé."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cours seront aussi supprimés."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "수업 %lld개도 함께 지워집니다."
+                }
+              }
+            }
           }
         }
       }
@@ -257,6 +327,23 @@
         }
       }
     },
+    "A class has 1 to 14 times." : {
+      "comment" : "Class editor, under the times: there are none, or more than the server takes",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cours compte de 1 à 14 horaires."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업의 시간은 1개에서 14개까지예요."
+          }
+        }
+      }
+    },
     "API_BASE_URL is missing or invalid in Info.plist." : {
       "comment" : "Explains the Not configured screen; a build problem, not a user error"
     },
@@ -268,6 +355,40 @@
     },
     "Account" : {
       "comment" : "Settings section: who is logged in"
+    },
+    "Add class" : {
+      "comment" : "Timetable screen: the button that adds a class to it",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업 추가"
+          }
+        }
+      }
+    },
+    "Add time" : {
+      "comment" : "Class editor: adds another day and time to the class",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un horaire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간 추가"
+          }
+        }
+      }
     },
     "All day" : {
       "comment" : "Upcoming row: shown instead of the time range for an all-day event",
@@ -282,6 +403,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "종일"
+          }
+        }
+      }
+    },
+    "Amber" : {
+      "comment" : "Color name for VoiceOver: a pale yellow",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambre"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앰버"
           }
         }
       }
@@ -307,7 +445,21 @@
       "comment" : "Settings row: 42 campus id (the API carries no campus name)"
     },
     "Cancel" : {
-      "comment" : "Button: close without doing anything"
+      "comment" : "Button: close without doing anything",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소"
+          }
+        }
+      }
     },
     "Cancelled" : {
       "comment" : "Evaluation detail, status: the evaluation was cancelled",
@@ -343,8 +495,42 @@
         }
       }
     },
+    "Color" : {
+      "comment" : "Class editor: header over the color circles",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleur"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "색"
+          }
+        }
+      }
+    },
     "Coming soon." : {
       "comment" : "Placeholder for a screen that is not built yet"
+    },
+    "Coming up" : {
+      "comment" : "Timetable list, section header: sets that start after today",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À venir"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예정"
+          }
+        }
+      }
     },
     "Completed" : {
       "comment" : "Evaluation detail, status: the evaluation was filled in",
@@ -397,6 +583,23 @@
         }
       }
     },
+    "Could not load your timetables" : {
+      "comment" : "Timetable list: the first load failed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger vos emplois du temps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표를 불러오지 못했어요"
+          }
+        }
+      }
+    },
     "Could not reach the server. Check your connection and try again." : {
       "comment" : "Error: no network",
       "localizations" : {
@@ -410,6 +613,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "서버에 연결할 수 없어요. 연결을 확인하고 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Create timetable" : {
+      "comment" : "Timetable list, empty: the button that makes the first one",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un emploi du temps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표 만들기"
+          }
+        }
+      }
+    },
+    "Day" : {
+      "comment" : "Class editor: the menu that picks the day of the week of a time",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jour"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요일"
           }
         }
       }
@@ -431,8 +668,144 @@
         }
       }
     },
+    "Default" : {
+      "comment" : "Color name for VoiceOver: no color, the default gray",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par défaut"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "comment" : "Class editor: swipe action that removes a time",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제"
+          }
+        }
+      }
+    },
+    "Delete class" : {
+      "comment" : "Class editor: the button that deletes the class, and its confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업 삭제"
+          }
+        }
+      }
+    },
+    "Delete this class?" : {
+      "comment" : "Class editor: asked before a class is deleted",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer ce cours ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 수업을 삭제할까요?"
+          }
+        }
+      }
+    },
+    "Delete this timetable?" : {
+      "comment" : "Timetable sheet: asked before a timetable is deleted",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cet emploi du temps ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시간표를 삭제할까요?"
+          }
+        }
+      }
+    },
+    "Delete timetable" : {
+      "comment" : "Timetable sheet: the button that deletes the timetable, and its confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l'emploi du temps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표 삭제"
+          }
+        }
+      }
+    },
     "Demo account for App Store review. Nothing here is synced with 42." : {
       "comment" : "Settings footer shown for the demo user"
+    },
+    "Discard changes" : {
+      "comment" : "Class editor: confirm closing without saving",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner les modifications"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경 사항 버리기"
+          }
+        }
+      }
+    },
+    "Discard your changes?" : {
+      "comment" : "Class editor: asked when Cancel would lose edits",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner vos modifications ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경 사항을 버릴까요?"
+          }
+        }
+      }
     },
     "Done" : {
       "comment" : "Detail sheet: close it",
@@ -447,6 +820,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "완료"
+          }
+        }
+      }
+    },
+    "Edit class" : {
+      "comment" : "Class editor: title of the sheet that changes a class",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업 편집"
+          }
+        }
+      }
+    },
+    "Enter a name." : {
+      "comment" : "Timetable sheet, under the name field: it is empty",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un nom."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름을 입력하세요."
+          }
+        }
+      }
+    },
+    "Enter a title." : {
+      "comment" : "Class editor, under the title field: it is empty",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un titre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목을 입력하세요."
           }
         }
       }
@@ -553,8 +977,42 @@
         }
       }
     },
+    "First day" : {
+      "comment" : "Timetable sheet: the first day the timetable applies on",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premier jour"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첫날"
+          }
+        }
+      }
+    },
     "For App Store review only: the access code from the review notes opens a demo account with sample data." : {
       "comment" : "Reviewer login: explanation under the field"
+    },
+    "Green" : {
+      "comment" : "Color name for VoiceOver",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vert"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그린"
+          }
+        }
+      }
     },
     "Hidden" : {
       "comment" : "Evaluation detail: shown in place of the evaluator's login while 42 keeps it hidden",
@@ -573,6 +1031,23 @@
         }
       }
     },
+    "In use" : {
+      "comment" : "Timetable list, section header: sets whose period includes today",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "적용 중"
+          }
+        }
+      }
+    },
     "Keep" : {
       "comment" : "Week banner button: leave both time zones as they are and hide the banner",
       "localizations" : {
@@ -586,6 +1061,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "그대로 두기"
+          }
+        }
+      }
+    },
+    "Keep editing" : {
+      "comment" : "Class editor: go back to the form instead of discarding",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poursuivre la modification"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 편집"
+          }
+        }
+      }
+    },
+    "Last day" : {
+      "comment" : "Timetable sheet: the last day the timetable applies on",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier jour"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 날"
+          }
+        }
+      }
+    },
+    "Lime" : {
+      "comment" : "Color name for VoiceOver: a pale yellowish green",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citron vert"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라임"
           }
         }
       }
@@ -654,7 +1180,55 @@
       }
     },
     "Name" : {
-      "comment" : "Settings row: display name from 42"
+      "comment" : "Settings row: display name from 42. Timetable sheet: the field for the timetable's name",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름"
+          }
+        }
+      }
+    },
+    "New class" : {
+      "comment" : "Class editor: title of the sheet that adds a class",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 수업"
+          }
+        }
+      }
+    },
+    "New timetable" : {
+      "comment" : "Timetable sheet: title when it creates a timetable",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvel emploi du temps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 시간표"
+          }
+        }
+      }
     },
     "Next week" : {
       "comment" : "Week toolbar: show the week after",
@@ -669,6 +1243,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semaine suivante"
+          }
+        }
+      }
+    },
+    "No classes yet" : {
+      "comment" : "Timetable screen: the timetable has no classes",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun cours pour l'instant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 수업이 없어요"
+          }
+        }
+      }
+    },
+    "No timetables yet" : {
+      "comment" : "Timetable list: the account has no timetable",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun emploi du temps pour l'instant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 시간표가 없어요"
           }
         }
       }
@@ -829,6 +1437,74 @@
         }
       }
     },
+    "Orange" : {
+      "comment" : "Color name for VoiceOver",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오렌지"
+          }
+        }
+      }
+    },
+    "Overlaps another time in this timetable." : {
+      "comment" : "Error: 409 overlap, under a time of a class that overlaps another time of the same timetable",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chevauche un autre horaire de cet emploi du temps."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시간표의 다른 시간과 겹쳐요."
+          }
+        }
+      }
+    },
+    "Past" : {
+      "comment" : "Timetable list, section header: sets that ended before today",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passés"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지난"
+          }
+        }
+      }
+    },
+    "Pink" : {
+      "comment" : "Color name for VoiceOver: a pale purplish pink",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rose lilas"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핑크"
+          }
+        }
+      }
+    },
     "Previous week" : {
       "comment" : "Week toolbar: show the week before",
       "localizations" : {
@@ -851,6 +1527,40 @@
     },
     "Reviewer login is not enabled on this server." : {
       "comment" : "Error: demo mode is off"
+    },
+    "Rose" : {
+      "comment" : "Color name for VoiceOver: a pale pinkish red",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rose"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로즈"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "comment" : "Editor sheets: send what the form holds to the server",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장"
+          }
+        }
+      }
     },
     "Scheduled" : {
       "comment" : "Evaluation detail, status: it has not taken place yet",
@@ -902,6 +1612,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "로그인"
+          }
+        }
+      }
+    },
+    "Sky" : {
+      "comment" : "Color name for VoiceOver: a pale blue",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleu ciel"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스카이"
           }
         }
       }
@@ -1025,6 +1752,23 @@
         }
       }
     },
+    "Teal" : {
+      "comment" : "Color name for VoiceOver: a pale bluish green",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sarcelle"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "틸"
+          }
+        }
+      }
+    },
     "Team" : {
       "comment" : "Evaluation detail row: the name of the team being evaluated",
       "localizations" : {
@@ -1045,8 +1789,56 @@
     "That access code was not accepted." : {
       "comment" : "Login error: demo 401"
     },
-    "That item no longer exists. Pull to refresh." : {
-      "comment" : "Error: 404"
+    "The end time must be after the start time." : {
+      "comment" : "Class editor, under a time whose end is not after its start",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'heure de fin doit être postérieure à l'heure de début."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끝 시각은 시작 시각보다 뒤여야 해요."
+          }
+        }
+      }
+    },
+    "The last day cannot be before the first day." : {
+      "comment" : "Timetable sheet, under the two dates of the period",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dernier jour ne peut pas précéder le premier."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 날은 첫날보다 앞설 수 없어요."
+          }
+        }
+      }
+    },
+    "The location is too long." : {
+      "comment" : "Class editor, under the location of a time",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lieu est trop long."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소가 너무 길어요."
+          }
+        }
+      }
     },
     "The login browser could not be opened." : {
       "comment" : "Login error: browser session failed",
@@ -1095,6 +1887,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "로그인 링크가 온전하지 않아요. 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "The name is too long." : {
+      "comment" : "Timetable sheet, under the name field",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom est trop long."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름이 너무 길어요."
+          }
+        }
+      }
+    },
+    "The notes are too long." : {
+      "comment" : "Class editor, under the notes field",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes sont trop longues."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모가 너무 길어요."
           }
         }
       }
@@ -1167,6 +1993,40 @@
         }
       }
     },
+    "The title is too long." : {
+      "comment" : "Class editor, under the title field",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le titre est trop long."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목이 너무 길어요."
+          }
+        }
+      }
+    },
+    "This color could not be saved." : {
+      "comment" : "Class editor, under the colors: the server refused the color",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette couleur n'a pas pu être enregistrée."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 색은 저장할 수 없어요."
+          }
+        }
+      }
+    },
     "This device is in %@, but your timetable and notifications use %@." : {
       "comment" : "Week banner: the device's time zone, then the one the server schedules in (IANA names)",
       "localizations" : {
@@ -1184,14 +2044,62 @@
         }
       }
     },
-    "This time overlaps another cell." : {
-      "comment" : "Error: 409 overlap on a timetable cell"
+    "This time is not valid." : {
+      "comment" : "Class editor, under a time the server refused",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet horaire n'est pas valide."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시간은 올바르지 않아요."
+          }
+        }
+      }
+    },
+    "This was already deleted." : {
+      "comment" : "Error: 404, what was being changed is no longer on the server",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà supprimé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 지워졌어요."
+          }
+        }
+      }
     },
     "This was changed elsewhere. Refresh and try again." : {
       "comment" : "Error: 409 conflict"
     },
     "Time zone" : {
       "comment" : "Settings row: the time zone the server schedules with"
+    },
+    "Times and places" : {
+      "comment" : "Class editor: header over the days, times and locations of a class",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horaires et lieux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간 및 장소"
+          }
+        }
+      }
     },
     "Timetable" : {
       "comment" : "Tab title: weekly class timetables",
@@ -1206,6 +2114,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간표"
+          }
+        }
+      }
+    },
+    "Timetable details" : {
+      "comment" : "Timetable sheet: title when it changes a timetable; also its button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails de l'emploi du temps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표 정보"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "comment" : "Class editor: the field for the name of the class",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titre"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목"
           }
         }
       }
@@ -1257,6 +2199,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시도가 너무 많아요. 잠시 기다렸다가 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "Button: repeat a load that failed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도"
           }
         }
       }
