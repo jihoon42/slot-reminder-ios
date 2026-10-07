@@ -21,12 +21,22 @@ struct WeekGrid: View {
     var onSelect: (AgendaItem) -> Void = { _ in }
     /// Pull to refresh, when the caller has something to reload.
     var onRefresh: (@Sendable () async -> Void)?
+    /// The spot a long press is on: its placeholder is drawn there (design.md §5.10).
+    var pressedSlot: GridSlot?
+    /// What the dialog on the placeholder offers; nil while the dialog is not up.
+    var pressMenu: LongPressMenu?
+    /// A long press on an empty spot of the columns (docs/app-ios.md §4).
+    var onLongPress: (GridSlot) -> Void = { _ in }
+    /// What was picked in the dialog, or that it was closed.
+    var onMenuChoice: (LongPressChoice) -> Void = { _ in }
 
     @Environment(\.locale) private var locale
     @Environment(\.displayScale) private var displayScale
     /// The first scroll position is for the first time the grid shows and for the first week that loads into it,
     /// not for every return to its tab.
     @State private var firstScroll = WeekFirstScroll()
+    /// The long press under way has been reported: the gesture keeps changing while the finger is down.
+    @State private var pressFired = false
 
     private static let firstScrollTarget = "week.firstScroll"
 
@@ -44,6 +54,8 @@ struct WeekGrid: View {
             }
         }
         .dynamicTypeSize(.large)
+        // The one haptic of the grid: a long press has landed.
+        .sensoryFeedback(.impact, trigger: pressedSlot) { _, new in new != nil }
     }
 
     /// The week slides in from the side it was reached from; the time axis and the lines stay where they are.
@@ -115,6 +127,7 @@ struct WeekGrid: View {
                 ZStack(alignment: .topLeading) {
                     WeekGridLines(metrics: metrics, locale: locale, hairline: 1 / max(displayScale, 1))
                     scrollTarget(at: metrics.scrollOffset(forMinute: firstMinute))
+                    pressLayer(metrics: metrics)
                     blocks(metrics: metrics)
                     if let today, let nowMinute, metrics.showsNowLine(atMinute: nowMinute) {
                         nowLine(metrics: metrics, dayIndex: today, minute: nowMinute)
@@ -165,10 +178,94 @@ struct WeekGrid: View {
                 ForEach(layout.days) { day in
                     DayColumn(day: day, metrics: metrics, timeZone: layout.timeZone, onSelect: onSelect)
                 }
+                if let pressedSlot {
+                    placeholder(for: pressedSlot, metrics: metrics)
+                }
             }
             .frame(width: metrics.columnsWidth, height: metrics.contentHeight, alignment: .topLeading),
             width: metrics.columnsWidth
         )
+    }
+
+    // MARK: - A long press
+
+    /// Under the blocks and over the lines: an empty spot of the columns takes a long press (docs/app-ios.md
+    /// §4). The press and a zero-distance drag run as one gesture, beside the scroll rather than instead of it:
+    /// the drag knows where the finger came down, the press says when it has been there for half a second, and
+    /// it fails as soon as the finger moves, so scrolling is left alone. A block over this layer takes its own
+    /// touches.
+    private func pressLayer(metrics: WeekGridMetrics) -> some View {
+        Color.clear
+            .frame(width: metrics.columnsWidth, height: metrics.contentHeight)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.5)
+                    .simultaneously(with: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                    .onChanged { value in
+                        guard value.first == true, !pressFired, let touch = value.second?.startLocation else {
+                            return
+                        }
+                        pressFired = true
+                        if let slot = metrics.slot(at: touch) {
+                            onLongPress(slot)
+                        }
+                    }
+                    .onEnded { _ in
+                        pressFired = false
+                    }
+            )
+            .offset(x: WeekGridMetrics.gutterWidth)
+            .accessibilityHidden(true)
+    }
+
+    /// The hour-long placeholder on the pressed spot (design.md §5.10), with the dialog that asks what to add
+    /// there attached to it.
+    private func placeholder(for slot: GridSlot, metrics: WeekGridMetrics) -> some View {
+        let frame = metrics.placeholderFrame(for: slot)
+        let when = WeekText.slotDescription(slot.start(in: layout), timeZone: layout.timeZone, locale: locale)
+        // Placed by position, not offset: the dialog is anchored to where the placeholder is laid out, and an
+        // offset moves only what is drawn.
+        return LongPressPlaceholder(size: frame.size)
+            .accessibilityLabel(Text(verbatim: when))
+            .accessibilityIdentifier("week.placeholder")
+            .confirmationDialog(
+                Text(verbatim: when), isPresented: menuIsPresented, titleVisibility: .visible, presenting: pressMenu
+            ) { menu in
+                Button {
+                    onMenuChoice(.addEvent)
+                } label: {
+                    Text("Add event", comment: "Long-press dialog on the grid: opens the event editor")
+                }
+                if menu.timetables.isEmpty {
+                    Button {
+                        onMenuChoice(.createTimetable)
+                    } label: {
+                        Text("Create timetable", comment: "Timetable list, empty: the button that makes the first one")
+                    }
+                } else {
+                    ForEach(menu.timetables) { timetable in
+                        Button {
+                            onMenuChoice(.addClass(timetable))
+                        } label: {
+                            Text(
+                                "Add class to \(timetable.name)",
+                                comment: "Long-press dialog on the grid: opens the class editor for this timetable")
+                        }
+                    }
+                }
+            }
+            .position(x: frame.midX, y: frame.midY)
+            .zIndex(2000)
+    }
+
+    private var menuIsPresented: Binding<Bool> {
+        Binding {
+            pressMenu != nil
+        } set: { isPresented in
+            if !isPresented {
+                onMenuChoice(.dismissed)
+            }
+        }
     }
 
     /// Today's column only: a 1 pt line in the conflict colour with a 6 pt dot on the column's leading edge

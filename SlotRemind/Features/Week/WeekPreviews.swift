@@ -22,6 +22,8 @@
         var variant = SampleAgenda.Variant.full
         var isLoaded = true
         var sync = Sync.synced
+        /// A long press on this spot: its placeholder is up (design.md §5.10).
+        var pressedSlot: GridSlot?
 
         @Environment(\.locale) private var locale
 
@@ -39,7 +41,8 @@
                     placeholder: WeekPlaceholder.make(isLoaded: isLoaded, isLoading: !isLoaded, layout: layout),
                     status: status(now: now, zone: zone),
                     bannerProgress: sync == .timeZoneChangeFailed
-                        ? WeekBannerProgress(message: WeekStatusText.timeZoneFailure(.network)) : WeekBannerProgress()
+                        ? WeekBannerProgress(message: WeekStatusText.timeZoneFailure(.network)) : WeekBannerProgress(),
+                    pressedSlot: pressedSlot
                 )
                 .navigationTitle(
                     Text(verbatim: WeekText.title(weekStart: weekStart, timeZone: zone, now: now, locale: locale))
@@ -169,5 +172,13 @@
 
     #Preview("Week · past midnight · dark") {
         WeekStatePreview(variant: .pastMidnight).preferredColorScheme(.dark)
+    }
+
+    #Preview("Week · long press") {
+        WeekStatePreview(pressedSlot: GridSlot(dayIndex: 6, minute: 11 * 60 + 15))
+    }
+
+    #Preview("Week · long press · dark") {
+        WeekStatePreview(pressedSlot: GridSlot(dayIndex: 6, minute: 11 * 60 + 15)).preferredColorScheme(.dark)
     }
 #endif

@@ -2,7 +2,8 @@
     import SwiftUI
 
     /// The detail sheet in the states of docs/design.md §6, each with a light and a dark preview: the items are
-    /// the sample week's, at the same fixed "now" as the Week previews.
+    /// the sample week's, at the same fixed "now" as the Week previews. A class and an event carry "Edit", for
+    /// which the sheet reads the stores; the `-uiTesting` ones stand in.
     private enum DetailExample {
         /// The user evaluates Philosophers in the middle of a class: an evaluation with a conflict.
         case evaluating
@@ -37,6 +38,7 @@
             let items = SampleAgenda.items(weekStart: weekStart, timeZone: zone)
             if let item = items.first(where: example.matches) {
                 ItemDetailSheet(item: item, timeZone: zone)
+                    .environment(stores: AppDependencies.makeUITesting(options: UITestOptions(startsSignedIn: true)))
             } else {
                 Text(verbatim: "The sample week has no such item.")
             }
