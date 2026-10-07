@@ -108,7 +108,7 @@ xcrun simctl launch --terminate-running-process booted com.slotremind.app -uiTes
 - `offline`은 첫 아젠다만 답하고 그 뒤로 연결이 끊긴 서버다: 띄운 뒤 다른 앱에 갔다 오면(`xcrun simctl launch booted com.apple.Preferences`, 이어서 `xcrun simctl launch booted com.slotremind.app`) 상태 줄이 "Offline · last updated …"가 된다.
 - 상세 시트는 탭이 필요하므로 스모크 테스트가 남긴 첨부에서 꺼낸다(`detail-evaluation`, `detail-slot-window`): `xcrun xcresulttool export attachments --path TestResults.xcresult --output-path <폴더>` — 파일 이름은 그 폴더의 `manifest.json`에 있다.
 - 심사용 로그인(로그인 화면의 "Reviewer login", 아무 코드)은 데모 계정이다: 동기화가 없어 상태 줄이 비고 배너가 뜨지 않는다.
-- 설정·피드·알림 이력(5단계)도 가짜 서버가 든다: 설정은 기본값으로 시작해 PUT을 서버 규칙(정렬·중복 제거·빠진 불리언 false, 조용한 시간 시작=끝 400)대로 받고, 피드는 만들 때 한 번 `https://uitest.invalid/v1/feeds/<토큰>.ics`를 주며(20개 상한), 알림 이력은 8종·4상태 45건을 두 페이지로 준다(평가 알림을 누르면 이번 주 평가는 캐시에서, 3주 뒤 평가는 `listEvaluations`로 받아 상세 시트가 뜬다). 계정 삭제는 204와 함께 그 계정의 설정·피드를 초기화한다. 탭이 필요한 화면(설정의 리드 피커, 피드 URL 시트, 이력)의 스크린샷은 임시 XCUITest의 첨부로 찍는다.
+- 설정·피드·알림 이력(5단계)도 가짜 서버가 든다: 설정은 기본값으로 시작해 PUT을 서버 규칙(정렬·중복 제거·빠진 불리언 false, 조용한 시간 시작=끝 400)대로 받고, 피드는 만들 때 한 번 `https://uitest.invalid/v1/feeds/<토큰>.ics`를 주며(20개 상한), 알림 이력은 8종·4상태 45건을 두 페이지로 준다(평가 알림을 누르면 이번 주 평가는 캐시에서, 3주 뒤 평가는 `listEvaluations`로 받아 상세 시트가 뜬다; 슬롯 리마인더는 캐시에 그 슬롯 창이 있을 때만 눌리고 같은 시트를 연다). 계정 삭제는 204와 함께 그 계정의 설정·피드를 초기화한다. 탭이 필요한 화면(설정의 리드 피커, 피드 URL 시트, 이력)의 스크린샷은 임시 XCUITest의 첨부로 찍는다.
 - 시간표 탭의 세트 셋(지난 학기·이번 학기·다음 세션)은 가짜 서버가 메모리에 든 것이다(`SampleTimetables`): 만들고 고치고 지운 것은 앱을 다시 켤 때까지 남고, 저장한 수업은 주간 격자에도 바로 보인다. 겹치는 칸은 실제 서버처럼 409다. 일정(Dentist·Study group·Hackathon·Rent due·Laundry·Gym)도 같다(`FakeEventServer`): 격자에서 길게 눌러 넣고 고치고 지운 것이 격자·다가오는 목록에 바로 보이고, 슬롯 창 위에 넣으면 충돌 배지가 생기며, 종일 일정은 계정 시간대의 자정이 아니면 400이다. 수업·일정 편집기처럼 탭이 필요한 화면의 스크린샷은 3b처럼 임시 XCUITest의 첨부로 찍는다.
 
 ## 실기기(사용자가 Xcode에서)
