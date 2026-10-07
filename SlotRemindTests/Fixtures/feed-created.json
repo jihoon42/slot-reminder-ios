@@ -1,0 +1,12 @@
+{
+  "feed": {
+    "id": 13,
+    "created_at": "2026-10-07T03:00:00Z",
+    "last_fetched_at": null,
+    "include_evaluations": true,
+    "include_slots": true,
+    "include_timetable": false,
+    "include_personal": false
+  },
+  "url": "https://api.example.com/v1/feeds/fixture-feed-token.ics"
+}

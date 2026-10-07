@@ -21,6 +21,9 @@ enum APIFailure: Error, Hashable, Sendable {
     case demoDisabled
     /// `internal`.
     case serverError
+    /// 503: the server is up but cannot do this — a dependency is down, or a feature it is not configured for
+    /// (feed URLs without `PUBLIC_BASE_URL`). Not in the spec's responses: it arrives as an undocumented status.
+    case serviceUnavailable
     /// `AuthMiddleware` saw a 401 on an authenticated request; the session store has already signed out.
     case sessionExpired
     /// No response at all (`URLError`).
@@ -52,8 +55,13 @@ enum APIFailure: Error, Hashable, Sendable {
         } else if cause is URLError {
             self = .network
         } else {
-            self = .unexpectedResponse(status: (error as? ClientError)?.response?.status.code)
+            self = Self.unexpected(status: (error as? ClientError)?.response?.status.code)
         }
+    }
+
+    /// A status the spec does not document for the call: 503 has a meaning of its own, the rest are what they are.
+    static func unexpected(status: Int?) -> APIFailure {
+        status == 503 ? .serviceUnavailable : .unexpectedResponse(status: status)
     }
 
     private static func fieldMessages(_ details: Components.Schemas._Error.detailsPayload?) -> [String: String] {
@@ -64,22 +72,13 @@ enum APIFailure: Error, Hashable, Sendable {
     private static func overlapCell(_ details: Components.Schemas._Error.detailsPayload?) -> CellTime? {
         guard
             let values = details?.additionalProperties.value,
-            let weekday = integer(values["weekday"] ?? nil),
-            let startMinute = integer(values["start_minute"] ?? nil),
-            let endMinute = integer(values["end_minute"] ?? nil)
+            let weekday = JSONValues.integer(values["weekday"] ?? nil),
+            let startMinute = JSONValues.integer(values["start_minute"] ?? nil),
+            let endMinute = JSONValues.integer(values["end_minute"] ?? nil)
         else {
             return nil
         }
         return CellTime(weekday: weekday, startMinute: startMinute, endMinute: endMinute)
-    }
-
-    /// A JSON number that is a whole one, however the decoder typed it.
-    private static func integer(_ value: (any Sendable)?) -> Int? {
-        switch value {
-        case let value as Int: value
-        case let value as Double: Int(exactly: value)
-        default: nil
-        }
     }
 
     var message: String {
@@ -117,6 +116,11 @@ enum APIFailure: Error, Hashable, Sendable {
             String(
                 localized: "The server had a problem. Please try again in a moment.",
                 comment: "Error: 5xx or an unexpected response"
+            )
+        case .serviceUnavailable:
+            String(
+                localized: "The server cannot do this right now. Please try again later.",
+                comment: "Error: 503, the server is up but a dependency or feature is unavailable"
             )
         case .network:
             String(
