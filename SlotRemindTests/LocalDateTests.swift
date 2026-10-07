@@ -27,20 +27,19 @@ struct LocalDateTests {
         #expect(LocalDate(apiString: text) == day)
     }
 
-    @Test(
-        "the parser takes the spec's form and nothing looser",
-        arguments: [
-            ("2026-09-01", LocalDate(year: 2026, month: 9, day: 1)),
-            ("2024-02-29", LocalDate(year: 2024, month: 2, day: 29)),
-            ("2026-02-30", nil),  // the parser alone would read the 2nd of March
-            ("2026-13-01", nil),
-            ("2026-9-1", nil),
-            ("20260901", nil),
-            ("2026-09-01T00:00:00Z", nil),
-            ("2026-09-01 ", nil),
-            ("", nil),
-        ]
-    )
+    static let parsingCases: [(String, LocalDate?)] = [
+        ("2026-09-01", LocalDate(year: 2026, month: 9, day: 1)),
+        ("2024-02-29", LocalDate(year: 2024, month: 2, day: 29)),
+        ("2026-02-30", nil),  // the parser alone would read the 2nd of March
+        ("2026-13-01", nil),
+        ("2026-9-1", nil),
+        ("20260901", nil),
+        ("2026-09-01T00:00:00Z", nil),
+        ("2026-09-01 ", nil),
+        ("", nil),
+    ]
+
+    @Test("the parser takes the spec's form and nothing looser", arguments: parsingCases)
     func parsing(text: String, expected: LocalDate?) {
         #expect(LocalDate(apiString: text) == expected)
     }

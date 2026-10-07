@@ -54,8 +54,8 @@ struct TimetableItemDraftTests {
     @Test(
         "a time off the quarter hour snaps down; seconds and days are dropped",
         arguments: [
-            (550.0, false, 540), (559.9, false, 555), (560.0, false, 560 - 560 % 15), (1_439.0, false, 1_425),
-            (10.0, true, 1_440), (-15.0, false, 1_425), (1_440.0 + 75, false, 75),
+            (550.0, false, 540), (559.9, false, 555), (560.0, false, 555), (1_439.0, false, 1_425),
+            (10.0, true, 1_440), (-15.0, false, 1_425), (1_515.0, false, 75),
         ]
     )
     func snapping(minutes: Double, isEnd: Bool, expected: Int) {
@@ -75,15 +75,18 @@ struct TimetableItemDraftTests {
         #expect(draft.input.color == Token.palette[0].hex)
     }
 
+    static let wholePalette: [String?] = Token.palette.map(\.hex)
+    static let nextColorCases: [([String?], Int)] = [
+        ([], 0),
+        (["#FBD5DC"], 1),
+        (["#fbd5dc", "#FFDCC2", nil, "#123456"], 2),
+        (wholePalette, 0),
+        (Array(wholePalette.dropLast()), 7),
+    ]
+
     @Test(
         "the next default colour is the first unused one, whatever the case of the used hexes, or the first",
-        arguments: [
-            ([String?](), 0),
-            (["#FBD5DC"], 1),
-            (["#fbd5dc", "#FFDCC2", nil, "#123456"], 2),
-            (Token.palette.map(\.hex), 0),
-            (Token.palette.map(\.hex).dropLast().map { $0 }, 7),
-        ]
+        arguments: nextColorCases
     )
     func nextColor(used: [String?], expected: Int) {
         #expect(TimetableItemDraft.nextPaletteIndex(used: used) == expected)
@@ -118,19 +121,21 @@ struct TimetableItemDraftTests {
 
     // MARK: - Cells
 
+    static let nextCellCases: [(CellTime?, CellTime)] = [
+        (nil, CellTime(weekday: 1, startMinute: 540, endMinute: 630)),
+        (
+            CellTime(weekday: 3, startMinute: 600, endMinute: 690),
+            CellTime(weekday: 4, startMinute: 600, endMinute: 690)
+        ),
+        (
+            CellTime(weekday: 7, startMinute: 0, endMinute: 1_440),
+            CellTime(weekday: 1, startMinute: 0, endMinute: 1_440)
+        ),
+    ]
+
     @Test(
         "the next cell is the last one a day later, Sunday wrapping to Monday; the first cell when there is none",
-        arguments: [
-            (CellTime?.none, CellTime(weekday: 1, startMinute: 540, endMinute: 630)),
-            (
-                CellTime(weekday: 3, startMinute: 600, endMinute: 690),
-                CellTime(weekday: 4, startMinute: 600, endMinute: 690)
-            ),
-            (
-                CellTime(weekday: 7, startMinute: 0, endMinute: 1_440),
-                CellTime(weekday: 1, startMinute: 0, endMinute: 1_440)
-            ),
-        ]
+        arguments: nextCellCases
     )
     func nextCell(last: CellTime?, expected: CellTime) {
         #expect(TimetableItemDraft.cell(after: last) == expected)
@@ -229,19 +234,26 @@ struct TimetableItemDraftTests {
         #expect(draft.localErrors == ItemFormErrors())
     }
 
+    static let latin200 = String(repeating: "a", count: 200)
+    /// 600 bytes, 200 scalars.
+    static let hangul200 = String(repeating: "한", count: 200)
+    /// 100 characters, 200 scalars.
+    static let flags100 = String(repeating: "🇰🇷", count: 100)
+    static let titleCases: [(String, FormIssue?)] = [
+        ("", .titleMissing),
+        ("   \n", .titleMissing),
+        (latin200, nil),
+        (" \(latin200) ", nil),
+        ("\(latin200)a", .titleTooLong),
+        (hangul200, nil),
+        ("\(hangul200)한", .titleTooLong),
+        (flags100, nil),
+        ("\(flags100)🇰🇷", .titleTooLong),
+    ]
+
     @Test(
         "the title is required and bounded, the bound counted in Unicode scalars of the trimmed text",
-        arguments: [
-            ("", FormIssue?.some(.titleMissing)),
-            ("   \n", .titleMissing),
-            (String(repeating: "a", count: 200), nil),
-            (" " + String(repeating: "a", count: 200) + " ", nil),
-            (String(repeating: "a", count: 201), .titleTooLong),
-            (String(repeating: "한", count: 200), nil),  // 600 bytes, 200 scalars
-            (String(repeating: "한", count: 201), .titleTooLong),
-            (String(repeating: "🇰🇷", count: 100), nil),  // 100 characters, 200 scalars
-            (String(repeating: "🇰🇷", count: 101), .titleTooLong),
-        ]
+        arguments: titleCases
     )
     func titleRules(title: String, expected: FormIssue?) {
         var draft = TimetableItemDraft(newIn: Self.set)

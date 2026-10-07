@@ -45,17 +45,19 @@ struct TimetableFormErrorsTests {
 
     // MARK: - 400
 
+    static let keyCases: [([String: String], ItemFormErrors.Place, FormIssue)] = [
+        (["title": "must be 1 to 200 characters"], .title, .titleTooLong),
+        (["memo": "at most 2000 characters"], .memo, .memoTooLong),
+        (["color": "must look like #RRGGBB"], .color, .colorRejected),
+        (["times": "must have 1 to 14 cells"], .times, .cellCount),
+        (["times[1]": "end_minute must be greater than start_minute"], .cell(1), .timeRejected),
+        (["times[0].weekday": "must be 1 (Monday) to 7 (Sunday)"], .cell(0), .timeRejected),
+        (["times[1].location": "at most 200 characters"], .cell(1), .locationTooLong),
+    ]
+
     @Test(
         "the server's keys go to their fields and cells; the form's own words, not the server's",
-        arguments: [
-            (["title": "must be 1 to 200 characters"], ItemFormErrors.Place.title, FormIssue.titleTooLong),
-            (["memo": "at most 2000 characters"], .memo, .memoTooLong),
-            (["color": "must look like #RRGGBB"], .color, .colorRejected),
-            (["times": "must have 1 to 14 cells"], .times, .cellCount),
-            (["times[1]": "end_minute must be greater than start_minute"], .cell(1), .timeRejected),
-            (["times[0].weekday": "must be 1 (Monday) to 7 (Sunday)"], .cell(0), .timeRejected),
-            (["times[1].location": "at most 200 characters"], .cell(1), .locationTooLong),
-        ]
+        arguments: keyCases
     )
     func validationKeys(details: [String: String], place: ItemFormErrors.Place, issue: FormIssue) {
         let draft = Self.draft
@@ -107,15 +109,13 @@ struct TimetableFormErrorsTests {
         #expect(errors.firstPlace(in: draft) == .title)
     }
 
-    @Test(
-        "cell keys are read exactly",
-        arguments: [
-            ("times[0]", (0, String?.none)), ("times[13].location", (13, "location")),
-            ("times[2].weekday", (2, "weekday")),
-            ("times[]", nil), ("times[x]", nil), ("times[1", nil), ("times[1].", nil), ("times[-1]", nil),
-            ("times", nil), ("time[1]", nil), ("times[1]x", nil),
-        ]
-    )
+    static let cellKeyCases: [(String, (Int, String?)?)] = [
+        ("times[0]", (0, nil)), ("times[13].location", (13, "location")), ("times[2].weekday", (2, "weekday")),
+        ("times[]", nil), ("times[x]", nil), ("times[1", nil), ("times[1].", nil), ("times[-1]", nil),
+        ("times", nil), ("time[1]", nil), ("times[1]x", nil),
+    ]
+
+    @Test("cell keys are read exactly", arguments: cellKeyCases)
     func cellKeys(key: String, expected: (Int, String?)?) {
         let parsed = ItemFormErrors.cellKey(key)
         #expect(parsed?.index == expected?.0)

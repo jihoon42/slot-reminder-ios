@@ -16,13 +16,12 @@ struct TimetableSectionsTests {
 
     static let fall = set(1, "Fall", from: day(9, 1), to: day(12, 31))
 
-    @Test(
-        "a set is in use on both ends of its period, to come before it, over after it",
-        arguments: [
-            (day(8, 31), TimetablePeriod.upcoming), (day(9, 1), .current), (day(10, 7), .current),
-            (day(12, 31), .current), (day(1, 1, year: 2027), .past),
-        ]
-    )
+    static let periodCases: [(LocalDate, TimetablePeriod)] = [
+        (day(8, 31), .upcoming), (day(9, 1), .current), (day(10, 7), .current), (day(12, 31), .current),
+        (day(1, 1, year: 2027), .past),
+    ]
+
+    @Test("a set is in use on both ends of its period, to come before it, over after it", arguments: periodCases)
     func period(today: LocalDate, expected: TimetablePeriod) {
         #expect(TimetableSections.period(of: Self.fall, today: today) == expected)
     }

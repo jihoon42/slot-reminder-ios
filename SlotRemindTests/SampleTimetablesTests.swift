@@ -149,17 +149,17 @@ struct SampleTimetablesTests {
         }
     }
 
-    @Test(
-        "a set input is checked as the server checks it",
-        arguments: [
-            ("", "2026-09-01", "2026-12-31", ["name"]),
-            (String(repeating: "x", count: 101), "2026-09-01", "2026-12-31", ["name"]),
-            ("Fall", "2026-12-31", "2026-09-01", ["valid_to"]),
-            ("Fall", "2026-09-01", "2026-09-01", []),
-            ("Fall", "not a day", "2026-09-01", ["valid_from"]),
-            ("", "x", "y", ["name", "valid_from"]),
-        ]
-    )
+    nonisolated static let longName = String(repeating: "x", count: 101)
+    nonisolated static let setCases: [(String, String, String, [String])] = [
+        ("", "2026-09-01", "2026-12-31", ["name"]),
+        (longName, "2026-09-01", "2026-12-31", ["name"]),
+        ("Fall", "2026-12-31", "2026-09-01", ["valid_to"]),
+        ("Fall", "2026-09-01", "2026-09-01", []),
+        ("Fall", "not a day", "2026-09-01", ["valid_from"]),
+        ("", "x", "y", ["name", "valid_from"]),
+    ]
+
+    @Test("a set input is checked as the server checks it", arguments: setCases)
     func setValidation(name: String, from: String, to: String, keys: [String]) {
         var server = FakeTimetableServer(sets: [])
         do {
@@ -231,22 +231,24 @@ struct SampleTimetablesTests {
         }
     }
 
-    @Test(
-        "a class input is checked as the server checks it, with the server's keys",
-        arguments: [
-            ("", [cell(1, 540, 630)], nil, ["title"]),
-            (String(repeating: "한", count: 201), [cell(1, 540, 630)], nil, ["title"]),
-            ("x", [], nil, ["times"]),
-            ("x", Array(repeating: cell(1, 540, 630), count: 15), nil, ["times"]),
-            ("x", [cell(0, 540, 630)], nil, ["times[0].weekday"]),
-            ("x", [cell(1, 540, 630), cell(2, 600, 600)], nil, ["times[1]"]),
-            ("x", [cell(1, -1, 630)], nil, ["times[0]"]),
-            ("x", [cell(1, 540, 1_441)], nil, ["times[0]"]),
-            ("x", [cell(1, 540, 630, room: String(repeating: "x", count: 201))], nil, ["times[0].location"]),
-            ("x", [cell(1, 540, 630)], "red", ["color"]),
-            ("x", [cell(1, 540, 630)], "#C9E6F8", []),
-        ]
-    )
+    nonisolated static let monday = cell(1, 540, 630)
+    nonisolated static let longTitle = String(repeating: "한", count: 201)
+    nonisolated static let longRoom = String(repeating: "x", count: 201)
+    nonisolated static let itemCases: [(String, [Components.Schemas.TimetableCellInput], String?, [String])] = [
+        ("", [monday], nil, ["title"]),
+        (longTitle, [monday], nil, ["title"]),
+        ("x", [], nil, ["times"]),
+        ("x", Array(repeating: monday, count: 15), nil, ["times"]),
+        ("x", [cell(0, 540, 630)], nil, ["times[0].weekday"]),
+        ("x", [monday, cell(2, 600, 600)], nil, ["times[1]"]),
+        ("x", [cell(1, -1, 630)], nil, ["times[0]"]),
+        ("x", [cell(1, 540, 1_441)], nil, ["times[0]"]),
+        ("x", [cell(1, 540, 630, room: longRoom)], nil, ["times[0].location"]),
+        ("x", [monday], "red", ["color"]),
+        ("x", [monday], "#C9E6F8", []),
+    ]
+
+    @Test("a class input is checked as the server checks it, with the server's keys", arguments: itemCases)
     func itemValidation(title: String, cells: [Components.Schemas.TimetableCellInput], color: String?, keys: [String]) {
         var server = FakeTimetableServer(sets: Self.sets())
         do {
