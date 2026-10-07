@@ -44,6 +44,13 @@ jobs:
       - name: test (unit + package + UI smoke on the iPhone 16 simulator)
         run: make test
 
+      # The failure texts in the log, so that a red run can be read without downloading the result bundle.
+      - name: test failures
+        if: failure()
+        run: |
+          xcrun xcresulttool get test-results summary --path TestResults.xcresult > summary.json || exit 0
+          python3 -c 'import json; d = json.load(open("summary.json")); print(d.get("result"), "passed", d.get("passedTests"), "failed", d.get("failedTests")); [print("FAIL:", f.get("testName"), "|", f.get("failureText")) for f in d.get("testFailures", [])]'
+
       - name: test results
         if: failure()
         uses: actions/upload-artifact@v4
