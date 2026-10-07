@@ -7,7 +7,8 @@ import OpenAPIRuntime
 /// a row of the history now, a push in step 6 — and there is no call for one evaluation, so it is looked for in the
 /// agenda on hand first and then on the server, in the month after the notification was due (the evaluation it
 /// announces is ahead of it, and 42 books at most a few weeks out). Cancelled evaluations are asked for too: the
-/// notification of a cancellation should open the evaluation it is about, which the agenda no longer has.
+/// notification of a cancellation should open the evaluation it is about, which the agenda no longer has. A slot
+/// reminder names its window by its start; that window is opened from the agenda on hand only.
 @MainActor
 @Observable
 final class Router {
@@ -47,6 +48,23 @@ final class Router {
         } catch {
             return .failure(APIFailure(thrown: error))
         }
+    }
+
+    /// The open slot window beginning at `begin` in the agenda on hand, if it is there — the window a slot reminder
+    /// is about. Nothing is asked of the server: a window that is gone was booked or closed, and there is nothing
+    /// to show for it.
+    func slotWindow(begin: Date) -> SlotWindow? {
+        Self.slotWindow(begin: begin, in: agenda.allItems)
+    }
+
+    /// The slot window beginning at `begin` among agenda items, if it is there.
+    nonisolated static func slotWindow(begin: Date, in items: [AgendaItem]) -> SlotWindow? {
+        for item in items {
+            if case .slotWindow(let window) = item, window.beginAt == begin {
+                return window
+            }
+        }
+        return nil
     }
 
     /// The evaluation with `id` among agenda items, if it is there.

@@ -27,7 +27,8 @@
             NavigationStack {
                 NotificationHistoryContent(
                     sections: sections, loadState: loadState, isLoadingMore: isLoadingMore, hasMore: true,
-                    loadMoreFailure: loadMoreFailure
+                    loadMoreFailure: loadMoreFailure,
+                    openable: Set(sections.flatMap(\.items).filter { $0.evaluationID != nil }.map(\.id))
                 )
                 .navigationTitle(
                     Text("Notifications", comment: "Week toolbar and screen title: the notification history")

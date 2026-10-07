@@ -46,11 +46,18 @@ struct RouterTests {
     /// 2026-10-06T20:00:00Z: when the fixture's cancellation notification was due.
     static let anchor = Date(timeIntervalSince1970: 1_791_316_800)
 
-    @Test("an evaluation the agenda has is answered without a call")
+    @Test("an evaluation the agenda has is answered without a call, and so is a slot window")
     func cached() async throws {
         let harness = try Harness(responses: [.json(status: 200, fixture: "agenda")])
         await harness.agenda.load(
             weekStarts: [AgendaStoreTests.mondays[1]], user: AgendaStoreTests.user, trigger: .navigation)
+        let window = try #require(
+            harness.agenda.allItems.compactMap { item -> SlotWindow? in
+                if case .slotWindow(let window) = item { return window }
+                return nil
+            }.first)
+        #expect(harness.router.slotWindow(begin: window.beginAt) == window)
+        #expect(harness.router.slotWindow(begin: .distantPast) == nil)
         let evaluation = try #require(
             harness.agenda.allItems.compactMap { item -> Evaluation? in
                 if case .evaluation(let evaluation) = item { return evaluation }
@@ -104,5 +111,15 @@ struct RouterTests {
         #expect(Router.evaluation(id: first.id, in: items) == first)
         #expect(Router.evaluation(id: -1, in: items) == nil)
         #expect(Router.evaluation(id: first.id, in: []) == nil)
+
+        // A slot window is found by its start, and only in the agenda on hand.
+        let window = try #require(
+            items.compactMap { item -> SlotWindow? in
+                if case .slotWindow(let window) = item { return window }
+                return nil
+            }.first)
+        #expect(Router.slotWindow(begin: window.beginAt, in: items) == window)
+        #expect(Router.slotWindow(begin: window.beginAt.addingTimeInterval(60), in: items) == nil)
+        #expect(Router.slotWindow(begin: window.beginAt, in: []) == nil)
     }
 }

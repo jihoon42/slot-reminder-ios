@@ -3,9 +3,11 @@ import SwiftUI
 /// The notification history (docs/app-ios.md §4), reached from the Week tab's bell: every notification the server
 /// planned for the user, newest first, in a system `List` with a section per day. The end of the list asks for the
 /// next page; pulling down reads the first page again. A row about an evaluation opens its detail sheet — from the
-/// agenda on hand, or from the server through `Router`.
+/// agenda on hand, or from the server through `Router`; a slot reminder opens its window's sheet when the agenda on
+/// hand still has that window, and is a plain row otherwise.
 struct NotificationHistoryView: View {
     @Environment(NotificationHistoryStore.self) private var history
+    @Environment(AgendaStore.self) private var agenda
     @Environment(Router.self) private var router
 
     /// The evaluation a row opened, as an agenda item: its sheet is up.
@@ -18,7 +20,7 @@ struct NotificationHistoryView: View {
         NotificationHistoryContent(
             sections: NotificationSections.make(items: history.items, timeZone: .current),
             loadState: history.loadState, isLoadingMore: history.isLoadingMore, hasMore: history.hasMore,
-            loadMoreFailure: history.loadMoreFailure, lookingUp: lookingUp,
+            loadMoreFailure: history.loadMoreFailure, openable: openable, lookingUp: lookingUp,
             onRetry: { Task { await history.load() } }, onLoadMore: { Task { await history.loadMore() } },
             onSelect: open
         )
@@ -38,6 +40,18 @@ struct NotificationHistoryView: View {
         }
     }
 
+    /// The rows that open something: every evaluation's (the server is asked when the agenda lacks it), and a
+    /// slot reminder's while the agenda on hand has its window.
+    private var openable: Set<NotificationItem.ID> {
+        let items = agenda.allItems
+        return Set(
+            history.items.filter { item in
+                if item.evaluationID != nil { return true }
+                guard let begin = item.slotWindowBegin else { return false }
+                return Router.slotWindow(begin: begin, in: items) != nil
+            }.map(\.id))
+    }
+
     private var isShowingLookupFailure: Binding<Bool> {
         Binding {
             lookupFailure != nil
@@ -49,8 +63,15 @@ struct NotificationHistoryView: View {
     }
 
     /// A row about an evaluation: the evaluation from the agenda, or from the server around the notification's time.
+    /// A slot reminder: its window from the agenda.
     private func open(_ item: NotificationItem) {
-        guard let evaluationID = item.evaluationID, lookingUp == nil else { return }
+        guard lookingUp == nil else { return }
+        guard let evaluationID = item.evaluationID else {
+            if let begin = item.slotWindowBegin, let window = router.slotWindow(begin: begin) {
+                selectedItem = .slotWindow(window)
+            }
+            return
+        }
         lookingUp = item.id
         Task {
             let result = await router.evaluation(id: evaluationID, around: item.scheduledFor)
@@ -83,6 +104,8 @@ struct NotificationHistoryContent: View {
     var isLoadingMore = false
     var hasMore = false
     var loadMoreFailure: APIFailure?
+    /// The rows that are buttons: they open an evaluation or a slot window.
+    var openable: Set<NotificationItem.ID> = []
     /// The row whose evaluation is being looked up: it shows a spinner.
     var lookingUp: NotificationItem.ID?
     var onRetry: () -> Void = {}
@@ -152,7 +175,7 @@ struct NotificationHistoryContent: View {
     }
 
     @ViewBuilder private func row(_ item: NotificationItem) -> some View {
-        if item.evaluationID != nil {
+        if openable.contains(item.id) {
             Button {
                 onSelect(item)
             } label: {

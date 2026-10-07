@@ -39,6 +39,9 @@ struct NotificationItem: Equatable, Hashable, Sendable, Identifiable {
     let createdAt: Date
     /// `data.evaluation_id`: the evaluation the notification is about, when it is about one.
     let evaluationID: Int64?
+    /// `data.window_begin`: when the open slot window a slot reminder is about begins — what identifies a window
+    /// (`slot_window:<begin>` in the agenda, data-model.md §6).
+    let slotWindowBegin: Date?
 }
 
 /// One page of `listNotifications`, newest first.
@@ -62,6 +65,7 @@ extension NotificationItem {
         createdAt = schema.created_at
         let data = schema.data?.additionalProperties.value ?? [:]
         evaluationID = JSONValues.integer(data["evaluation_id"] ?? nil).map(Int64.init)
+        slotWindowBegin = JSONValues.date(data["window_begin"] ?? nil)
     }
 }
 

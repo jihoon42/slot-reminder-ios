@@ -48,6 +48,7 @@ struct SampleNotificationsTests {
             } else {
                 #expect(item.evaluationID == nil, "item \(index)")
             }
+            #expect((item.slotWindowBegin != nil) == (item.kind == .slotReminder), "item \(index)")
         }
         #expect(items[0].evaluationID == Self.ids.cached && items[8].evaluationID == Self.ids.fetched)
     }
