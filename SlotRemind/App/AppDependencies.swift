@@ -8,13 +8,17 @@ import SwiftUI
 /// folder and `UITestTransport` plays the server.
 @MainActor
 enum AppDependencies {
-    /// What the screens read from the environment: the four stores, which talk to the same `Client`, and the
-    /// banners the user put away, which outlive a logout.
+    /// What the screens read from the environment: the stores, which talk to the same `Client`, the router that
+    /// resolves deep links, and the banners the user put away, which outlive a logout.
     struct Stores {
         let session: SessionStore
         let agenda: AgendaStore
         let timetables: TimetableStore
         let events: EventStore
+        let settings: SettingsStore
+        let feeds: FeedStore
+        let notifications: NotificationHistoryStore
+        let router: Router
         let banners: BannerDismissals
     }
 
@@ -39,10 +43,7 @@ enum AppDependencies {
             loginURL: LoginLink.start(baseURL: baseURL)
         )
         let agenda = AgendaStore(client: client, cache: try AgendaCache.inApplicationSupport())
-        let timetables = TimetableStore(client: client, agenda: agenda)
-        let events = EventStore(client: client, agenda: agenda)
-        return Stores(
-            session: session, agenda: agenda, timetables: timetables, events: events, banners: BannerDismissals())
+        return Stores(session: session, agenda: agenda, client: client)
     }
 
     #if DEBUG
@@ -80,10 +81,7 @@ enum AppDependencies {
             let cacheRoot = FileManager.default.temporaryDirectory.appending(
                 path: "agenda-uitesting-\(UUID().uuidString)")
             let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot))
-            let timetables = TimetableStore(client: client, agenda: agenda)
-            let events = EventStore(client: client, agenda: agenda)
-            return Stores(
-                session: session, agenda: agenda, timetables: timetables, events: events, banners: BannerDismissals())
+            return Stores(session: session, agenda: agenda, client: client)
         }
 
         /// For previews that only need a session.
@@ -93,6 +91,18 @@ enum AppDependencies {
     #endif
 }
 
+extension AppDependencies.Stores {
+    /// The stores that need nothing but the client and the agenda, built around a session and an agenda store.
+    @MainActor
+    init(session: SessionStore, agenda: AgendaStore, client: Client) {
+        self.init(
+            session: session, agenda: agenda, timetables: TimetableStore(client: client, agenda: agenda),
+            events: EventStore(client: client, agenda: agenda), settings: SettingsStore(client: client),
+            feeds: FeedStore(client: client), notifications: NotificationHistoryStore(client: client),
+            router: Router(client: client, agenda: agenda), banners: BannerDismissals())
+    }
+}
+
 extension View {
     /// Puts everything the screens read from the environment there at once.
     func environment(stores: AppDependencies.Stores) -> some View {
@@ -100,6 +110,10 @@ extension View {
             .environment(stores.agenda)
             .environment(stores.timetables)
             .environment(stores.events)
+            .environment(stores.settings)
+            .environment(stores.feeds)
+            .environment(stores.notifications)
+            .environment(stores.router)
             .environment(stores.banners)
     }
 }

@@ -1,0 +1,7 @@
+{
+  "code": "validation",
+  "message": "too many feeds",
+  "details": {
+    "feeds": "at most 20 active feeds; revoke one first"
+  }
+}

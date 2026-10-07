@@ -1,15 +1,19 @@
 import SwiftUI
 
 /// Login in front of the app (docs/app-ios.md §5.1): the tabs show only for a signed-in session.
-/// Launch and every return to the foreground refresh the session and the agenda (§5.2); a login that completes
-/// loads the agenda, a logout forgets it, the timetables and a running event write, and another account taking
-/// the session over is both —
-/// with the tabs started over for the new user; `slotreminder://auth` links finish a login.
+/// Launch and every return to the foreground refresh the session, bring the server's language in line with the
+/// device's (§8) and refresh the agenda (§5.2); a login that completes loads the agenda, a logout forgets it, the
+/// timetables, the settings, the feeds, the history and a running event write, and another account taking the
+/// session over is both — with the tabs started over for the new user; `slotreminder://auth` links finish a login.
+/// Leaving for the background sends a settings change that is still waiting.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
     @Environment(TimetableStore.self) private var timetables
     @Environment(EventStore.self) private var events
+    @Environment(SettingsStore.self) private var settings
+    @Environment(FeedStore.self) private var feeds
+    @Environment(NotificationHistoryStore.self) private var notifications
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -23,17 +27,35 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active else { return }
-            Task { await session.refresh() }
-            // The cached profile is enough to start loading; `refresh()` only confirms it.
-            if let user = session.state.user {
-                Task { await agenda.refresh(user: user, trigger: .foreground) }
+            switch phase {
+            case .active:
+                Task {
+                    await session.refresh()
+                    await session.syncLocale()
+                }
+                // The cached profile is enough to start loading; `refresh()` only confirms it.
+                if let user = session.state.user {
+                    Task { await agenda.refresh(user: user, trigger: .foreground) }
+                }
+            case .background:
+                Task { await settings.flush() }
+            case .inactive:
+                break
+            @unknown default:
+                break
             }
         }
         .onChange(of: session.state.user) { previous, current in
             timetables.sessionUserChanged(from: previous, to: current)
             events.sessionUserChanged(from: previous, to: current)
+            settings.sessionUserChanged(from: previous, to: current)
+            feeds.sessionUserChanged(from: previous, to: current)
+            notifications.sessionUserChanged(from: previous, to: current)
             Task { await agenda.sessionUserChanged(from: previous, to: current) }
+            // A login, or another account: the server's language follows this device's (§8).
+            if let current, previous?.id != current.id {
+                Task { await session.syncLocale() }
+            }
         }
         .onOpenURL { url in
             Task { await session.completeLogin(callback: url) }

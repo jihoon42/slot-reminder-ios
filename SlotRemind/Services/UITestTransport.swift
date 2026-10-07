@@ -50,7 +50,9 @@
     /// what the grid shows next. Its events, the sample week's to begin with, live in memory the same way
     /// (`FakeEventServer`): the event operations write them under the server's rules — an all-day event is bounded
     /// by midnights of the account's zone — and the evaluations' and slot windows' conflicts with classes and
-    /// events are computed from what is there.
+    /// events are computed from what is there. Its notification settings and feeds are in memory too
+    /// (`FakeSettingsServer`, `FakeFeedServer`), its notification history is `SampleNotifications`, and deleting the
+    /// account starts it over.
     struct UITestTransport: ClientTransport {
         /// The session of a 42 login: what `-uiTestSignedIn` starts with and what a code exchange gives.
         static let sessionToken = "ui-test-session"
@@ -74,6 +76,8 @@
         private struct State: Sendable {
             /// The zone `updateMe` gave the student.
             var studentZoneIdentifier: String?
+            /// The language `updateMe` gave the student.
+            var studentLocale: Components.Schemas.Locale?
             var agendasServed = 0
             /// Each account's timetable sets.
             var demoTimetables: FakeTimetableServer
@@ -81,12 +85,30 @@
             /// Each account's events.
             var demoEvents: FakeEventServer
             var studentEvents: FakeEventServer
+            /// Each account's notification settings.
+            var demoSettings = FakeSettingsServer()
+            var studentSettings = FakeSettingsServer()
+            /// Each account's feeds.
+            var demoFeeds = FakeFeedServer()
+            var studentFeeds = FakeFeedServer()
         }
+
+        /// The moment the server started: the notification history hangs on it so that its pages stay put.
+        let startedAt: Date
+        /// The evaluations the notifications point at: Monday's of this week, which the app has loaded, and
+        /// Monday's three weeks on, which it has not.
+        let notificationEvaluations: SampleNotifications.EvaluationIDs
 
         init(options: UITestOptions = UITestOptions(), now: Date = Date(), timeZone: TimeZone = .current) {
             self.options = options
             self.timeZone = timeZone
+            startedAt = now
             originHour = SampleAgenda.originHour(now: now, timeZone: timeZone)
+            let thisWeek = TimeRules.weekStart(containing: now, in: timeZone)
+            notificationEvaluations = SampleNotifications.EvaluationIDs(
+                cached: SampleAgenda.evaluationID(weekStart: thisWeek, ordinal: 1),
+                fetched: SampleAgenda.evaluationID(
+                    weekStart: TimeRules.weekStart(thisWeek, offsetBy: 3, in: timeZone), ordinal: 1))
             studentZoneIdentifier =
                 options.scenario == .timeZone ? Self.zone(awayFrom: timeZone, now: now) : timeZone.identifier
             let timetables = FakeTimetableServer(
@@ -106,10 +128,14 @@
             SampleAgenda.user(timeZone: timeZone)
         }
 
-        /// The account of a 42 login, in the zone the scenario or a later `updateMe` gave it.
+        /// The account of a 42 login, in the zone and language the scenario or a later `updateMe` gave it.
         var student: Components.Schemas.User {
-            let identifier = state.withLock { $0.studentZoneIdentifier } ?? studentZoneIdentifier
-            return SampleAgenda.student(timeZoneIdentifier: identifier)
+            let (zone, locale) = state.withLock { ($0.studentZoneIdentifier, $0.studentLocale) }
+            var user = SampleAgenda.student(timeZoneIdentifier: zone ?? studentZoneIdentifier)
+            if let locale {
+                user.locale = locale
+            }
+            return user
         }
 
         /// A zone that is at another offset from UTC than `zone` right now.
@@ -163,7 +189,47 @@
                 return try Self.json(.ok, agenda)
             case (.post, "/auth/logout"):
                 return (HTTPResponse(status: .noContent), nil)
+            case (.delete, "/me"):
+                // The account and everything it owns: the next login of that account starts from the samples.
+                state.withLock { state in
+                    if isDemo {
+                        state.demoSettings = FakeSettingsServer()
+                        state.demoFeeds = FakeFeedServer()
+                    } else {
+                        state.studentSettings = FakeSettingsServer()
+                        state.studentFeeds = FakeFeedServer()
+                    }
+                }
+                return (HTTPResponse(status: .noContent), nil)
+            case (.get, "/me/settings"):
+                return try Self.json(.ok, withSettings(isDemo: isDemo) { $0.settings })
+            case (.put, "/me/settings"):
+                return try await replaceSettings(body, isDemo: isDemo)
+            case (.get, "/me/notifications"):
+                let page = SampleNotifications.page(
+                    now: startedAt, limit: Self.integer("limit", in: components),
+                    offset: Self.integer("offset", in: components), evaluationIDs: notificationEvaluations)
+                return try Self.json(.ok, page)
+            case (.get, "/me/evaluations"):
+                guard
+                    let from = Self.date("from", in: components), let to = Self.date("to", in: components), from < to
+                else {
+                    return try Self.json(.badRequest, Components.Schemas._Error(code: .validation, message: "range"))
+                }
+                let agenda = SampleAgenda.agenda(
+                    from: from, to: to, now: Date(), originHour: originHour, timeZone: timeZone,
+                    login: isDemo ? SampleAgenda.demoLogin : SampleAgenda.studentLogin, lastSyncAt: nil,
+                    timetables: withTimetables(isDemo: isDemo) { $0.sets },
+                    events: withEvents(isDemo: isDemo) { $0.events(from: from, to: to) })
+                let evaluations = agenda.items.compactMap { item -> Components.Schemas.Evaluation? in
+                    if case .evaluation(let evaluation) = item { return evaluation }
+                    return nil
+                }
+                return try Self.json(.ok, evaluations)
             default:
+                if let route = FeedRoute(method: request.method, path: components?.path ?? "") {
+                    return try await feeds(route, body: body, isDemo: isDemo)
+                }
                 if let route = TimetableRoute(method: request.method, path: components?.path ?? "") {
                     return try await timetables(route, body: body, isDemo: isDemo)
                 }
@@ -171,6 +237,100 @@
                     return try await events(route, body: body, isDemo: isDemo)
                 }
                 return try Self.json(.notFound, Components.Schemas._Error(code: .not_found, message: "not found"))
+            }
+        }
+
+        // MARK: - Settings
+
+        /// `PUT /me/settings` on the account's settings: 400 with the fields when the rules refuse it.
+        private func replaceSettings(_ body: HTTPBody?, isDemo: Bool) async throws -> (HTTPResponse, HTTPBody?) {
+            let data: Data
+            if let body {
+                data = try await Data(collecting: body, upTo: 1 << 20)
+            } else {
+                data = Data()
+            }
+            do {
+                let settings = try withSettings(isDemo: isDemo) { try $0.replace(data) }
+                return try Self.json(.ok, settings)
+            } catch let rejection as FakeSettingsServer.Rejection {
+                return try Self.rejected(.validation(rejection.details))
+            }
+        }
+
+        private func withSettings<Value: Sendable>(
+            isDemo: Bool, _ body: @Sendable (inout FakeSettingsServer) throws -> Value
+        ) rethrows -> Value {
+            try state.withLock { state in
+                if isDemo {
+                    return try body(&state.demoSettings)
+                }
+                return try body(&state.studentSettings)
+            }
+        }
+
+        // MARK: - Feeds
+
+        /// The feed operations of the spec, by method and path.
+        private enum FeedRoute {
+            case list
+            case create
+            case revoke(Int64)
+
+            /// `/me/feeds`, `/me/feeds/{id}`.
+            init?(method: HTTPRequest.Method, path: String) {
+                let parts = path.split(separator: "/").map(String.init)
+                guard parts.count >= 2, parts.count <= 3, parts[0] == "me", parts[1] == "feeds" else { return nil }
+                let feed = parts.count > 2 ? Int64(parts[2]) : nil
+                switch (method, parts.count, feed) {
+                case (.get, 2, _): self = .list
+                case (.post, 2, _): self = .create
+                case (.delete, 3, let feed?): self = .revoke(feed)
+                default: return nil
+                }
+            }
+        }
+
+        /// One feed operation on the account's feeds: the URL goes out with the 201 and nowhere else.
+        private func feeds(_ route: FeedRoute, body: HTTPBody?, isDemo: Bool) async throws -> (HTTPResponse, HTTPBody?)
+        {
+            do {
+                switch route {
+                case .list:
+                    return try Self.json(.ok, withFeeds(isDemo: isDemo) { $0.feeds })
+                case .create:
+                    let input: Components.Schemas.FeedInput?
+                    if let body {
+                        let data = try await Data(collecting: body, upTo: 1 << 16)
+                        input = try? JSONDecoder().decode(Components.Schemas.FeedInput.self, from: data)
+                    } else {
+                        input = nil
+                    }
+                    let now = Date()
+                    let created = try withFeeds(isDemo: isDemo) { try $0.create(input, now: now) }
+                    return try Self.json(.created, Components.Schemas.FeedCreated(feed: created.feed, url: created.url))
+                case .revoke(let id):
+                    try withFeeds(isDemo: isDemo) { try $0.revoke(id: id) }
+                    return (HTTPResponse(status: .noContent), nil)
+                }
+            } catch let rejection as FakeFeedServer.Rejection {
+                switch rejection {
+                case .notFound:
+                    return try Self.rejected(.notFound)
+                case .validation(let fields):
+                    return try Self.rejected(.validation(fields))
+                }
+            }
+        }
+
+        private func withFeeds<Value: Sendable>(
+            isDemo: Bool, _ body: @Sendable (inout FakeFeedServer) throws -> Value
+        ) rethrows -> Value {
+            try state.withLock { state in
+                if isDemo {
+                    return try body(&state.demoFeeds)
+                }
+                return try body(&state.studentFeeds)
             }
         }
 
@@ -394,7 +554,8 @@
             return try Self.json(isRequest ? .accepted : .ok, status)
         }
 
-        /// `updateMe`: a zone this system knows becomes the student's; anything else is a 400, as on the server.
+        /// `updateMe`: a zone this system knows becomes the student's, as does a language of the spec's enum (the
+        /// decoder refuses any other); anything else is a 400, as on the server.
         private func updateStudent(_ body: HTTPBody?) async throws -> (HTTPResponse, HTTPBody?) {
             typealias Payload = Operations.updateMe.Input.Body.jsonPayload
             var payload: Payload?
@@ -407,7 +568,15 @@
                 }
                 state.withLock { $0.studentZoneIdentifier = identifier }
             }
+            if let locale = payload?.locale {
+                state.withLock { $0.studentLocale = locale }
+            }
             return try Self.json(.ok, student)
+        }
+
+        /// A whole number among the query parameters.
+        private static func integer(_ name: String, in components: URLComponents?) -> Int? {
+            components?.queryItems?.first { $0.name == name }?.value.flatMap(Int.init)
         }
 
         /// A query parameter as the client's date transcoder wrote it.
