@@ -15,11 +15,11 @@
                 includesSlots: false, includesTimetable: true, includesPersonal: true),
         ]
 
-        /// A URL of the real server's shape; the token is made up.
+        /// Plainly made up — the test host and a word for a token. A feed URL is a credential, so nothing that
+        /// looks like one of the real server's goes into the code.
         static let created = FeedCreated(
             feed: feeds[1],
-            url: URL(string: "https://api.slotremind.com/v1/feeds/3q2-8hkTfQe1Zm0pX9yLw4vRb7sN6cUjK5dA2gH1iE0.ics")
-                ?? URL(filePath: "/"))
+            url: URL(string: "https://uitest.invalid/v1/feeds/preview-feed-token.ics") ?? URL(filePath: "/"))
     }
 
     private struct ListPreview: View {

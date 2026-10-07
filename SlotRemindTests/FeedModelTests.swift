@@ -76,9 +76,9 @@ struct FeedModelTests {
         let now = Date(timeIntervalSince1970: 1_791_342_000)  // 2026-10-07T03:00:00Z
         #expect(FeedText.lastFetched(feeds[0].lastFetchedAt, now: now, locale: en) == "Last read 20 minutes ago")
         #expect(FeedText.lastFetched(nil, now: now, locale: en) == "Not read by a calendar yet")
-        #expect(FeedCreateForm.message(for: .serviceUnavailable) == "This server does not provide calendar feeds.")
+        #expect(FeedText.creationFailure(.serviceUnavailable) == "This server does not provide calendar feeds.")
         #expect(
-            FeedCreateForm.message(for: .validation(["feeds": "x"])) == "You already have 20 feeds. Revoke one first.")
-        #expect(FeedCreateForm.message(for: .network) == APIFailure.network.message)
+            FeedText.creationFailure(.validation(["feeds": "x"])) == "You already have 20 feeds. Revoke one first.")
+        #expect(FeedText.creationFailure(.network) == APIFailure.network.message)
     }
 }

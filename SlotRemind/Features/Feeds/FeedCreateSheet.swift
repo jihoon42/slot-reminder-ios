@@ -143,26 +143,10 @@ struct FeedCreateForm: View {
                         "Open slots appear as free time, not as appointments. The feed covers the last 30 and the next 90 days.",
                         comment: "Feed sheet: footer under the switches")
                     if let failure {
-                        IssueLine(message: Self.message(for: failure))
+                        IssueLine(message: FeedText.creationFailure(failure))
                     }
                 }
             }
-        }
-    }
-
-    /// What the server's answers mean here: no public address for feeds, too many feeds, or the usual.
-    static func message(for failure: APIFailure) -> String {
-        switch failure {
-        case .serviceUnavailable:
-            String(
-                localized: "This server does not provide calendar feeds.",
-                comment: "Feed sheet: the server answered 503 — it has no public address for feed URLs")
-        case .validation(let details) where details["feeds"] != nil:
-            String(
-                localized: "You already have 20 feeds. Revoke one first.",
-                comment: "Feed sheet: the server's limit on active feeds")
-        default:
-            failure.message
         }
     }
 }

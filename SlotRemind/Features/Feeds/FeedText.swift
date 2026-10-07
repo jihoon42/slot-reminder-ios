@@ -48,6 +48,23 @@ enum FeedText {
         return String(localized: "Created \(day)", comment: "Feed row: the day the feed was made (a formatted date)")
     }
 
+    /// What the server's answers to `createFeed` mean: no public address for feeds (503), too many feeds (400
+    /// naming `feeds`), or the usual.
+    static func creationFailure(_ failure: APIFailure) -> String {
+        switch failure {
+        case .serviceUnavailable:
+            String(
+                localized: "This server does not provide calendar feeds.",
+                comment: "Feed sheet: the server answered 503 — it has no public address for feed URLs")
+        case .validation(let details) where details["feeds"] != nil:
+            String(
+                localized: "You already have 20 feeds. Revoke one first.",
+                comment: "Feed sheet: the server's limit on active feeds")
+        default:
+            failure.message
+        }
+    }
+
     /// "Last read 5 minutes ago", or that no calendar app has read it yet.
     static func lastFetched(_ date: Date?, now: Date, locale: Locale) -> String {
         guard let date else {
