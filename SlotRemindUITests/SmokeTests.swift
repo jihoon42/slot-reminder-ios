@@ -66,7 +66,16 @@ final class SmokeTests: XCTestCase {
             blocks.firstMatch.waitForExistence(timeout: 10), "the next week was not loaded into the grid")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
-        app.scrollViews.firstMatch.swipeRight()
+        // A sideways drag on the weekday header, where no long press can start: XCTest's `swipeRight()` holds
+        // the touch long enough on a slow runner that the grid's columns take it for a long press (CI, iOS 26.2).
+        let monday = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Monday, '"))
+            .firstMatch
+        XCTAssertTrue(monday.waitForExistence(timeout: 5), "no weekday header")
+        let headerY = monday.frame.midY
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: headerY))
+            .press(
+                forDuration: 0.05,
+                thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: headerY)))
         XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "a swipe did not move")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
