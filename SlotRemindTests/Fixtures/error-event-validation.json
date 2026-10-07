@@ -1,0 +1,9 @@
+{
+  "code": "validation",
+  "message": "invalid event",
+  "details": {
+    "title": "must be 1 to 200 characters",
+    "ends_at": "must be after starts_at",
+    "location": "at most 200 characters"
+  }
+}

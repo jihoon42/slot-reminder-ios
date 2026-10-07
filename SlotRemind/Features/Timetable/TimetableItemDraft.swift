@@ -33,33 +33,8 @@ struct TimetableItemDraft: Equatable, Sendable {
     /// Monday 09:00–10:30: the cell a new class starts with.
     static let firstCell = CellTime(weekday: 1, startMinute: 540, endMinute: 630)
 
-    /// The colour row's choice.
-    enum ColorChoice: Equatable, Sendable {
-        /// No colour: the default fill.
-        case standard
-        /// `Token.palette[index]`.
-        case palette(Int)
-        /// A `#RRGGBB` that is not in the palette — another client stored it. Sent back as it came unless the
-        /// user picks something else.
-        case other(String)
-
-        init(hex: String?) {
-            guard let hex else {
-                self = .standard
-                return
-            }
-            self = Token.paletteIndex(hex: hex).map(ColorChoice.palette) ?? .other(hex)
-        }
-
-        /// What the server stores: the palette's light value (docs/design.md §4.1).
-        var hex: String? {
-            switch self {
-            case .standard: nil
-            case .palette(let index): Token.palette.indices.contains(index) ? Token.palette[index].hex : nil
-            case .other(let hex): hex
-            }
-        }
-    }
+    /// The colour row's choice; the event editor shares it.
+    typealias ColorChoice = SlotRemind.ColorChoice
 
     struct Cell: Equatable, Identifiable, Sendable {
         /// The cell's identity while the editor is open; not the server's id.
@@ -75,12 +50,13 @@ struct TimetableItemDraft: Equatable, Sendable {
     var cells: [Cell]
     private var nextCellID: Int
 
-    /// A new class in `set`: one cell on Monday morning and the first palette colour the set does not use yet.
-    init(newIn set: Timetable) {
+    /// A new class in `set`: one cell — Monday morning, or the one the grid's long press chose — and the first
+    /// palette colour the set does not use yet.
+    init(newIn set: Timetable, firstCell: CellTime = TimetableItemDraft.firstCell) {
         title = ""
         memo = ""
         color = .palette(Self.nextPaletteIndex(used: set.items.map(\.color)))
-        cells = [Cell(id: 0, time: Self.firstCell, location: "")]
+        cells = [Cell(id: 0, time: firstCell, location: "")]
         nextCellID = 1
     }
 

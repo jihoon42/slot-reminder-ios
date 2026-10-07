@@ -8,12 +8,13 @@ import SwiftUI
 /// folder and `UITestTransport` plays the server.
 @MainActor
 enum AppDependencies {
-    /// What the screens read from the environment: the three stores, which talk to the same `Client`, and the
+    /// What the screens read from the environment: the four stores, which talk to the same `Client`, and the
     /// banners the user put away, which outlive a logout.
     struct Stores {
         let session: SessionStore
         let agenda: AgendaStore
         let timetables: TimetableStore
+        let events: EventStore
         let banners: BannerDismissals
     }
 
@@ -39,7 +40,9 @@ enum AppDependencies {
         )
         let agenda = AgendaStore(client: client, cache: try AgendaCache.inApplicationSupport())
         let timetables = TimetableStore(client: client, agenda: agenda)
-        return Stores(session: session, agenda: agenda, timetables: timetables, banners: BannerDismissals())
+        let events = EventStore(client: client, agenda: agenda)
+        return Stores(
+            session: session, agenda: agenda, timetables: timetables, events: events, banners: BannerDismissals())
     }
 
     #if DEBUG
@@ -78,7 +81,9 @@ enum AppDependencies {
                 path: "agenda-uitesting-\(UUID().uuidString)")
             let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot))
             let timetables = TimetableStore(client: client, agenda: agenda)
-            return Stores(session: session, agenda: agenda, timetables: timetables, banners: BannerDismissals())
+            let events = EventStore(client: client, agenda: agenda)
+            return Stores(
+                session: session, agenda: agenda, timetables: timetables, events: events, banners: BannerDismissals())
         }
 
         /// For previews that only need a session.
@@ -94,6 +99,7 @@ extension View {
         environment(stores.session)
             .environment(stores.agenda)
             .environment(stores.timetables)
+            .environment(stores.events)
             .environment(stores.banners)
     }
 }

@@ -373,6 +373,40 @@
         }
       }
     },
+    "Add class to %@" : {
+      "comment" : "Long-press dialog on the grid: opens the class editor for this timetable",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un cours à %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 수업 추가"
+          }
+        }
+      }
+    },
+    "Add event" : {
+      "comment" : "Long-press dialog on the grid: opens the event editor",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un événement"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정 추가"
+          }
+        }
+      }
+    },
     "Add time" : {
       "comment" : "Class editor: adds another day and time to the class",
       "localizations" : {
@@ -392,6 +426,23 @@
     },
     "All day" : {
       "comment" : "Upcoming row: shown instead of the time range for an all-day event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute la journée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종일"
+          }
+        }
+      }
+    },
+    "All-day" : {
+      "comment" : "Event editor: the switch that makes the event last whole days",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -719,6 +770,23 @@
         }
       }
     },
+    "Delete event" : {
+      "comment" : "Event editor: the button that deletes the event, and its confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l'événement"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정 삭제"
+          }
+        }
+      }
+    },
     "Delete this class?" : {
       "comment" : "Class editor: asked before a class is deleted",
       "localizations" : {
@@ -732,6 +800,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 수업을 삭제할까요?"
+          }
+        }
+      }
+    },
+    "Delete this event?" : {
+      "comment" : "Event editor: asked before an event is deleted",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cet événement ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 일정을 삭제할까요?"
           }
         }
       }
@@ -824,6 +909,23 @@
         }
       }
     },
+    "Edit" : {
+      "comment" : "Detail sheet: opens the editor of the class or event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집"
+          }
+        }
+      }
+    },
     "Edit class" : {
       "comment" : "Class editor: title of the sheet that changes a class",
       "localizations" : {
@@ -837,6 +939,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "수업 편집"
+          }
+        }
+      }
+    },
+    "Edit event" : {
+      "comment" : "Event editor: title of the sheet that changes an event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier l'événement"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정 편집"
+          }
+        }
+      }
+    },
+    "Ends" : {
+      "comment" : "Event editor: the end of the event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종료"
           }
         }
       }
@@ -1209,6 +1345,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 수업"
+          }
+        }
+      }
+    },
+    "New event" : {
+      "comment" : "Event editor: title of the sheet that adds an event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvel événement"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 일정"
           }
         }
       }
@@ -1684,6 +1837,23 @@
         }
       }
     },
+    "Starts" : {
+      "comment" : "Event editor: the start of the event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Début"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작"
+          }
+        }
+      }
+    },
     "Status" : {
       "comment" : "Evaluation detail row: scheduled, completed or cancelled",
       "localizations" : {
@@ -1788,6 +1958,23 @@
     },
     "That access code was not accepted." : {
       "comment" : "Login error: demo 401"
+    },
+    "The all-day dates could not be saved." : {
+      "comment" : "Event editor, under the times: the server refused the bounds of an all-day event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les dates de l'événement sur toute la journée n'ont pas pu être enregistrées."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종일 일정의 날짜를 저장하지 못했어요."
+          }
+        }
+      }
     },
     "The end time must be after the start time." : {
       "comment" : "Class editor, under a time whose end is not after its start",
@@ -2040,6 +2227,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기는 %1$@ 시간대인데, 시간표와 알림은 %2$@ 기준이에요."
+          }
+        }
+      }
+    },
+    "This start time is not valid." : {
+      "comment" : "Event editor, under the times: the server refused the start",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette heure de début n'est pas valide."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작 시각이 올바르지 않아요."
           }
         }
       }
