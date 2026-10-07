@@ -1,0 +1,9 @@
+{
+  "eval_reminder_leads": [1440, 60, 15],
+  "slot_reminder_leads": [30],
+  "notify_eval_created": true,
+  "notify_eval_cancelled": true,
+  "notify_conflict": true,
+  "daily_digest_minute": null,
+  "quiet_hours": null
+}

@@ -9,11 +9,23 @@
             "state" : "new",
             "value" : "%1$@ (%2$@)"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
         }
       }
     },
     "%@ · %@" : {
-      "comment" : "Upcoming row subtitle without a detail: time range · time left. Detail sheet summary of an evaluation: how long it lasts · the user's role. Two things on one line, apart: the times of a class",
+      "comment" : "Feed row subtitle: when it was created · when a calendar last read it. Detail sheet summary of an evaluation: how long it lasts · the user's role. Upcoming row subtitle without a detail: time range · time left. Two things on one line, apart: the times of a class, or parts of an Upcoming row",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -308,7 +320,21 @@
       }
     },
     "42 asks for permission to read your slots. This app never creates or deletes them." : {
-      "comment" : "Login screen: why the 42 consent page mentions slots"
+      "comment" : "Login screen: why the 42 consent page mentions slots",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "42 demande la permission de lire vos créneaux. Cette app n'en crée ni n'en supprime jamais."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "42가 슬롯을 읽을 권한을 물어요. 이 앱은 슬롯을 만들거나 지우지 않아요."
+          }
+        }
+      }
     },
     "42 rejected the login. Please try again." : {
       "comment" : "Login error: intra_denied",
@@ -323,6 +349,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "42가 로그인을 거부했어요. 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "A calendar app reads a feed on its own schedule, usually every few hours. The URL is shown only when the feed is made." : {
+      "comment" : "Feeds: footer under the list",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une app de calendrier lit un flux à son rythme, en général toutes les quelques heures. L'URL n'est montrée qu'à la création du flux."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더 앱은 자기 일정대로, 보통 몇 시간마다 피드를 읽어요. URL은 피드를 만들 때 한 번만 보여요."
           }
         }
       }
@@ -344,17 +387,107 @@
         }
       }
     },
+    "A feed puts your evaluations and open slots into the Calendar app." : {
+      "comment" : "Feeds, empty state: what a feed is for",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un flux met vos évaluations et vos créneaux ouverts dans l'app Calendrier."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드는 평가와 열린 슬롯을 캘린더 앱에 넣어 줘요."
+          }
+        }
+      }
+    },
     "API_BASE_URL is missing or invalid in Info.plist." : {
-      "comment" : "Explains the Not configured screen; a build problem, not a user error"
+      "comment" : "Explains the Not configured screen; a build problem, not a user error",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API_BASE_URL est absent ou invalide dans Info.plist."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info.plist의 API_BASE_URL이 없거나 잘못됐어요."
+          }
+        }
+      }
     },
     "About" : {
-      "comment" : "Settings section: version and server"
+      "comment" : "Settings section: version and server",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정보"
+          }
+        }
+      }
     },
     "Access code" : {
-      "comment" : "Reviewer login: text field label"
+      "comment" : "Reviewer login: text field label",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code d'accès"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접근 코드"
+          }
+        }
+      }
     },
     "Account" : {
-      "comment" : "Settings section: who is logged in"
+      "comment" : "Settings section: who is logged in",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "comment" : "Reminder picker: adds the typed number of minutes as a reminder",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가"
+          }
+        }
+      }
     },
     "Add class" : {
       "comment" : "Timetable screen: the button that adds a class to it",
@@ -475,6 +608,74 @@
         }
       }
     },
+    "An open slot reminder means nobody has booked the slot yet." : {
+      "comment" : "Settings footer under the reminder rows",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un rappel de créneau ouvert signifie que personne n'a encore réservé le créneau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열린 슬롯 리마인더는 아직 아무도 그 슬롯을 예약하지 않았다는 뜻이에요."
+          }
+        }
+      }
+    },
+    "Any number of minutes from 1 to 10,080 (a week), up to 10 reminders in all." : {
+      "comment" : "Reminder picker footer: the server's bounds for a custom lead",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N'importe quel nombre de minutes de 1 à 10 080 (une semaine), 10 rappels au plus en tout."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1~10,080분(일주일) 사이 아무 값이나, 리마인더는 모두 합쳐 10개까지예요."
+          }
+        }
+      }
+    },
+    "At most 10 reminders." : {
+      "comment" : "Reminder picker: the server takes ten leads at most",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 rappels au plus."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리마인더는 10개까지예요."
+          }
+        }
+      }
+    },
+    "Before it begins" : {
+      "comment" : "Reminder picker: header over the preset leads",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant le début"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작 전"
+          }
+        }
+      }
+    },
     "Being evaluated" : {
       "comment" : "Upcoming row detail: the user is being evaluated (role corrected)",
       "localizations" : {
@@ -492,8 +693,90 @@
         }
       }
     },
+    "Between 1 and 10,080 minutes (a week)." : {
+      "comment" : "Reminder picker, under the custom field: the number is outside the server's range",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre 1 et 10 080 minutes (une semaine)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1~10,080분(일주일) 사이여야 해요."
+          }
+        }
+      }
+    },
+    "Calendar asks before it subscribes. To use another calendar app, copy the URL and add it there as a subscription." : {
+      "comment" : "Feed URL screen: footer under the two buttons",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendrier demande confirmation avant de s'abonner. Pour une autre app, copiez l'URL et ajoutez-la comme calendrier abonné."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더가 구독 전에 물어봐요. 다른 캘린더 앱을 쓰려면 URL을 복사해 그 앱에 구독 캘린더로 추가하세요."
+          }
+        }
+      }
+    },
+    "Calendar feeds" : {
+      "comment" : "Settings row and screen title: the ICS feeds",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flux de calendrier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더 피드"
+          }
+        }
+      }
+    },
+    "Calendars subscribed to this feed will no longer update." : {
+      "comment" : "Feeds, revoke confirmation: what revoking does",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les calendriers abonnés à ce flux ne se mettront plus à jour."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 피드를 구독한 캘린더는 더는 갱신되지 않아요."
+          }
+        }
+      }
+    },
     "Campus" : {
-      "comment" : "Settings row: 42 campus id (the API carries no campus name)"
+      "comment" : "Settings row: 42 campus id (the API carries no campus name)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캠퍼스"
+          }
+        }
+      }
     },
     "Cancel" : {
       "comment" : "Button: close without doing anything",
@@ -513,7 +796,7 @@
       }
     },
     "Cancelled" : {
-      "comment" : "Evaluation detail, status: the evaluation was cancelled",
+      "comment" : "Evaluation detail, status: the evaluation was cancelled. Notification history, status: withdrawn before it was due (and the evaluation detail status)",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -546,6 +829,57 @@
         }
       }
     },
+    "Classes" : {
+      "comment" : "Feed source: the classes of the user's timetables",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "comment" : "Feed URL screen: confirm closing; the URL is gone then",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닫기"
+          }
+        }
+      }
+    },
+    "Close without the URL?" : {
+      "comment" : "Feed URL screen: asked before it closes",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer sans l'URL ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL 없이 닫을까요?"
+          }
+        }
+      }
+    },
     "Color" : {
       "comment" : "Class editor: header over the color circles",
       "localizations" : {
@@ -564,7 +898,21 @@
       }
     },
     "Coming soon." : {
-      "comment" : "Placeholder for a screen that is not built yet"
+      "comment" : "Placeholder for a screen that is not built yet",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bientôt disponible."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "준비 중이에요."
+          }
+        }
+      }
     },
     "Coming up" : {
       "comment" : "Timetable list, section header: sets that start after today",
@@ -617,6 +965,23 @@
         }
       }
     },
+    "Conflict with a class or event" : {
+      "comment" : "Settings toggle: notify when an evaluation or slot overlaps a class or event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit avec un cours ou un événement"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업·일정과 충돌"
+          }
+        }
+      }
+    },
     "Conflicts" : {
       "comment" : "Detail sheet: header over the classes and events an evaluation or slot window overlaps",
       "localizations" : {
@@ -630,6 +995,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "충돌"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "comment" : "Feed URL screen: the copy button after the URL was copied",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사됨"
+          }
+        }
+      }
+    },
+    "Copy URL" : {
+      "comment" : "Feed URL screen: copies the URL to the clipboard",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier l'URL"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL 복사"
+          }
+        }
+      }
+    },
+    "Could not load your feeds" : {
+      "comment" : "Feeds: the first load failed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger vos flux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "Could not load your notifications" : {
+      "comment" : "Notification history: the first load failed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger vos notifications"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림을 불러오지 못했어요"
           }
         }
       }
@@ -668,6 +1101,40 @@
         }
       }
     },
+    "Create" : {
+      "comment" : "Feed sheet: sends the new feed to the server",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "만들기"
+          }
+        }
+      }
+    },
+    "Create feed" : {
+      "comment" : "Feeds: the button that makes a feed, and the sheet's title",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un flux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드 만들기"
+          }
+        }
+      }
+    },
     "Create timetable" : {
       "comment" : "Timetable list, empty: the button that makes the first one",
       "localizations" : {
@@ -681,6 +1148,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간표 만들기"
+          }
+        }
+      }
+    },
+    "Created" : {
+      "comment" : "Feed detail row: the day the feed was made",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créé le"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "만든 날"
+          }
+        }
+      }
+    },
+    "Created %@" : {
+      "comment" : "Feed row: the day the feed was made (a formatted date)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créé le %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 만듦"
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "comment" : "Reminder picker: header over the leads the user typed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnalisé"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 입력"
+          }
+        }
+      }
+    },
+    "Daily summary" : {
+      "comment" : "Settings toggle and section: one notification a day with the day's items",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé quotidien"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일일 요약"
           }
         }
       }
@@ -749,6 +1284,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "삭제"
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "comment" : "Settings: the red button that deletes the account, and its confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le compte"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정 삭제"
           }
         }
       }
@@ -855,8 +1407,39 @@
         }
       }
     },
+    "Delete your account?" : {
+      "comment" : "Settings: asked before the account is deleted",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer votre compte ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정을 삭제할까요?"
+          }
+        }
+      }
+    },
     "Demo account for App Store review. Nothing here is synced with 42." : {
-      "comment" : "Settings footer shown for the demo user"
+      "comment" : "Settings footer shown for the demo user",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte de démonstration pour la revue App Store. Rien ici n'est synchronisé avec 42."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 심사용 데모 계정이에요. 42와 동기화되지 않아요."
+          }
+        }
+      }
     },
     "Discard changes" : {
       "comment" : "Class editor: confirm closing without saving",
@@ -960,6 +1543,23 @@
         }
       }
     },
+    "End" : {
+      "comment" : "Settings row: when the quiet hours end",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끝"
+          }
+        }
+      }
+    },
     "Ends" : {
       "comment" : "Event editor: the end of the event",
       "localizations" : {
@@ -990,6 +1590,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름을 입력하세요."
+          }
+        }
+      }
+    },
+    "Enter a number of minutes." : {
+      "comment" : "Reminder picker, under the custom field",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un nombre de minutes."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "분 단위 숫자를 입력하세요."
           }
         }
       }
@@ -1045,6 +1662,40 @@
         }
       }
     },
+    "Evaluation cancelled" : {
+      "comment" : "Settings toggle: notify when an evaluation is cancelled",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évaluation annulée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가 취소"
+          }
+        }
+      }
+    },
+    "Evaluation reminders" : {
+      "comment" : "Settings row and picker title: leads before an evaluation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappels d'évaluation"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가 리마인더"
+          }
+        }
+      }
+    },
     "Evaluation, %@" : {
       "comment" : "VoiceOver, grid block: an evaluation whose project is not known yet, and the user's role",
       "localizations" : {
@@ -1075,6 +1726,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Évaluation, %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Evaluations" : {
+      "comment" : "Feed source: the user's evaluations",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évaluations"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가"
           }
         }
       }
@@ -1113,6 +1781,74 @@
         }
       }
     },
+    "Events" : {
+      "comment" : "Feed source: the user's personal events",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Événements"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정"
+          }
+        }
+      }
+    },
+    "Failed" : {
+      "comment" : "Notification history, status: the notification could not be delivered",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실패"
+          }
+        }
+      }
+    },
+    "Feed" : {
+      "comment" : "Feed detail screen: title",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드"
+          }
+        }
+      }
+    },
+    "Feed URL" : {
+      "comment" : "Feed URL screen: title, and the header over the URL",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL du flux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드 URL"
+          }
+        }
+      }
+    },
     "First day" : {
       "comment" : "Timetable sheet: the first day the timetable applies on",
       "localizations" : {
@@ -1131,7 +1867,21 @@
       }
     },
     "For App Store review only: the access code from the review notes opens a demo account with sample data." : {
-      "comment" : "Reviewer login: explanation under the field"
+      "comment" : "Reviewer login: explanation under the field",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réservé à la revue App Store : le code d'accès des notes de revue ouvre un compte de démonstration avec des données d'exemple."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 심사 전용이에요. 심사 노트의 접근 코드로 샘플 데이터가 든 데모 계정이 열려요."
+          }
+        }
+      }
     },
     "Green" : {
       "comment" : "Color name for VoiceOver",
@@ -1180,6 +1930,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "적용 중"
+          }
+        }
+      }
+    },
+    "Include" : {
+      "comment" : "Feed sheet: header over the switches for what the feed carries",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contenu"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함 항목"
           }
         }
       }
@@ -1235,6 +2002,40 @@
         }
       }
     },
+    "Last read" : {
+      "comment" : "Feed detail row: when a calendar app last fetched the feed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière lecture"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막으로 읽음"
+          }
+        }
+      }
+    },
+    "Last read %@" : {
+      "comment" : "Feed row: when a calendar app last fetched the feed, as a relative time (5 minutes ago)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière lecture %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막으로 읽음: %@"
+          }
+        }
+      }
+    },
     "Lime" : {
       "comment" : "Color name for VoiceOver: a pale yellowish green",
       "localizations" : {
@@ -1270,16 +2071,72 @@
       }
     },
     "Log in" : {
-      "comment" : "Reviewer login: submit button"
+      "comment" : "Reviewer login: submit button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인"
+          }
+        }
+      }
     },
     "Log in with 42" : {
-      "comment" : "Login screen: primary button"
+      "comment" : "Login screen: primary button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec 42"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "42로 로그인"
+          }
+        }
+      }
     },
     "Log out" : {
-      "comment" : "Settings button: revoke the session"
+      "comment" : "Settings button: revoke the session",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그아웃"
+          }
+        }
+      }
     },
     "Login" : {
-      "comment" : "Settings row: 42 login"
+      "comment" : "Settings row: 42 login",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인 ID"
+          }
+        }
+      }
     },
     "Login was cancelled on the 42 consent page." : {
       "comment" : "Login error: access_denied",
@@ -1315,6 +2172,23 @@
         }
       }
     },
+    "Minutes" : {
+      "comment" : "Reminder picker: the field for a custom number of minutes",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutes"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "분"
+          }
+        }
+      }
+    },
     "Name" : {
       "comment" : "Settings row: display name from 42. Timetable sheet: the field for the timetable's name",
       "localizations" : {
@@ -1345,6 +2219,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 수업"
+          }
+        }
+      }
+    },
+    "New evaluation booked" : {
+      "comment" : "Settings toggle: notify when an evaluation is booked",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle évaluation réservée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 평가 예약"
           }
         }
       }
@@ -1400,6 +2291,23 @@
         }
       }
     },
+    "No calendar feeds" : {
+      "comment" : "Feeds: the account has no feed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun flux de calendrier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더 피드가 없어요"
+          }
+        }
+      }
+    },
     "No classes yet" : {
       "comment" : "Timetable screen: the timetable has no classes",
       "localizations" : {
@@ -1413,6 +2321,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 수업이 없어요"
+          }
+        }
+      }
+    },
+    "No notifications yet" : {
+      "comment" : "Notification history: the empty state",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune notification pour l'instant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 알림이 없어요"
+          }
+        }
+      }
+    },
+    "No reminder is sent while nothing is chosen." : {
+      "comment" : "Reminder picker footer when no lead is on",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun rappel n'est envoyé tant que rien n'est choisi."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무것도 고르지 않으면 리마인더가 가지 않아요."
           }
         }
       }
@@ -1435,7 +2377,38 @@
       }
     },
     "Not configured" : {
-      "comment" : "Shown when API_BASE_URL is missing or invalid"
+      "comment" : "Shown when API_BASE_URL is missing or invalid",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non configuré"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정되지 않음"
+          }
+        }
+      }
+    },
+    "Not read by a calendar yet" : {
+      "comment" : "Feed row: no calendar app has fetched the feed so far",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore lu par un calendrier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 캘린더가 읽지 않음"
+          }
+        }
+      }
     },
     "Notes" : {
       "comment" : "Detail sheet row: the user's own note on an event",
@@ -1450,6 +2423,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "메모"
+          }
+        }
+      }
+    },
+    "Nothing" : {
+      "comment" : "Feed row title for a feed that includes no source",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "없음"
           }
         }
       }
@@ -1488,6 +2478,57 @@
         }
       }
     },
+    "Notification language" : {
+      "comment" : "Settings row: the language the server writes notifications in",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue des notifications"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림 언어"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "comment" : "Settings section: which kinds of notification are sent. Week toolbar and screen title: the notification history",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림"
+          }
+        }
+      }
+    },
+    "Notifications, the daily summary and calendar feeds are written in this language. It follows your iPhone's language when the server has it (Korean, English, French, Portuguese)." : {
+      "comment" : "Settings footer under the notification language row",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notifications, le résumé quotidien et les flux de calendrier sont rédigés dans cette langue. Elle suit la langue de votre iPhone quand le serveur la propose (coréen, anglais, français, portugais)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림, 일일 요약, 캘린더 피드가 이 언어로 쓰여요. 서버가 지원하는 언어(한국어·영어·프랑스어·포르투갈어)면 iPhone 언어를 따라가요."
+          }
+        }
+      }
+    },
     "Now" : {
       "comment" : "Upcoming row: the item has started and is not over",
       "localizations" : {
@@ -1501,6 +2542,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "진행 중"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "comment" : "Settings: a reminder or feature that is turned off",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끔"
           }
         }
       }
@@ -1539,6 +2597,23 @@
         }
       }
     },
+    "Offline — this change was not saved." : {
+      "comment" : "Settings, under a section: the server could not be reached, the previous value is back",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne — cette modification n'a pas été enregistrée."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인이라 이 변경은 저장되지 않았어요."
+          }
+        }
+      }
+    },
     "Open project on Intra" : {
       "comment" : "Evaluation detail: opens the project's page on the 42 intra in the browser",
       "localizations" : {
@@ -1569,6 +2644,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "열린 슬롯"
+          }
+        }
+      }
+    },
+    "Open slot reminders" : {
+      "comment" : "Settings row and picker title: leads before an open, unbooked slot",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappels de créneau ouvert"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열린 슬롯 리마인더"
+          }
+        }
+      }
+    },
+    "Open slots" : {
+      "comment" : "Feed source: the user's open, unbooked slot windows",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créneaux ouverts"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열린 슬롯"
+          }
+        }
+      }
+    },
+    "Open slots appear as free time, not as appointments. The feed covers the last 30 and the next 90 days." : {
+      "comment" : "Feed sheet: footer under the switches",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les créneaux ouverts apparaissent comme du temps libre, pas comme des rendez-vous. Le flux couvre les 30 derniers et les 90 prochains jours."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열린 슬롯은 약속이 아니라 빈 시간으로 표시돼요. 피드는 지난 30일과 앞으로 90일을 담아요."
           }
         }
       }
@@ -1675,11 +2801,141 @@
         }
       }
     },
+    "Quiet hours" : {
+      "comment" : "Settings toggle and section: a span of the day notifications are held back in",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heures calmes"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조용한 시간"
+          }
+        }
+      }
+    },
+    "Quiet hours may run past midnight. Reminders are still sent during them." : {
+      "comment" : "Settings footer under the quiet hours",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les heures calmes peuvent dépasser minuit. Les rappels sont tout de même envoyés pendant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조용한 시간은 자정을 넘길 수 있어요. 리마인더는 이 시간에도 와요."
+          }
+        }
+      }
+    },
+    "Reminders" : {
+      "comment" : "Settings section: the leads of the evaluation and slot reminders",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappels"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리마인더"
+          }
+        }
+      }
+    },
+    "Reminders and changes to your evaluations will be listed here." : {
+      "comment" : "Notification history, empty state: what will appear",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les rappels et les changements de vos évaluations s'afficheront ici."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리마인더와 평가 변경 사항이 여기에 쌓여요."
+          }
+        }
+      }
+    },
     "Reviewer login" : {
-      "comment" : "Login screen: small button for App Store reviewers"
+      "comment" : "Login screen: small button for App Store reviewers",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion pour la revue"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "심사용 로그인"
+          }
+        }
+      }
     },
     "Reviewer login is not enabled on this server." : {
-      "comment" : "Error: demo mode is off"
+      "comment" : "Error: demo mode is off",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion pour la revue n'est pas activée sur ce serveur."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 서버에서는 심사용 로그인이 꺼져 있어요."
+          }
+        }
+      }
+    },
+    "Revoke feed" : {
+      "comment" : "Feeds: the button that revokes a feed, and its confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révoquer le flux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드 폐기"
+          }
+        }
+      }
+    },
+    "Revoke this feed?" : {
+      "comment" : "Feeds: asked before a feed is revoked",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révoquer ce flux ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 피드를 폐기할까요?"
+          }
+        }
+      }
     },
     "Rose" : {
       "comment" : "Color name for VoiceOver: a pale pinkish red",
@@ -1716,7 +2972,7 @@
       }
     },
     "Scheduled" : {
-      "comment" : "Evaluation detail, status: it has not taken place yet",
+      "comment" : "Evaluation detail, status: it has not taken place yet. Notification history, status: the notification is not due yet",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1733,7 +2989,21 @@
       }
     },
     "Server" : {
-      "comment" : "Settings row: API server address"
+      "comment" : "Settings row: API server address",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveur"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버"
+          }
+        }
+      }
     },
     "Settings" : {
       "comment" : "Tab title: notification and account settings",
@@ -1748,6 +3018,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "설정"
+          }
+        }
+      }
+    },
+    "Show your evaluations and open slots in the Calendar app." : {
+      "comment" : "Settings footer under the calendar feeds row",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichez vos évaluations et créneaux ouverts dans l'app Calendrier."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가와 열린 슬롯을 캘린더 앱에서 보세요."
+          }
+        }
+      }
+    },
+    "Shown only once: the server keeps no copy. Anyone with this URL can read the calendar — revoke the feed if it gets out." : {
+      "comment" : "Feed URL screen: footer under the URL",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montrée une seule fois : le serveur n'en garde pas de copie. Quiconque a cette URL peut lire le calendrier — révoquez le flux si elle fuit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번만 보여요. 서버는 사본을 두지 않아요. 이 URL을 아는 사람은 누구나 캘린더를 읽을 수 있으니, 새어 나가면 피드를 폐기하세요."
           }
         }
       }
@@ -1837,6 +3141,40 @@
         }
       }
     },
+    "Start" : {
+      "comment" : "Settings row: when the quiet hours begin",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Début"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작"
+          }
+        }
+      }
+    },
+    "Start and end must differ." : {
+      "comment" : "Settings, under the quiet hours: the two times were set to the same minute",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le début et la fin doivent être différents."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작과 끝이 같을 수 없어요."
+          }
+        }
+      }
+    },
     "Starts" : {
       "comment" : "Event editor: the start of the event",
       "localizations" : {
@@ -1867,6 +3205,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "상태"
+          }
+        }
+      }
+    },
+    "Subscribe in Calendar" : {
+      "comment" : "Feed URL screen: opens the URL as webcal in the Calendar app",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S'abonner dans Calendrier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더에 구독"
           }
         }
       }
@@ -1957,7 +3312,38 @@
       }
     },
     "That access code was not accepted." : {
-      "comment" : "Login error: demo 401"
+      "comment" : "Login error: demo 401",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce code d'accès n'a pas été accepté."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 접근 코드는 받아들여지지 않았어요."
+          }
+        }
+      }
+    },
+    "The URL stops working at once; a feed cannot be turned back on. Make a new one instead." : {
+      "comment" : "Feed detail: footer under the revoke button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'URL cesse de fonctionner aussitôt ; un flux ne se réactive pas. Créez-en un nouveau à la place."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL은 바로 멈추고 피드는 되살릴 수 없어요. 필요하면 새로 만드세요."
+          }
+        }
+      }
     },
     "The all-day dates could not be saved." : {
       "comment" : "Event editor, under the times: the server refused the bounds of an all-day event",
@@ -2112,6 +3498,40 @@
         }
       }
     },
+    "The server cannot do this right now. Please try again later." : {
+      "comment" : "Error: 503, the server is up but a dependency or feature is unavailable",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur ne peut pas faire cela pour le moment. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버가 지금은 이 작업을 할 수 없어요. 나중에 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "The server did not accept this change." : {
+      "comment" : "Settings, under a section: the server answered 400, the previous value is back",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur n'a pas accepté cette modification."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버가 이 변경을 받아들이지 않았어요."
+          }
+        }
+      }
+    },
     "The server did not accept this time zone." : {
       "comment" : "Time zone banner: the server answered 400 to the device's time zone",
       "localizations" : {
@@ -2214,6 +3634,23 @@
         }
       }
     },
+    "This device" : {
+      "comment" : "Settings row: the device's time zone (IANA name)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기"
+          }
+        }
+      }
+    },
     "This device is in %@, but your timetable and notifications use %@." : {
       "comment" : "Week banner: the device's time zone, then the one the server schedules in (IANA names)",
       "localizations" : {
@@ -2227,6 +3664,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기는 %1$@ 시간대인데, 시간표와 알림은 %2$@ 기준이에요."
+          }
+        }
+      }
+    },
+    "This evaluation is no longer on the server." : {
+      "comment" : "Notification history: the evaluation a notification is about could not be found",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette évaluation n'est plus sur le serveur."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 평가는 더는 서버에 없어요."
+          }
+        }
+      }
+    },
+    "This reminder is already on." : {
+      "comment" : "Reminder picker, under the custom field: the same number of minutes is already chosen",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce rappel est déjà activé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 켜져 있는 리마인더예요."
+          }
+        }
+      }
+    },
+    "This server does not provide calendar feeds." : {
+      "comment" : "Feed sheet: the server answered 503 — it has no public address for feed URLs",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce serveur ne propose pas de flux de calendrier."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 서버는 캘린더 피드를 지원하지 않아요."
           }
         }
       }
@@ -2283,10 +3771,55 @@
       }
     },
     "This was changed elsewhere. Refresh and try again." : {
-      "comment" : "Error: 409 conflict"
+      "comment" : "Error: 409 conflict",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifié ailleurs. Actualisez et réessayez."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 곳에서 바뀌었어요. 새로고침한 뒤 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Time" : {
+      "comment" : "Settings row: the time of day the daily summary goes out",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heure"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시각"
+          }
+        }
+      }
     },
     "Time zone" : {
-      "comment" : "Settings row: the time zone the server schedules with"
+      "comment" : "Settings row: the time zone the server schedules with",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuseau horaire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간대"
+          }
+        }
+      }
     },
     "Times and places" : {
       "comment" : "Class editor: header over the days, times and locations of a class",
@@ -2301,6 +3834,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간 및 장소"
+          }
+        }
+      }
+    },
+    "Times follow the server's time zone, %@." : {
+      "comment" : "Settings footer: the digest and quiet hours are counted in the server's zone (IANA name)",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les heures suivent le fuseau du serveur, %@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시각은 서버 시간대(%@) 기준이에요."
           }
         }
       }
@@ -2357,7 +3907,7 @@
       }
     },
     "Today" : {
-      "comment" : "Upcoming section header; Week toolbar: back to this week, then to the current time",
+      "comment" : "Upcoming section header; Week toolbar: back to this week, then to the current time. Upcoming section header",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -2476,7 +4026,21 @@
       }
     },
     "Version" : {
-      "comment" : "Settings row: app version"
+      "comment" : "Settings row: app version",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전"
+          }
+        }
+      }
     },
     "Week" : {
       "comment" : "Tab title: the weekly grid",
@@ -2495,11 +4059,90 @@
         }
       }
     },
+    "Yesterday" : {
+      "comment" : "Notification history section header",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어제"
+          }
+        }
+      }
+    },
+    "You already have 20 feeds. Revoke one first." : {
+      "comment" : "Feed sheet: the server's limit on active feeds",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà 20 flux. Révoquez-en un d'abord."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드가 이미 20개예요. 하나를 먼저 폐기하세요."
+          }
+        }
+      }
+    },
     "You do not have access to this." : {
-      "comment" : "Error: 403"
+      "comment" : "Error: 403",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n'avez pas accès à ceci."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접근 권한이 없어요."
+          }
+        }
+      }
+    },
+    "You will not see this URL again. You can make another feed any time." : {
+      "comment" : "Feed URL screen, close confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne reverrez pas cette URL. Vous pouvez créer un autre flux à tout moment."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 URL은 다시 볼 수 없어요. 피드는 언제든 새로 만들 수 있어요."
+          }
+        }
+      }
     },
     "Your 42 evaluations and slots, next to your timetable." : {
-      "comment" : "Login screen: one-line app description"
+      "comment" : "Login screen: one-line app description",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos évaluations et créneaux 42, à côté de votre emploi du temps."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "42 평가와 슬롯을 시간표 옆에서."
+          }
+        }
+      }
     },
     "Your 42 login expired. Sign in again to keep syncing." : {
       "comment" : "Week banner: the server paused the 42 sync because the 42 login is no longer valid",
@@ -2519,7 +4162,38 @@
       }
     },
     "Your 42 login has expired. Log in again to resume syncing." : {
-      "comment" : "Error: the server paused the 42 sync because its token is invalid"
+      "comment" : "Error: the server paused the 42 sync because its token is invalid",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion 42 a expiré. Reconnectez-vous pour reprendre la synchronisation."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "42 로그인이 만료됐어요. 다시 로그인하면 동기화가 이어져요."
+          }
+        }
+      }
+    },
+    "Your notification settings, timetables, events, calendar feeds and devices on this server will be deleted. Nothing changes on 42." : {
+      "comment" : "Settings, delete confirmation: what goes with the account",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos réglages de notification, emplois du temps, événements, flux de calendrier et appareils sur ce serveur seront supprimés. Rien ne change sur 42."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 서버의 알림 설정·시간표·일정·캘린더 피드·기기가 삭제돼요. 42 쪽 데이터는 바뀌지 않아요."
+          }
+        }
+      }
     },
     "Your session has expired. Please log in again." : {
       "comment" : "Shown after a 401 or an expired session",
@@ -2534,6 +4208,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "세션이 만료됐어요. 다시 로그인하세요."
+          }
+        }
+      }
+    },
+    "Your timetable and notifications follow the server's time zone." : {
+      "comment" : "Settings footer when the device's and the server's time zones differ",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre emploi du temps et vos notifications suivent le fuseau du serveur."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표와 알림은 서버 시간대를 따라요."
           }
         }
       }

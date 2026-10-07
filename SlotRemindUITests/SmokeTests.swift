@@ -5,7 +5,8 @@ import XCTest
 /// fake server's blocks, a block opens its detail sheet, the grid moves between weeks → the Upcoming list shows its
 /// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → a long
 /// press on an empty spot of the grid adds an event, the grid shows it and its Upcoming row opens the detail sheet
-/// → log out.
+/// → Settings: a notification switch is turned off, a feed is made and its URL screen closed, the feed is listed →
+/// the Week tab's bell opens the notification history with its rows → log out.
 final class SmokeTests: XCTestCase {
     @MainActor
     func testReviewerLoginShowsTheFourTabsAndLogsOut() {
@@ -158,9 +159,71 @@ final class SmokeTests: XCTestCase {
 
         tabBar.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not open")
+
+        // A notification switch: off, and it stays off — the fake server stored the PUT and answered with it.
+        let created = app.switches["settings.notifyEvaluationCreated"]
+        XCTAssertTrue(created.waitForExistence(timeout: 10), "the notification settings did not load")
+        XCTAssertEqual(created.value as? String, "1", "the sample account starts with every kind on")
+        // The switch's row takes a tap in the middle; the control itself sits at the trailing end.
+        created.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let turnedOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: created)
+        XCTAssertEqual(XCTWaiter().wait(for: [turnedOff], timeout: 5), .completed, "the switch did not turn off")
+        sleep(1)  // the save goes out half a second after the change
+        XCTAssertFalse(app.staticTexts["settings.issue"].exists, "a settings line says a save failed")
+
+        // A feed: made from the sheet, its URL shown once, the sheet closed after the question, the feed listed.
+        app.swipeUp()
+        let feedsRow = app.buttons["settings.feeds"]
+        for _ in 0..<4 where !feedsRow.isHittable {
+            app.swipeUp()
+        }
+        feedsRow.tap()
+        XCTAssertTrue(app.buttons["feeds.create"].waitForExistence(timeout: 5), "the feeds screen did not open")
+        app.buttons["feeds.create"].tap()
+        let createFeed = app.buttons["feed.create"]
+        XCTAssertTrue(createFeed.waitForExistence(timeout: 5), "the feed sheet did not open")
+        createFeed.tap()
+        let feedURL = app.staticTexts["feed.url"]
+        XCTAssertTrue(feedURL.waitForExistence(timeout: 10), "the URL screen did not appear")
+        XCTAssertTrue(feedURL.label.hasPrefix("https://") && feedURL.label.hasSuffix(".ics"), feedURL.label)
+        app.buttons["feed.url.done"].tap()
+        // The confirmation's button. On iOS 26 and later the dialog is a popover and the identifier matches more
+        // than one element in it; the last match is the button.
+        let closes = app.buttons.matching(identifier: "feed.url.close")
+        XCTAssertTrue(closes.firstMatch.waitForExistence(timeout: 5), "closing did not ask")
+        closes.element(boundBy: closes.count - 1).tap()
+        XCTAssertTrue(feedURL.waitForNonExistence(timeout: 5), "the URL screen did not close")
+        XCTAssertTrue(app.buttons["feed.row.1"].waitForExistence(timeout: 5), "the new feed is not listed")
+        app.navigationBars.buttons.firstMatch.tap()  // back to Settings
+
+        // The bell on the Week tab: the history, with the fake server's newest notification.
+        tabBar.buttons["Week"].tap()
+        let bell = app.buttons["week.notifications"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 5), "the Week toolbar has no bell")
+        bell.tap()
         XCTAssertTrue(
-            app.staticTexts["demo"].waitForExistence(timeout: 5), "the account section does not show the login")
-        app.buttons["Log out"].tap()
+            app.descendants(matching: .any)["notification.row.9000"].waitForExistence(timeout: 10),
+            "the notification history shows no row")
+        XCTAssertTrue(app.staticTexts["Evaluation in 15 minutes"].exists, "the newest notification's title is missing")
+        app.navigationBars.buttons.firstMatch.tap()  // back to the week
+        XCTAssertTrue(evaluation.waitForExistence(timeout: 5), "the grid did not come back")
+
+        // The account section is far down the form: scroll to the login, then log out.
+        tabBar.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not come back")
+        let login = app.staticTexts["demo"]
+        for _ in 0..<6 where !login.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(login.exists, "the account section does not show the login")
+        // Log out is three rows under the login; on a 667 pt screen it can still be just below the edge.
+        let logOut = app.buttons["Log out"]
+        for _ in 0..<4 where !logOut.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        }
+        XCTAssertTrue(logOut.waitForExistence(timeout: 5), "the account section has no Log out")
+        logOut.tap()
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not return")
     }
 

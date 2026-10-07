@@ -1,0 +1,7 @@
+{
+  "code": "validation",
+  "message": "invalid settings",
+  "details": {
+    "quiet_hours": "start and end must differ (omit quiet_hours to turn it off)"
+  }
+}

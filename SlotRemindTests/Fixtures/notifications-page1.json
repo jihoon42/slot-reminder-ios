@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": 903,
+      "kind": "eval_reminder",
+      "title": "Evaluation in 15 minutes",
+      "body": "Philosophers · you evaluate student2's group.",
+      "data": {"evaluation_id": 7201},
+      "status": "pending",
+      "scheduled_for": "2026-10-07T06:00:00Z",
+      "sent_at": null,
+      "created_at": "2026-10-06T06:00:00Z"
+    },
+    {
+      "id": 902,
+      "kind": "slot_reminder",
+      "title": "Open slot in 30 minutes",
+      "body": "Your slot has not been booked yet.",
+      "data": {"window_begin": "2026-10-07T01:30:00Z", "window_end": "2026-10-07T02:30:00Z"},
+      "status": "sent",
+      "scheduled_for": "2026-10-07T01:00:00Z",
+      "sent_at": "2026-10-07T01:00:03Z",
+      "created_at": "2026-10-06T01:00:00Z"
+    },
+    {
+      "id": 901,
+      "kind": "eval_cancelled",
+      "title": "Evaluation cancelled",
+      "body": "Philosophers on Monday was cancelled by the other team.",
+      "data": {"evaluation_id": 7199},
+      "status": "failed",
+      "scheduled_for": "2026-10-06T20:00:00.25Z",
+      "created_at": "2026-10-06T20:00:00Z"
+    }
+  ],
+  "next_offset": 3
+}

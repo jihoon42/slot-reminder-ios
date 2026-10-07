@@ -143,7 +143,17 @@ struct WeekView: View {
                 }
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            NavigationLink {
+                NotificationHistoryView()
+            } label: {
+                Label {
+                    Text("Notifications", comment: "Week toolbar and screen title: the notification history")
+                } icon: {
+                    Image(systemName: "bell")
+                }
+            }
+            .accessibilityIdentifier("week.notifications")
             Button {
                 showToday(current: current)
             } label: {
@@ -205,17 +215,12 @@ struct WeekView: View {
     }
 
     /// "Switch" in the time zone dialog: `updateMe` with the device's zone, then every loaded week again from the
-    /// server. When `updateMe` fails nothing is touched and the banner says why.
+    /// server (`TimeZoneSwitch`). When `updateMe` fails nothing is touched and the banner says why.
     private func switchTimeZone(_ mismatch: TimeZoneMismatch) {
         Task {
             bannerProgress = WeekBannerProgress(isBusy: true)
-            switch await session.updateTimeZone(to: mismatch.device.identifier) {
-            case .success(let user):
-                await agenda.reloadAfterServerZoneChange(user: user)
-                bannerProgress = WeekBannerProgress()
-            case .failure(let failure):
-                bannerProgress = WeekBannerProgress(message: WeekStatusText.timeZoneFailure(failure))
-            }
+            let failure = await TimeZoneSwitch.perform(to: mismatch.device.identifier, session: session, agenda: agenda)
+            bannerProgress = WeekBannerProgress(message: failure.map(WeekStatusText.timeZoneFailure))
         }
     }
 

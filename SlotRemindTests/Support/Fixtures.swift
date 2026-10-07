@@ -1,3 +1,4 @@
+import APIClient
 import Foundation
 
 /// Server responses in `SlotRemindTests/Fixtures/*.json`. Hand-written from the spec for now; captures of
@@ -8,6 +9,17 @@ enum Fixtures {
     }
 
     private final class Anchor {}
+
+    /// A fixture as one of the generated types: dates are RFC 3339 strings, with or without fractional seconds,
+    /// as the app's client reads them.
+    static func decode<Value: Decodable>(_ type: Value.Type, from name: String) throws -> Value {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            return try LenientISO8601DateTranscoder().decode(text)
+        }
+        return try decoder.decode(type, from: try data(name))
+    }
 
     static func data(_ name: String) throws -> Data {
         let bundle = Bundle(for: Anchor.self)

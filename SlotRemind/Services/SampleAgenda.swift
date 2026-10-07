@@ -105,6 +105,18 @@
                 .map(AgendaItem.init)
         }
 
+        /// The week's number, which the ids of its evaluations and events hang on, as the server's would change
+        /// from week to week.
+        static func weekNumber(of weekStart: Date) -> Int64 {
+            Int64((weekStart.timeIntervalSince1970 / 604_800).rounded())
+        }
+
+        /// The id of an evaluation of the week: 1 is Monday's (the user evaluates), 2 Thursday's (the user is
+        /// evaluated). What a notification of the fake server points at.
+        static func evaluationID(weekStart: Date, ordinal: Int64) -> Int64 {
+            weekNumber(of: weekStart) * 10 + ordinal
+        }
+
         /// The moment previews are drawn at: Wednesday 2026-10-07, 10:20 in `timeZone` — inside the pattern when it
         /// hangs on the default origin of 09:00.
         static func previewNow(in timeZone: TimeZone) -> Date {
@@ -196,7 +208,8 @@
 
         /// Every evaluation and slot window with the classes and events among `items` that it overlaps, as the
         /// server computes them (`schedule.Conflicts`): by start, a class before an event, then by id. Half-open,
-        /// as there: what ends when the item begins is no conflict.
+        /// as there: what ends when the item begins is no conflict. All-day events never are one (`schedule.Collides`,
+        /// data-model.md §6): they stay in the agenda and out of `conflicts`.
         static func withConflicts(_ items: [Components.Schemas.AgendaItem]) -> [Components.Schemas.AgendaItem] {
             var candidates: [Components.Schemas.ConflictRef] = []
             for item in items {
@@ -206,6 +219,8 @@
                         .init(
                             _type: ._class, id: occurrence.item_id, title: occurrence.title,
                             starts_at: occurrence.starts_at, ends_at: occurrence.ends_at))
+                case .event(let event) where event.all_day:
+                    break
                 case .event(let event):
                     candidates.append(
                         .init(
@@ -277,7 +292,7 @@
             }
 
             /// Ids change from week to week, as the server's would.
-            private var weekNumber: Int64 { Int64((weekStart.timeIntervalSince1970 / 604_800).rounded()) }
+            private var weekNumber: Int64 { SampleAgenda.weekNumber(of: weekStart) }
 
             func midnight(_ day: Int) -> Date {
                 TimeRules.day(weekStart, offsetBy: day, in: timeZone)

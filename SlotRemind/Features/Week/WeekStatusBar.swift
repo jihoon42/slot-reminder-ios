@@ -117,18 +117,7 @@ private struct TimeZoneBanner: View {
         }
         .disabled(progress.isBusy)
         .accessibilityIdentifier("week.banner.timeZone")
-        .confirmationDialog(
-            Text("Switch to \(device)?", comment: "Time zone dialog title: the device's time zone (IANA name)"),
-            isPresented: $isConfirming, titleVisibility: .visible
-        ) {
-            Button(action: onSwitch) {
-                Text("Switch", comment: "Time zone dialog: confirm the change")
-            }
-        } message: {
-            Text(
-                "Your weekly classes, quiet hours and daily summary will follow \(device) time.",
-                comment: "Time zone dialog message: what changing the server's time zone moves (IANA name)")
-        }
+        .timeZoneSwitchDialog(isPresented: $isConfirming, device: device, onSwitch: onSwitch)
     }
 }
 

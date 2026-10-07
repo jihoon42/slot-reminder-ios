@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "id": 901,
+      "kind": "eval_cancelled",
+      "title": "Evaluation cancelled",
+      "body": "Philosophers on Monday was cancelled by the other team.",
+      "data": {"evaluation_id": 7199},
+      "status": "failed",
+      "scheduled_for": "2026-10-06T20:00:00.25Z",
+      "created_at": "2026-10-06T20:00:00Z"
+    },
+    {
+      "id": 900,
+      "kind": "daily_digest",
+      "title": "Today",
+      "body": "1 evaluation and 2 open slots.",
+      "data": {"date": "2026-10-06"},
+      "status": "cancelled",
+      "scheduled_for": "2026-10-05T23:00:00Z",
+      "created_at": "2026-10-05T00:00:00Z"
+    }
+  ],
+  "next_offset": null
+}

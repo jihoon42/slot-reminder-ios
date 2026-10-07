@@ -207,6 +207,53 @@ final class SessionStore {
         }
     }
 
+    /// `PATCH /me` with the device's language when the server has it and uses another (docs/app-ios.md §8): at
+    /// login and on every return to the foreground. Best effort — a failure changes nothing and nobody is told; the
+    /// next foreground tries again. The shared demo account keeps its language.
+    func syncLocale(preferredLanguages: [String] = Locale.preferredLanguages) async {
+        guard
+            case .signedIn(let current) = state, !current.isDemo,
+            let wanted = LocaleSync.wanted(for: current, preferredLanguages: preferredLanguages)
+        else {
+            return
+        }
+        let locale = Components.Schemas.Locale(rawValue: wanted.rawValue) ?? .en
+        guard
+            let response = try? await client.updateMe(.init(body: .json(.init(locale: locale)))),
+            case .ok(let ok) = response, let schema = try? ok.body.json
+        else {
+            return
+        }
+        let user = User(schema)
+        guard state.user?.id == current.id, user.id == current.id else { return }
+        profiles.save(user)
+        state = .signedIn(user)
+    }
+
+    /// `DELETE /me` (docs/app-ios.md §4): the account and everything it owns on the server — settings, timetables,
+    /// events, feeds, devices; nothing on 42. Then, as after a logout, the session and the profile go and the app is
+    /// at the login screen; `RootView` sees the user change and the other stores forget their data. A failure
+    /// leaves everything as it is and is returned.
+    func deleteAccount() async -> APIFailure? {
+        guard case .signedIn = state else { return .unauthorized }
+        do {
+            switch try await client.deleteMe(.init()) {
+            case .noContent:
+                break
+            case .unauthorized:
+                return .unauthorized  // unreachable with a token: the middleware throws instead
+            case .undocumented(let status, _):
+                return APIFailure.unexpected(status: status)
+            }
+        } catch {
+            return APIFailure(thrown: error)
+        }
+        try? await vault.clear()
+        profiles.save(nil)
+        state = .signedOut(nil)
+        return nil
+    }
+
     // MARK: - Session upkeep
 
     /// Launch and every return to the foreground: drop an expired session, otherwise refresh the profile with `getMe`.

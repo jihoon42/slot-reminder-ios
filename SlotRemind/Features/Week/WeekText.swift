@@ -24,9 +24,10 @@ enum WeekText {
     /// A full hour on the time axis, as the locale counts hours and without AM or PM: "9" and "2" where the clock
     /// has 12 hours, "09" and "14" where it has 24. `hour` may be 24, the end of the day.
     ///
-    /// A verbatim pattern rather than `.hour(.defaultDigits(amPM: .omitted))`: before iOS 26 that keeps the day
-    /// period ("8 AM", "오전 9시") on 12-hour locales. The clock and the padding come from the locale's hour cycle,
-    /// which for `Locale.current` also follows the 24-Hour Time switch.
+    /// A verbatim pattern rather than `.hour(.defaultDigits(amPM: .omitted))`: built with the iOS 18.5 SDK (CI's
+    /// Xcode 16.4) that keeps the day period ("8 AM", "오전 9시") on 12-hour locales, whatever iOS runs the app.
+    /// The clock and the padding come from the locale's hour cycle, which for `Locale.current` also follows the
+    /// 24-Hour Time switch.
     static func hourLabel(_ hour: Int, locale: Locale) -> String {
         let date = Date(timeIntervalSinceReferenceDate: TimeInterval(hour) * 3600)
         let symbol: Date.FormatStyle.Symbol.VerbatimHour

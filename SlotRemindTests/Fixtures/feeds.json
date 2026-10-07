@@ -1,0 +1,20 @@
+[
+  {
+    "id": 11,
+    "created_at": "2026-09-20T10:00:00Z",
+    "last_fetched_at": "2026-10-07T02:40:00Z",
+    "include_evaluations": true,
+    "include_slots": true,
+    "include_timetable": false,
+    "include_personal": false
+  },
+  {
+    "id": 12,
+    "created_at": "2026-10-01T08:30:00Z",
+    "last_fetched_at": null,
+    "include_evaluations": true,
+    "include_slots": false,
+    "include_timetable": true,
+    "include_personal": true
+  }
+]

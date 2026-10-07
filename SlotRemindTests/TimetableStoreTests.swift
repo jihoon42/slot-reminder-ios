@@ -362,7 +362,7 @@ struct TimetableStoreTests {
 actor GatedTransport: ClientTransport {
     private let inner: FakeTransport
     private var waiting: [CheckedContinuation<Void, Never>] = []
-    private var isOpen = false
+    var isOpen = false
 
     init(_ inner: FakeTransport) {
         self.inner = inner

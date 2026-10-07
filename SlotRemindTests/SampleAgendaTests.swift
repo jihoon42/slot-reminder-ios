@@ -93,7 +93,8 @@ struct SampleAgendaTests {
             // As on the server (`schedule.Conflicts`), an all-day event overlaps everything on its day: Friday's
             // slot window has the three, Wednesday's none.
             let windows = items.filter { $0.kind == .slotWindow }
-            #expect(windows.map(\.conflicts.count).sorted() == [0, 3])
+            // Friday's window sits under three all-day events, which never conflict (data-model.md §6).
+            #expect(windows.map(\.conflicts.count).sorted() == [0, 0])
             #expect(items.filter { $0.kind == .event }.allSatisfy { !$0.hasConflict })
         case .empty, .full, .extendedAxis, .pastMidnight:
             break

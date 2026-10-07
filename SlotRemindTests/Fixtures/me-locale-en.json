@@ -1,0 +1,10 @@
+{
+  "id": 123456,
+  "login": "student",
+  "display_name": "Student Name",
+  "campus_id": 78,
+  "timezone": "Asia/Seoul",
+  "locale": "en",
+  "is_demo": false,
+  "created_at": "2026-09-15T02:00:00Z"
+}

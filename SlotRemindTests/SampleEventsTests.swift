@@ -55,6 +55,32 @@ struct SampleEventsTests {
         #expect(server.events(from: SampleAgendaTests.at(6, 13), to: SampleAgendaTests.at(7, 12)).isEmpty, "half-open")
     }
 
+    @Test("an all-day event never conflicts, as on the server; a timed one over the same hours does")
+    func allDayConflicts() throws {
+        // Monday's evaluation hangs an hour after the origin; an all-day event over Monday covers it.
+        let items = SampleAgenda.items(.conflicts, weekStart: Self.weekStart, timeZone: Self.seoul)
+        let evaluation = try #require(items.first { $0.kind == .evaluation })
+        let monday = Components.Schemas.PersonalEvent(
+            _type: .event, id: 77, title: "Retreat", starts_at: Self.weekStart,
+            ends_at: TimeRules.day(Self.weekStart, offsetBy: 1, in: Self.seoul), all_day: true)
+        let withAllDay = SampleAgenda.week(
+            start: Self.weekStart, originHour: 9, timeZone: Self.seoul, variant: .conflicts, events: [monday]
+        ).map(AgendaItem.init)
+        let marked = try #require(withAllDay.first { $0.id == evaluation.id })
+        #expect(
+            marked.conflicts.map(\.title) == ["Operating systems"], "the class stays, the all-day event is left out")
+        // Timed over the same day, it does conflict — listed by start: the retreat begins at midnight.
+        var timed = monday
+        timed.all_day = false
+        let withTimed = SampleAgenda.week(
+            start: Self.weekStart, originHour: 9, timeZone: Self.seoul, variant: .conflicts, events: [timed]
+        ).map(AgendaItem.init)
+        #expect(
+            try #require(withTimed.first { $0.id == evaluation.id }).conflicts.map(\.title) == [
+                "Retreat", "Operating systems",
+            ])
+    }
+
     @Test("the all-day events are seeded on the account's midnights, not the device's")
     func seededAllDayZone() throws {
         var seoul = Self.server()
