@@ -21,10 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The SDK is the image's Xcode (16.4: Swift 6.1, iOS 18.5 SDK); the simulator is the runner's newest runtime,
+      # which this line puts in the log so a date or time format that differs from local can be traced to a version.
       - name: toolchain
         run: |
           xcodebuild -version
           swift --version
+          xcrun simctl list runtimes available
           brew install xcodegen
           xcodegen --version
 
