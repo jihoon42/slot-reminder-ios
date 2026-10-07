@@ -85,10 +85,16 @@ struct SampleAgendaTests {
         let items = SampleAgenda.items(variant, weekStart: Self.weekStart, timeZone: Self.seoul)
         #expect(Set(items.map(\.kind)) == Set(kinds))
         switch variant {
-        case .slotWindowsOnly, .evaluations, .allDay:
+        case .slotWindowsOnly, .evaluations:
             #expect(items.allSatisfy { !$0.hasConflict })
         case .conflicts:
             #expect(items.filter(\.hasConflict).count == 2)
+        case .allDay:
+            // As on the server (`schedule.Conflicts`), an all-day event overlaps everything on its day: Friday's
+            // slot window has the three, Wednesday's none.
+            let windows = items.filter { $0.kind == .slotWindow }
+            #expect(windows.map(\.conflicts.count).sorted() == [0, 3])
+            #expect(items.filter { $0.kind == .event }.allSatisfy { !$0.hasConflict })
         case .empty, .full, .extendedAxis, .pastMidnight:
             break
         }

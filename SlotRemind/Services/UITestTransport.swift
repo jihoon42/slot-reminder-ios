@@ -47,7 +47,10 @@
     /// Each account has timetable sets, `SampleTimetables` to begin with, that the timetable operations read and
     /// write in memory under the server's rules (`FakeTimetableServer`): a cell that overlaps another of its set is
     /// a 409 that names it. The agenda's classes are expanded from those sets, so what the Timetable tab changes is
-    /// what the grid shows next.
+    /// what the grid shows next. Its events, the sample week's to begin with, live in memory the same way
+    /// (`FakeEventServer`): the event operations write them under the server's rules — an all-day event is bounded
+    /// by midnights of the account's zone — and the evaluations' and slot windows' conflicts with classes and
+    /// events are computed from what is there.
     struct UITestTransport: ClientTransport {
         /// The session of a 42 login: what `-uiTestSignedIn` starts with and what a code exchange gives.
         static let sessionToken = "ui-test-session"
@@ -75,6 +78,9 @@
             /// Each account's timetable sets.
             var demoTimetables: FakeTimetableServer
             var studentTimetables: FakeTimetableServer
+            /// Each account's events.
+            var demoEvents: FakeEventServer
+            var studentEvents: FakeEventServer
         }
 
         init(options: UITestOptions = UITestOptions(), now: Date = Date(), timeZone: TimeZone = .current) {
@@ -85,8 +91,14 @@
                 options.scenario == .timeZone ? Self.zone(awayFrom: timeZone, now: now) : timeZone.identifier
             let timetables = FakeTimetableServer(
                 sets: SampleTimetables.sets(now: now, originHour: originHour, timeZone: timeZone))
+            // The student's all-day events were stored in the zone the account has on the server at launch.
+            let studentZone = TimeZone(identifier: studentZoneIdentifier) ?? timeZone
             state = OSAllocatedUnfairLock(
-                initialState: State(demoTimetables: timetables, studentTimetables: timetables))
+                initialState: State(
+                    demoTimetables: timetables, studentTimetables: timetables,
+                    demoEvents: FakeEventServer(originHour: originHour, timeZone: timeZone, allDayZone: timeZone),
+                    studentEvents: FakeEventServer(originHour: originHour, timeZone: timeZone, allDayZone: studentZone)
+                ))
         }
 
         /// The demo account of the reviewer login.
@@ -145,7 +157,8 @@
                     from: from, to: to, now: now, originHour: originHour, timeZone: timeZone,
                     login: isDemo ? SampleAgenda.demoLogin : SampleAgenda.studentLogin,
                     lastSyncAt: isDemo ? nil : now.addingTimeInterval(-lastSyncAge),
-                    timetables: withTimetables(isDemo: isDemo) { $0.sets })
+                    timetables: withTimetables(isDemo: isDemo) { $0.sets },
+                    events: withEvents(isDemo: isDemo) { $0.events(from: from, to: to) })
                 state.withLock { $0.agendasServed += 1 }
                 return try Self.json(.ok, agenda)
             case (.post, "/auth/logout"):
@@ -154,7 +167,91 @@
                 if let route = TimetableRoute(method: request.method, path: components?.path ?? "") {
                     return try await timetables(route, body: body, isDemo: isDemo)
                 }
+                if let route = EventRoute(method: request.method, path: components?.path ?? "") {
+                    return try await events(route, body: body, isDemo: isDemo)
+                }
                 return try Self.json(.notFound, Components.Schemas._Error(code: .not_found, message: "not found"))
+            }
+        }
+
+        // MARK: - Events
+
+        /// The event operations of the spec that write, by method and path.
+        private enum EventRoute {
+            case create
+            case update(Int64)
+            case delete(Int64)
+
+            /// `/me/events`, `/me/events/{id}`.
+            init?(method: HTTPRequest.Method, path: String) {
+                let parts = path.split(separator: "/").map(String.init)
+                guard parts.count >= 2, parts.count <= 3, parts[0] == "me", parts[1] == "events" else { return nil }
+                let event = parts.count > 2 ? Int64(parts[2]) : nil
+                switch (method, parts.count, event) {
+                case (.post, 2, _): self = .create
+                case (.patch, 3, let event?): self = .update(event)
+                case (.delete, 3, let event?): self = .delete(event)
+                default: return nil
+                }
+            }
+        }
+
+        /// One event operation on the account's events; what the rules refuse is answered as the server answers
+        /// it — 404, or 400 with the fields. An all-day event is checked against the account's zone as it is now.
+        private func events(_ route: EventRoute, body: HTTPBody?, isDemo: Bool) async throws -> (
+            HTTPResponse, HTTPBody?
+        ) {
+            var data = Data()
+            if let body {
+                data = try await Data(collecting: body, upTo: 1 << 20)
+            }
+            let zone = TimeZone(identifier: isDemo ? demoUser.timezone : student.timezone) ?? timeZone
+            do {
+                switch route {
+                case .create:
+                    let input = try Self.decodedEvent(data)
+                    let event = try withEvents(isDemo: isDemo) { try $0.create(input, zone: zone) }
+                    return try Self.json(.created, event)
+                case .update(let id):
+                    let input = try Self.decodedEvent(data)
+                    let event = try withEvents(isDemo: isDemo) { try $0.update(id: id, input, zone: zone) }
+                    return try Self.json(.ok, event)
+                case .delete(let id):
+                    try withEvents(isDemo: isDemo) { try $0.delete(id: id) }
+                    return (HTTPResponse(status: .noContent), nil)
+                }
+            } catch let rejection as FakeEventServer.Rejection {
+                switch rejection {
+                case .notFound:
+                    return try Self.rejected(.notFound)
+                case .validation(let fields):
+                    return try Self.rejected(.validation(fields))
+                }
+            }
+        }
+
+        /// The body as the app's client encodes it: dates in RFC 3339.
+        private static func decodedEvent(_ data: Data) throws -> Components.Schemas.PersonalEventInput {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .custom { decoder in
+                let text = try decoder.singleValueContainer().decode(String.self)
+                return try LenientISO8601DateTranscoder().decode(text)
+            }
+            do {
+                return try decoder.decode(Components.Schemas.PersonalEventInput.self, from: data)
+            } catch {
+                throw FakeEventServer.Rejection.validation(["body": "invalid JSON body"])
+            }
+        }
+
+        private func withEvents<Value: Sendable>(
+            isDemo: Bool, _ body: @Sendable (inout FakeEventServer) throws -> Value
+        ) rethrows -> Value {
+            try state.withLock { state in
+                if isDemo {
+                    return try body(&state.demoEvents)
+                }
+                return try body(&state.studentEvents)
             }
         }
 
