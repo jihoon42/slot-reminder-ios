@@ -9,6 +9,9 @@ struct TimetableItemEditor: View {
     let timetable: Timetable
     /// nil for a new class.
     let item: TimetableItem?
+    /// Called once the server has stored or deleted the class, before the sheet closes: a detail sheet under this
+    /// one closes with it.
+    var onFinished: () -> Void = {}
 
     @Environment(SessionStore.self) private var session
     @Environment(TimetableStore.self) private var timetables
@@ -24,10 +27,17 @@ struct TimetableItemEditor: View {
     /// The form as it was opened: what "Cancel" goes back to.
     private let original: TimetableItemDraft
 
-    init(timetable: Timetable, item: TimetableItem?) {
+    /// - Parameter firstCell: the one cell a new class starts with — the spot the grid was pressed on; Monday
+    ///   morning when nil.
+    init(
+        timetable: Timetable, item: TimetableItem?, firstCell: CellTime? = nil, onFinished: @escaping () -> Void = {}
+    ) {
         self.timetable = timetable
         self.item = item
-        let draft = item.map(TimetableItemDraft.init) ?? TimetableItemDraft(newIn: timetable)
+        self.onFinished = onFinished
+        let draft =
+            item.map(TimetableItemDraft.init)
+            ?? TimetableItemDraft(newIn: timetable, firstCell: firstCell ?? TimetableItemDraft.firstCell)
         original = draft
         _draft = State(initialValue: draft)
     }
@@ -125,7 +135,7 @@ struct TimetableItemEditor: View {
             isBusy = false
             switch result {
             case .success:
-                dismiss()
+                finish()
             case .failure(let failure):
                 show(ItemFormErrors(failure, sent: sent))
             }
@@ -146,9 +156,14 @@ struct TimetableItemEditor: View {
             if let failure {
                 show(ItemFormErrors(failure, sent: draft))
             } else {
-                dismiss()
+                finish()
             }
         }
+    }
+
+    private func finish() {
+        onFinished()
+        dismiss()
     }
 }
 
@@ -269,12 +284,14 @@ struct TimetableItemForm: View {
     }
 }
 
-/// The colours a class can have, in two rows (docs/app-ios.md §4): no colour — the default fill — and the palette's
-/// first four, then its other four under them. A circle is 28 pt in a touch target of 44 pt (design.md §4.3); the
+/// The colours a class or an event can have, in two rows (docs/app-ios.md §4): no colour — the kind's default
+/// look — and the palette's first four, then its other four under them. A circle is 28 pt in a touch target of 44 pt (design.md §4.3); the
 /// chosen one carries a check mark, and VoiceOver hears each by its colour's name. A colour that is in neither row
 /// (another client stored it) leaves every circle unchecked.
 struct ColorChoiceGrid: View {
-    @Binding var selection: TimetableItemDraft.ColorChoice
+    @Binding var selection: ColorChoice
+    /// What the "no colour" circle shows: a class's default fill, or the outline colour of an event.
+    var standardFill: Color = Token.blockClassDefault
 
     private static let circleSize: CGFloat = 28
     private static let targetSize: CGFloat = 44
@@ -299,7 +316,7 @@ struct ColorChoiceGrid: View {
         }
     }
 
-    private func swatch(_ choice: TimetableItemDraft.ColorChoice) -> some View {
+    private func swatch(_ choice: ColorChoice) -> some View {
         let isSelected = selection == choice
         var paletteIndex: Int?
         if case .palette(let index) = choice {
@@ -309,7 +326,7 @@ struct ColorChoiceGrid: View {
             selection = choice
         } label: {
             Circle()
-                .fill(paletteIndex.map { Token.palette[$0].color } ?? Token.blockClassDefault)
+                .fill(paletteIndex.map { Token.palette[$0].color } ?? standardFill)
                 .overlay {
                     Circle().strokeBorder(Color(uiColor: .separator))
                 }

@@ -430,8 +430,8 @@ struct AgendaStoreTests {
         #expect(!harness.store.isLoading)
     }
 
-    @Test("a timetable change reads every week on hand again from the server, without the cache or the sync")
-    func reloadAfterTimetableChange() async throws {
+    @Test("a timetable or event change reads every week on hand again from the server, without the cache or the sync")
+    func reloadAfterScheduleChange() async throws {
         let harness = try Harness(responses: [
             .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "agenda-empty"), .json(status: 200, fixture: "agenda-empty"),
@@ -441,7 +441,7 @@ struct AgendaStoreTests {
         #expect(harness.store.allItems.count == 14)
         harness.advanceClock(by: 300)
 
-        await harness.store.reloadAfterTimetableChange(user: Self.user)
+        await harness.store.reloadAfterScheduleChange(user: Self.user)
         #expect(
             await harness.paths() == ["POST /me/sync", "GET /me/agenda", "GET /me/agenda", "GET /me/agenda"],
             "the agenda only: nothing changed on 42")
@@ -454,7 +454,7 @@ struct AgendaStoreTests {
         #expect(cached.items.isEmpty, "the cache holds the new answer")
         #expect(harness.store.syncState == .synced(lastSyncAt: nil), "what the new answer says")
         #expect(
-            AgendaStore.Trigger.timetableChanged.discardsCache && AgendaStore.Trigger.serverZoneChanged.discardsCache)
+            AgendaStore.Trigger.scheduleChanged.discardsCache && AgendaStore.Trigger.serverZoneChanged.discardsCache)
         #expect(!AgendaStore.Trigger.navigation.discardsCache && !AgendaStore.Trigger.pullToRefresh.discardsCache)
     }
 

@@ -30,6 +30,10 @@ struct WeekGridMetrics: Equatable, Sendable {
     /// A block this tall shows one line of text, and two from `twoLineHeight` (§4.2).
     static let oneLineHeight: CGFloat = 15
     static let twoLineHeight: CGFloat = 30
+    /// The placeholder a long press puts on an empty spot (§5.10): a solid accent outline over a light accent
+    /// fill — a slot window is a dashed one over an 8% fill.
+    static let placeholderBorderWidth: CGFloat = 2
+    static let placeholderFillOpacity = 0.2
 
     // MARK: - What drawing needed beyond the document
 
@@ -80,6 +84,30 @@ struct WeekGridMetrics: Equatable, Sendable {
     /// The leading edge of a day's column, from the leading edge of Monday's.
     func columnX(_ dayIndex: Int) -> CGFloat {
         CGFloat(dayIndex) * columnWidth
+    }
+
+    // MARK: - A pressed spot
+
+    /// The slot under a point of the columns area — x from Monday's leading edge, y from the top of the content:
+    /// the column it is in, and the quarter hour at or before its minute. nil in the margins above and below the
+    /// axis, where there is no time.
+    func slot(at point: CGPoint) -> GridSlot? {
+        guard columnWidth > 0 else { return nil }
+        let dayIndex = min(max(Int((point.x / columnWidth).rounded(.down)), 0), 6)
+        let minute = axisStart + Int((point.y - Self.verticalMargin).rounded(.down))
+        guard minute >= axisStart, minute < axisEnd else { return nil }
+        return GridSlot(dayIndex: dayIndex, minute: minute - minute % QuarterHour.step)
+    }
+
+    /// Where the placeholder of a pressed slot is drawn: its column, from the slot for an hour, cut where the
+    /// axis ends.
+    func placeholderFrame(for slot: GridSlot) -> CGRect {
+        CGRect(
+            x: columnX(slot.dayIndex),
+            y: y(forMinute: slot.minute),
+            width: max(columnWidth - Self.columnGap, 0),
+            height: CGFloat(max(min(GridSlot.eventMinutes, axisEnd - slot.minute), 0))
+        )
     }
 
     // MARK: - Blocks

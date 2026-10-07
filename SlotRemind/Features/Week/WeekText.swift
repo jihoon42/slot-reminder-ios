@@ -57,6 +57,12 @@ enum WeekText {
         day.formatted(dayStyle(timeZone: timeZone, locale: locale).weekday(.wide).month(.wide).day())
     }
 
+    /// "Sunday, Oct 11, 4:00 PM": the spot a long press is on, as the dialog's title and VoiceOver's name for it.
+    static func slotDescription(_ start: Date, timeZone: TimeZone, locale: Locale) -> String {
+        start.formatted(
+            dayStyle(timeZone: timeZone, locale: locale).weekday(.wide).month(.abbreviated).day().hour().minute())
+    }
+
     private static func dayStyle(timeZone: TimeZone, locale: Locale) -> Date.FormatStyle {
         Date.FormatStyle(locale: locale, calendar: TimeRules.calendar(in: timeZone), timeZone: timeZone)
     }

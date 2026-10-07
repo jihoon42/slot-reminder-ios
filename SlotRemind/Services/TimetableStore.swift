@@ -274,7 +274,7 @@ final class TimetableStore {
     private func reloadAgenda(for user: User?) {
         guard let user else { return }
         agendaReload = Task { [agenda] in
-            await agenda.reloadAfterTimetableChange(user: user)
+            await agenda.reloadAfterScheduleChange(user: user)
         }
     }
 

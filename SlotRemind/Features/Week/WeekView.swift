@@ -9,6 +9,7 @@ import SwiftUI
 struct WeekView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
+    @Environment(TimetableStore.self) private var timetables
     @Environment(BannerDismissals.self) private var banners
     @Environment(\.locale) private var locale
     @Environment(\.webAuthenticationSession) private var browser
@@ -19,6 +20,13 @@ struct WeekView: View {
     /// The block or all-day chip that was tapped: its detail sheet is up.
     @State private var selectedItem: AgendaItem?
     @State private var bannerProgress = WeekBannerProgress()
+    /// The spot a long press is on, and — once the timetables are known — what its dialog offers.
+    @State private var pressedSlot: GridSlot?
+    @State private var pressMenu: LongPressMenu?
+    /// The editor the dialog opened.
+    @State private var editing: WeekEditing?
+    /// The editor to open once the one up has closed: the class editor after a timetable was made for it.
+    @State private var editingNext: WeekEditing?
 
     var body: some View {
         NavigationStack {
@@ -45,7 +53,11 @@ struct WeekView: View {
                     onRefresh: { await refresh(showing: weekStart) },
                     onSignIn: signInAgain,
                     onSwitchTimeZone: switchTimeZone,
-                    onKeepTimeZone: { banners.keepTimeZones(of: $0) }
+                    onKeepTimeZone: { banners.keepTimeZones(of: $0) },
+                    pressedSlot: pressedSlot,
+                    pressMenu: pressMenu,
+                    onLongPress: { press($0, in: layout) },
+                    onMenuChoice: choose
                 )
                 // What went wrong belongs to the banner it happened on.
                 .onChange(of: status.banner) {
@@ -75,6 +87,29 @@ struct WeekView: View {
         .sheet(item: $selectedItem) { item in
             ItemDetailSheet(item: item, timeZone: agenda.timeZone)
         }
+        .sheet(item: $editing, onDismiss: continueEditing) { editing in
+            switch editing {
+            case .newEvent(let start):
+                EventEditor(event: nil, suggestedStart: start, allDayZone: allDayZone, timeZone: agenda.timeZone)
+            case .newClass(let timetable, let cell):
+                TimetableItemEditor(timetable: timetable, item: nil, firstCell: cell)
+            case .newTimetable(let cell):
+                TimetableSetEditor(timetable: nil) { created in
+                    editingNext = .newClass(created, cell)
+                }
+            }
+        }
+        // The dialog on a pressed spot names the timetables of that day: read them once, before the first press.
+        .task {
+            if timetables.loadState == .idle {
+                await timetables.load()
+            }
+        }
+    }
+
+    /// The zone the server keeps for the user, where an all-day event's midnights are (docs/app-ios.md §5.4).
+    private var allDayZone: TimeZone {
+        session.state.user?.timeZone ?? .current
     }
 
     @ToolbarContentBuilder
@@ -184,6 +219,53 @@ struct WeekView: View {
         }
     }
 
+    // MARK: - A long press
+
+    /// A long press landed on an empty spot (docs/app-ios.md §4): the placeholder goes up at once, and the dialog
+    /// as soon as the timetables are known — they are read now when they are not yet, or could not be.
+    private func press(_ slot: GridSlot, in layout: WeekLayout) {
+        pressedSlot = slot
+        pressMenu = nil
+        Task {
+            if timetables.loadState != .loaded {
+                await timetables.load()
+            }
+            guard pressedSlot == slot else { return }
+            let start = slot.start(in: layout)
+            let day = LocalDate(start, in: layout.timeZone)
+            pressMenu = LongPressMenu(
+                slot: slot, start: start,
+                timetables: LongPressMenu.timetables(applyingOn: day, in: timetables.sets))
+        }
+    }
+
+    /// What the dialog came to: an editor opens, or nothing; the placeholder goes either way.
+    private func choose(_ choice: LongPressChoice) {
+        defer {
+            pressMenu = nil
+            pressedSlot = nil
+        }
+        guard let menu = pressMenu else { return }
+        switch choice {
+        case .addEvent:
+            editing = .newEvent(start: menu.start)
+        case .addClass(let timetable):
+            editing = .newClass(timetable, menu.slot.classCell)
+        case .createTimetable:
+            editing = .newTimetable(menu.slot.classCell)
+        case .dismissed:
+            break
+        }
+    }
+
+    /// The timetable sheet made a set for a class: now the class editor, once the sheet is down.
+    private func continueEditing() {
+        if let next = editingNext {
+            editingNext = nil
+            editing = next
+        }
+    }
+
     /// Weeks outside the four a refresh keeps loaded are read when the user gets to them: the agenda only, the 42
     /// sync is left alone (docs/app-ios.md §4).
     private func loadIfNeeded(_ weekStart: Date) async {
@@ -202,6 +284,24 @@ struct WeekView: View {
             weekStarts.append(weekStart)
         }
         await agenda.load(weekStarts: weekStarts, user: user, trigger: .pullToRefresh)
+    }
+}
+
+/// The editor the long-press dialog opened (docs/app-ios.md §4).
+enum WeekEditing: Identifiable, Equatable {
+    /// A new event from the pressed spot, for an hour.
+    case newEvent(start: Date)
+    /// A new class in a timetable, its first cell on the pressed spot.
+    case newClass(Timetable, CellTime)
+    /// No timetable applies on that day: one is made first, then the class.
+    case newTimetable(CellTime)
+
+    var id: String {
+        switch self {
+        case .newEvent(let start): "event:\(start.timeIntervalSince1970)"
+        case .newClass(let timetable, _): "class:\(timetable.id)"
+        case .newTimetable: "timetable"
+        }
     }
 }
 
@@ -237,6 +337,10 @@ struct WeekContent: View {
     var onSignIn: () -> Void = {}
     var onSwitchTimeZone: (TimeZoneMismatch) -> Void = { _ in }
     var onKeepTimeZone: (TimeZoneMismatch) -> Void = { _ in }
+    var pressedSlot: GridSlot?
+    var pressMenu: LongPressMenu?
+    var onLongPress: (GridSlot) -> Void = { _ in }
+    var onMenuChoice: (LongPressChoice) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -250,7 +354,11 @@ struct WeekContent: View {
                 scrollTrigger: scrollTrigger,
                 entersFrom: entersFrom,
                 onSelect: onSelect,
-                onRefresh: onRefresh
+                onRefresh: onRefresh,
+                pressedSlot: pressedSlot,
+                pressMenu: pressMenu,
+                onLongPress: onLongPress,
+                onMenuChoice: onMenuChoice
             )
             .overlay {
                 switch placeholder {

@@ -1,0 +1,7 @@
+{
+  "code": "validation",
+  "message": "invalid event",
+  "details": {
+    "all_day": "an all-day event must start and end at local midnight (Asia/Seoul)"
+  }
+}

@@ -20,6 +20,9 @@ struct User: Codable, Equatable, Sendable {
     let locale: ServerLocale
     let isDemo: Bool
     let createdAt: Date
+
+    /// The server's zone as this device knows it; nil for a name it does not.
+    var timeZone: TimeZone? { TimeZone(identifier: timeZoneIdentifier) }
 }
 
 extension User {

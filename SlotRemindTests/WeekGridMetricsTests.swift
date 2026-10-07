@@ -280,4 +280,40 @@ struct WeekGridMetricsTests {
         let leftAbove = Self.narrow.y(forMinute: 570) - Self.narrow.scrollOffset(forMinute: 570)
         #expect(leftAbove == WeekGridMetrics.verticalMargin)
     }
+
+    // MARK: - A pressed spot
+
+    /// Points of the columns area at 375 pt: x from Monday's leading edge (a column is 48.71 pt), y from the top
+    /// of the content (the axis begins 8 pt down).
+    static let slotCases: [(x: Double, y: Double, day: Int?, minute: Int?)] = [
+        (0, 8, 0, 480),  // the top-left corner: Monday 08:00
+        (0, 7.9, nil, nil),  // the margin above the axis
+        (293.3, 98.5, 6, 570),  // Sunday 09:30, the half minute dropped
+        (293.3, 108, 6, 570),  // 09:40 is the quarter hour before
+        (-5, 22.9, 0, 480),  // left of Monday is Monday; 08:14 is 08:00
+        (1_000, 847, 6, 1_305),  // right of Sunday is Sunday; the last minute of the axis is 21:45
+        (100, 848, nil, nil),  // the end of the axis is no longer on it
+        (100, 2_000, nil, nil),
+    ]
+
+    @Test("a point of the columns is a column and the quarter hour before its minute", arguments: slotCases)
+    func slot(x: Double, y: Double, day: Int?, minute: Int?) {
+        let slot = Self.narrow.slot(at: CGPoint(x: x, y: y))
+        #expect(slot?.dayIndex == day)
+        #expect(slot?.minute == minute)
+        #expect(WeekGridMetrics(width: 20, axisStart: 480, axisEnd: 1320).slot(at: CGPoint(x: x, y: y)) == nil)
+    }
+
+    @Test("the placeholder fills its column for an hour from the slot, and stops where the axis ends")
+    func placeholderFrame() {
+        let metrics = Self.narrow
+        let sunday = metrics.placeholderFrame(for: GridSlot(dayIndex: 6, minute: 570))
+        #expect(Self.isClose(sunday.minX, 6 * Self.narrowColumn))
+        #expect(sunday.minY == CGFloat(98), "8 pt of margin and 90 minutes")
+        #expect(Self.isClose(sunday.width, Self.narrowColumn - 1))
+        #expect(sunday.height == CGFloat(60))
+        let late = metrics.placeholderFrame(for: GridSlot(dayIndex: 0, minute: 1_290))
+        #expect(late.height == CGFloat(30), "21:30 to the end of the axis at 22:00")
+        #expect(metrics.placeholderFrame(for: GridSlot(dayIndex: 0, minute: 1_320)).height == 0)
+    }
 }

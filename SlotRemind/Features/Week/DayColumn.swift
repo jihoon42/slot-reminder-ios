@@ -129,6 +129,31 @@ struct WeekBlockView: View {
     }
 }
 
+/// What a long press leaves on an empty spot until the dialog is answered (design.md §5.10): an hour in the
+/// column, a 2 pt accent outline over a 20% accent fill with a plus in the middle — solid where a slot window is
+/// dashed, so the two are not taken for each other.
+struct LongPressPlaceholder: View {
+    let size: CGSize
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: WeekGridMetrics.blockCornerRadius)
+    }
+
+    var body: some View {
+        shape
+            .fill(Token.accent.opacity(WeekGridMetrics.placeholderFillOpacity))
+            .overlay {
+                shape.strokeBorder(Token.accent, lineWidth: WeekGridMetrics.placeholderBorderWidth)
+            }
+            .overlay {
+                Image(systemName: "plus")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(Token.accent)
+            }
+            .frame(width: size.width, height: size.height)
+    }
+}
+
 /// The mark on a 42 item that the server found overlapping a class or event (design.md §5.3): a 14 pt circle in
 /// the conflict colour with a white exclamation mark. VoiceOver hears the conflict in the block's label instead.
 struct ConflictBadge: View {

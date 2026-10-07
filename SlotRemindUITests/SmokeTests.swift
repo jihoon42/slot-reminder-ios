@@ -3,7 +3,9 @@ import XCTest
 /// The one UI smoke test (docs/app-ios.md §9). Under `-uiTesting` the app talks to `UITestTransport`, so
 /// the reviewer login succeeds with any code: login screen → demo login → the four tabs → the week grid shows the
 /// fake server's blocks, a block opens its detail sheet, the grid moves between weeks → the Upcoming list shows its
-/// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → log out.
+/// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → a long
+/// press on an empty spot of the grid adds an event, the grid shows it and its Upcoming row opens the detail sheet
+/// → log out.
 final class SmokeTests: XCTestCase {
     @MainActor
     func testReviewerLoginShowsTheFourTabsAndLogsOut() {
@@ -64,7 +66,16 @@ final class SmokeTests: XCTestCase {
             blocks.firstMatch.waitForExistence(timeout: 10), "the next week was not loaded into the grid")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
-        app.scrollViews.firstMatch.swipeRight()
+        // A sideways drag on the weekday header, where no long press can start: XCTest's `swipeRight()` holds
+        // the touch long enough on a slow runner that the grid's columns take it for a long press (CI, iOS 26.2).
+        let monday = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Monday, '"))
+            .firstMatch
+        XCTAssertTrue(monday.waitForExistence(timeout: 5), "no weekday header")
+        let headerY = monday.frame.midY
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: headerY))
+            .press(
+                forDuration: 0.05,
+                thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: headerY)))
         XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "a swipe did not move")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
@@ -106,6 +117,44 @@ final class SmokeTests: XCTestCase {
         let newClass = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Class, Rust workshop, Saturday'"))
             .firstMatch
         XCTAssertTrue(newClass.waitForExistence(timeout: 10), "the grid does not show the class that was just saved")
+
+        // An event from a long press on an empty spot: next week's Sunday — always ahead, inside the Upcoming
+        // tab's two weeks, and free at the evaluation's hour — then its block, and its row in Upcoming.
+        app.buttons["Next week"].tap()
+        let nextEvaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
+        XCTAssertTrue(nextEvaluation.waitForExistence(timeout: 10), "the next week did not load")
+        let grid = app.scrollViews.firstMatch
+        let sundayX = grid.frame.minX + 34 + 6.5 * (grid.frame.width - 34) / 7
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: sundayX, dy: nextEvaluation.frame.midY))
+            .press(forDuration: 0.8)
+        let addEvent = app.buttons["Add event"]
+        XCTAssertTrue(addEvent.waitForExistence(timeout: 5), "the long press did not open the dialog")
+        addEvent.tap()
+        let eventTitle = app.textFields["event.title"]
+        XCTAssertTrue(eventTitle.waitForExistence(timeout: 10), "the event editor did not open")
+        eventTitle.tap()
+        eventTitle.typeText("Board games\n")
+        app.buttons["event.save"].tap()
+        XCTAssertTrue(eventTitle.waitForNonExistence(timeout: 10), "the event editor did not close after saving")
+        let newEvent = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Event, Board games, Sunday'")).firstMatch
+        XCTAssertTrue(newEvent.waitForExistence(timeout: 10), "the grid does not show the event that was just saved")
+        app.buttons["Today"].tap()
+        XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
+
+        tabBar.buttons["Upcoming"].tap()
+        // The fake server numbers the events it creates from 5000: this is the first and only one.
+        let eventRow = app.descendants(matching: .any)["upcoming.row.event:5000"]
+        for _ in 0..<10 where !eventRow.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(eventRow.exists, "the Upcoming list does not show the event that was just saved")
+        eventRow.tap()
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "the row did not open the detail sheet")
+        XCTAssertTrue(summary.label.contains("Board games"), summary.label)
+        XCTAssertTrue(app.buttons["detail.edit"].exists, "an event's sheet has no Edit")
+        app.buttons["detail.done"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
 
         tabBar.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not open")

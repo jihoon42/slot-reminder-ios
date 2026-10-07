@@ -1,15 +1,40 @@
 import SwiftUI
 
-/// What a block or an all-day chip of the grid opens (docs/app-ios.md §4): a summary drawn here — the kind, the
-/// title, when and how long, the user's role, how many classes or events it overlaps — over a system list with the
-/// rest (design.md §3). Nothing can be changed from it: evaluations and slots are 42's, and classes and events get
-/// their editors in step 4.
+/// What a block or an all-day chip of the grid, or a row of the Upcoming list, opens (docs/app-ios.md §4): a
+/// summary drawn here — the kind, the title, when and how long, the user's role, how many classes or events it
+/// overlaps — over a system list with the rest (design.md §3). Evaluations and slots are 42's and cannot be
+/// changed; a class or an event has "Edit", which opens its editor over this sheet, and both close together once
+/// the editor has saved or deleted.
 struct ItemDetailSheet: View {
     let item: AgendaItem
     /// The display zone of the grid the item was picked from.
     var timeZone: TimeZone = .current
 
+    @Environment(SessionStore.self) private var session
+    @Environment(TimetableStore.self) private var timetables
     @Environment(\.dismiss) private var dismiss
+
+    /// The editor "Edit" opened.
+    @State private var editing: DetailEditing?
+    /// The timetables are being read to find the class.
+    @State private var isFindingClass = false
+    /// Why the class could not be found; shown in an alert.
+    @State private var problem: APIFailure?
+    /// The editor saved or deleted: this sheet closes once the editor is down.
+    @State private var isFinished = false
+
+    /// Which editor a class or event opens.
+    private enum DetailEditing: Identifiable {
+        case event(PersonalEvent)
+        case classItem(Timetable, TimetableItem)
+
+        var id: String {
+            switch self {
+            case .event(let event): "event:\(event.id)"
+            case .classItem(_, let item): "class:\(item.id)"
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -35,6 +60,18 @@ struct ItemDetailSheet: View {
             .contentMargins(.top, 8, for: .scrollContent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if canEdit {
+                    ToolbarItem(placement: .topBarLeading) {
+                        if isFindingClass {
+                            ProgressView()
+                        } else {
+                            Button(action: edit) {
+                                Text("Edit", comment: "Detail sheet: opens the editor of the class or event")
+                            }
+                            .accessibilityIdentifier("detail.edit")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         dismiss()
@@ -44,8 +81,80 @@ struct ItemDetailSheet: View {
                     .accessibilityIdentifier("detail.done")
                 }
             }
+            .sheet(item: $editing, onDismiss: closeIfFinished) { editing in
+                switch editing {
+                case .event(let event):
+                    EventEditor(
+                        event: event, allDayZone: session.state.user?.timeZone ?? timeZone, timeZone: timeZone,
+                        onFinished: { isFinished = true })
+                case .classItem(let timetable, let item):
+                    TimetableItemEditor(timetable: timetable, item: item, onFinished: { isFinished = true })
+                }
+            }
+            .alert(Text(verbatim: problem?.message ?? ""), isPresented: isShowingProblem) {}
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Classes and events are the user's own; evaluations and slot windows are 42's.
+    private var canEdit: Bool {
+        item.kind == .classOccurrence || item.kind == .event
+    }
+
+    private var isShowingProblem: Binding<Bool> {
+        Binding {
+            problem != nil
+        } set: { isPresented in
+            if !isPresented {
+                problem = nil
+            }
+        }
+    }
+
+    /// An event opens its editor at once; a class is looked up in its timetable, which is read first when the
+    /// list is not loaded or no longer has it.
+    private func edit() {
+        switch item {
+        case .event(let event):
+            editing = .event(event)
+        case .classOccurrence(let occurrence):
+            Task { await editClass(occurrence) }
+        case .evaluation, .slotWindow:
+            break
+        }
+    }
+
+    private func editClass(_ occurrence: ClassOccurrence) async {
+        if let found = classEditing(for: occurrence) {
+            editing = found
+            return
+        }
+        isFindingClass = true
+        await timetables.load()
+        isFindingClass = false
+        if let found = classEditing(for: occurrence) {
+            editing = found
+        } else if case .failed(let failure) = timetables.loadState {
+            problem = failure
+        } else {
+            problem = .notFound
+        }
+    }
+
+    private func classEditing(for occurrence: ClassOccurrence) -> DetailEditing? {
+        guard
+            let timetable = timetables.set(id: occurrence.timetableID),
+            let item = timetable.items.first(where: { $0.id == occurrence.itemID })
+        else {
+            return nil
+        }
+        return .classItem(timetable, item)
+    }
+
+    private func closeIfFinished() {
+        if isFinished {
+            dismiss()
+        }
     }
 }
 

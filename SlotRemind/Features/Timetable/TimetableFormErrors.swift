@@ -1,11 +1,11 @@
 import Foundation
 
-/// One thing wrong with a timetable form, said in the app's own words (docs/app-ios.md §5.5): a 400's `details`
-/// only tell which field it is about, and the server's text never reaches the screen.
+/// One thing wrong with a timetable or event form, said in the app's own words (docs/app-ios.md §5.5): a 400's
+/// `details` only tell which field it is about, and the server's text never reaches the screen.
 enum FormIssue: Equatable, Hashable, Sendable {
     case nameMissing
     case nameTooLong
-    /// The period's last day is before its first.
+    /// The period's last day is before its first; an all-day event's too.
     case periodReversed
     case titleMissing
     case titleTooLong
@@ -17,6 +17,10 @@ enum FormIssue: Equatable, Hashable, Sendable {
     case endNotAfterStart
     /// The server refused the cell's day or times.
     case timeRejected
+    /// The server refused an event's start.
+    case startRejected
+    /// The server refused an all-day event's bounds: they were not midnights in the zone it keeps for the user.
+    case allDayRejected
     /// 409: the cell overlaps another cell of the same timetable.
     case overlap
     /// Anything that is not about one field: what was edited is gone (404), no network, a 5xx, a 400 that names a
@@ -57,6 +61,14 @@ enum FormIssue: Equatable, Hashable, Sendable {
             String(
                 localized: "This time is not valid.",
                 comment: "Class editor, under a time the server refused")
+        case .startRejected:
+            String(
+                localized: "This start time is not valid.",
+                comment: "Event editor, under the times: the server refused the start")
+        case .allDayRejected:
+            String(
+                localized: "The all-day dates could not be saved.",
+                comment: "Event editor, under the times: the server refused the bounds of an all-day event")
         case .overlap:
             APIFailure.overlap(nil).message
         case .failure(let failure):

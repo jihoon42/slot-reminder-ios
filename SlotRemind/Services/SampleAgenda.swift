@@ -12,8 +12,10 @@
     /// the first screen — screenshots and the smoke test do not depend on the time of day.
     ///
     /// The classes are not part of the pattern: they are the occurrences of timetable sets (`SampleTimetables`, or
-    /// the sets the `-uiTesting` server holds after the Timetable tab changed them), and the evaluations and slot
-    /// windows get the classes they overlap as conflicts from those occurrences, as the server computes them.
+    /// the sets the `-uiTesting` server holds after the Timetable tab changed them). The events are the pattern's
+    /// until the `-uiTesting` server has seeded them into its memory (`FakeEventServer`), where the event editor
+    /// writes them. The evaluations and slot windows get the classes and events they overlap as conflicts, as the
+    /// server computes them (`schedule.Conflicts`).
     enum SampleAgenda {
         /// The pattern's shapes: the full week and the single states of docs/design.md §6.
         enum Variant: Equatable, Sendable, CaseIterable {
@@ -59,25 +61,39 @@
         ///   - login: whose agenda it is: the evaluations name this login as the user.
         ///   - lastSyncAt: when 42 was last read for this user; nil for the demo account, which has no sync.
         ///   - timetables: the sets whose cells become the classes; the sample sets as of `now` when nil.
+        ///   - events: the events touching the range — the `-uiTesting` server's memory; the pattern's when nil.
         static func agenda(
             from: Date, to: Date, now: Date, originHour: Int, timeZone: TimeZone, variant: Variant = .full,
-            login: String = demoLogin, lastSyncAt: Date?, timetables: [Components.Schemas.Timetable]? = nil
+            login: String = demoLogin, lastSyncAt: Date?, timetables: [Components.Schemas.Timetable]? = nil,
+            events: [Components.Schemas.PersonalEvent]? = nil
         ) -> Components.Schemas.Agenda {
             let sets = timetables ?? SampleTimetables.sets(now: now, originHour: originHour, timeZone: timeZone)
             var items: [Components.Schemas.AgendaItem] = []
+            var patternEvents: [Components.Schemas.PersonalEvent] = []
             var weekStart = TimeRules.weekStart(containing: from, in: timeZone)
             while weekStart < to {
-                items += week(
+                let pieces = pieces(
                     start: weekStart, originHour: originHour, timeZone: timeZone, variant: variant, login: login,
                     timetables: sets)
+                items += pieces.items
+                patternEvents += pieces.events
                 weekStart = TimeRules.weekStart(weekStart, offsetBy: 1, in: timeZone)
             }
-            items = items.filter { item in
+            items += (events ?? patternEvents).map { .event($0) }
+            items = ordered(withConflicts(items)).filter { item in
                 let bounds = AgendaStore.bounds(of: item)
                 return bounds.start < to && bounds.end > from
             }
             return Components.Schemas.Agenda(
                 from: from, to: to, generated_at: now, last_sync_at: lastSyncAt, items: items)
+        }
+
+        /// The pattern's events of one week, as the `-uiTesting` server seeds them: the all-day ones bounded by
+        /// midnights of `allDayZone` — the account's zone on the server — as the real server stores them.
+        static func events(
+            weekStart: Date, originHour: Int, timeZone: TimeZone, allDayZone: TimeZone
+        ) -> [Components.Schemas.PersonalEvent] {
+            Pattern(weekStart: weekStart, originHour: originHour, timeZone: timeZone, allDayZone: allDayZone).events
         }
 
         /// One week of the pattern as the screens' own type, for previews and tests.
@@ -116,12 +132,26 @@
 
         // MARK: - The pattern
 
-        /// - Parameter timetables: the sets whose cells become the week's classes; the sample sets as of the week
-        ///   itself when nil — what previews and tests of one week mean.
+        /// - Parameters:
+        ///   - timetables: the sets whose cells become the week's classes; the sample sets as of the week itself
+        ///     when nil — what previews and tests of one week mean.
+        ///   - events: the week's events; the pattern's own when nil.
         static func week(
             start weekStart: Date, originHour: Int, timeZone: TimeZone, variant: Variant, login: String = demoLogin,
-            timetables: [Components.Schemas.Timetable]? = nil
+            timetables: [Components.Schemas.Timetable]? = nil, events: [Components.Schemas.PersonalEvent]? = nil
         ) -> [Components.Schemas.AgendaItem] {
+            let pieces = pieces(
+                start: weekStart, originHour: originHour, timeZone: timeZone, variant: variant, login: login,
+                timetables: timetables)
+            return ordered(withConflicts(pieces.items + (events ?? pieces.events).map { .event($0) }))
+        }
+
+        /// One week of a variant before its conflicts are known: the classes, evaluations and slot windows, and —
+        /// apart, so that the server's memory can stand in for them — the pattern's events.
+        private static func pieces(
+            start weekStart: Date, originHour: Int, timeZone: TimeZone, variant: Variant, login: String,
+            timetables: [Components.Schemas.Timetable]?
+        ) -> (items: [Components.Schemas.AgendaItem], events: [Components.Schemas.PersonalEvent]) {
             let pattern = Pattern(weekStart: weekStart, originHour: originHour, timeZone: timeZone, login: login)
             let sets = timetables ?? SampleTimetables.sets(now: weekStart, originHour: originHour, timeZone: timeZone)
             let classes = SampleTimetables.occurrences(
@@ -131,52 +161,62 @@
             func lessons(_ days: Set<Int>) -> [Components.Schemas.AgendaItem] {
                 classes.filter { days.contains(pattern.dayIndex(of: $0.starts_at)) }.map { ._class($0) }
             }
-            let items: [Components.Schemas.AgendaItem]
             switch variant {
             case .full:
-                items =
-                    lessons(Set(0...6)) + [pattern.mondayEvaluation] + pattern.tuesdayConflict
-                    + [pattern.wednesdaySlot] + pattern.thursday + pattern.allDay + pattern.weekend
+                return (
+                    lessons(Set(0...6)) + [
+                        pattern.mondayEvaluation, pattern.tuesdayWindow, pattern.wednesdaySlot,
+                        pattern.thursdayEvaluation, pattern.fridaySlot,
+                    ],
+                    pattern.events
+                )
             case .empty:
-                items = []
+                return ([], [])
             case .slotWindowsOnly:
-                items = [pattern.slot(day: 2, from: 30, to: 90), pattern.slot(day: 4, from: 60, to: 75)]
+                return ([pattern.slot(day: 2, from: 30, to: 90), pattern.slot(day: 4, from: 60, to: 75)], [])
             case .evaluations:
-                items = lessons([2, 3]) + [pattern.wednesdaySlot] + pattern.thursday
+                return (
+                    lessons([2, 3]) + [pattern.wednesdaySlot, pattern.thursdayEvaluation], [pattern.studyGroup]
+                )
             case .conflicts:
-                items = lessons([0]) + [pattern.mondayEvaluation] + pattern.tuesdayConflict
+                return (lessons([0]) + [pattern.mondayEvaluation, pattern.tuesdayWindow], [pattern.dentist])
             case .allDay:
-                items = pattern.allDay + [pattern.slot(day: 2, from: 30, to: 90)]
+                return (
+                    [pattern.fridaySlot, pattern.slot(day: 2, from: 30, to: 90)],
+                    [pattern.hackathon, pattern.rentDue, pattern.laundry]
+                )
             case .extendedAxis:
-                items = lessons([2]) + [pattern.wednesdaySlot] + pattern.outsideDefaultAxis
+                return (
+                    lessons([2]) + [pattern.wednesdaySlot, pattern.swimming], [pattern.nightShift(from: 1350, to: 1410)]
+                )
             case .pastMidnight:
-                items = lessons([2]) + [pattern.wednesdaySlot, pattern.nightShift(from: 1380, to: 1470)]
-            }
-            return withClassConflicts(items).sorted { lhs, rhs in
-                let left = AgendaStore.bounds(of: lhs).start
-                let right = AgendaStore.bounds(of: rhs).start
-                return left != right ? left < right : rank(lhs) < rank(rhs)
+                return (lessons([2]) + [pattern.wednesdaySlot], [pattern.nightShift(from: 1380, to: 1470)])
             }
         }
 
-        /// Every evaluation and slot window with the classes among `items` that it overlaps, ahead of the events
-        /// the pattern already names: the server's conflicts are by start, a class before an event
-        /// (`schedule.Conflicts`). Half-open, as there: a class that ends when the item begins is no conflict.
-        static func withClassConflicts(
-            _ items: [Components.Schemas.AgendaItem]
-        ) -> [Components.Schemas.AgendaItem] {
-            let classes = items.compactMap { item -> Components.Schemas.ClassOccurrence? in
-                if case ._class(let occurrence) = item { return occurrence }
-                return nil
-            }
-            func conflicts(
-                from begin: Date, to end: Date, events: [Components.Schemas.ConflictRef]
-            ) -> [Components.Schemas.ConflictRef] {
-                let overlapping = classes.filter { $0.starts_at < end && begin < $0.ends_at }.map {
-                    Components.Schemas.ConflictRef(
-                        _type: ._class, id: $0.item_id, title: $0.title, starts_at: $0.starts_at, ends_at: $0.ends_at)
+        /// Every evaluation and slot window with the classes and events among `items` that it overlaps, as the
+        /// server computes them (`schedule.Conflicts`): by start, a class before an event, then by id. Half-open,
+        /// as there: what ends when the item begins is no conflict.
+        static func withConflicts(_ items: [Components.Schemas.AgendaItem]) -> [Components.Schemas.AgendaItem] {
+            var candidates: [Components.Schemas.ConflictRef] = []
+            for item in items {
+                switch item {
+                case ._class(let occurrence):
+                    candidates.append(
+                        .init(
+                            _type: ._class, id: occurrence.item_id, title: occurrence.title,
+                            starts_at: occurrence.starts_at, ends_at: occurrence.ends_at))
+                case .event(let event):
+                    candidates.append(
+                        .init(
+                            _type: .event, id: event.id, title: event.title, starts_at: event.starts_at,
+                            ends_at: event.ends_at))
+                case .evaluation, .slot_window:
+                    break
                 }
-                return (overlapping + events.filter { $0._type == .event }).sorted { lhs, rhs in
+            }
+            func conflicts(from begin: Date, to end: Date) -> [Components.Schemas.ConflictRef] {
+                candidates.filter { $0.starts_at < end && begin < $0.ends_at }.sorted { lhs, rhs in
                     if lhs.starts_at != rhs.starts_at { return lhs.starts_at < rhs.starts_at }
                     if lhs._type != rhs._type { return lhs._type == ._class }
                     return (lhs.id ?? 0) < (rhs.id ?? 0)
@@ -185,15 +225,23 @@
             return items.map { item in
                 switch item {
                 case .evaluation(var evaluation):
-                    evaluation.conflicts = conflicts(
-                        from: evaluation.begin_at, to: evaluation.end_at, events: evaluation.conflicts)
+                    evaluation.conflicts = conflicts(from: evaluation.begin_at, to: evaluation.end_at)
                     return .evaluation(evaluation)
                 case .slot_window(var window):
-                    window.conflicts = conflicts(from: window.begin_at, to: window.end_at, events: window.conflicts)
+                    window.conflicts = conflicts(from: window.begin_at, to: window.end_at)
                     return .slot_window(window)
                 case ._class, .event:
                     return item
                 }
+            }
+        }
+
+        /// The server's order: start, then class, event, evaluation, slot window.
+        private static func ordered(_ items: [Components.Schemas.AgendaItem]) -> [Components.Schemas.AgendaItem] {
+            items.sorted { lhs, rhs in
+                let left = AgendaStore.bounds(of: lhs).start
+                let right = AgendaStore.bounds(of: rhs).start
+                return left != right ? left < right : rank(lhs) < rank(rhs)
             }
         }
 
@@ -211,14 +259,33 @@
             let weekStart: Date
             let originHour: Int
             let timeZone: TimeZone
+            /// Where the all-day events have their midnights: the account's zone on the server (data-model.md
+            /// §3.3), the device's unless said otherwise.
+            var allDayZone: TimeZone
             /// The user's own login, where the evaluations name them.
             let login: String
+
+            init(
+                weekStart: Date, originHour: Int, timeZone: TimeZone, allDayZone: TimeZone? = nil,
+                login: String = demoLogin
+            ) {
+                self.weekStart = weekStart
+                self.originHour = originHour
+                self.timeZone = timeZone
+                self.allDayZone = allDayZone ?? timeZone
+                self.login = login
+            }
 
             /// Ids change from week to week, as the server's would.
             private var weekNumber: Int64 { Int64((weekStart.timeIntervalSince1970 / 604_800).rounded()) }
 
             func midnight(_ day: Int) -> Date {
                 TimeRules.day(weekStart, offsetBy: day, in: timeZone)
+            }
+
+            /// The midnight that begins the same calendar day in the all-day zone.
+            func allDayMidnight(_ day: Int) -> Date {
+                LocalDate(midnight(day), in: timeZone).startOfDay(in: allDayZone)
             }
 
             /// Wall-clock time on a day of the week, as minutes after the origin hour.
@@ -258,6 +325,8 @@
                         chunk_count: (to - from) / 15, conflicts: conflicts))
             }
 
+            // MARK: 42 items
+
             /// Monday: the user evaluates Philosophers — in the middle of Operating systems, while the timetable
             /// has that class there.
             var mondayEvaluation: Components.Schemas.AgendaItem {
@@ -270,18 +339,9 @@
                         corrected_logins: ["student2"], conflicts: []))
             }
 
-            /// Tuesday: a slot window left open over the second half of a dentist appointment.
-            var tuesdayConflict: [Components.Schemas.AgendaItem] {
-                let dentist = event(
-                    1, "Dentist", color: "#FBD5DC", memo: "Check-up", starts: at(1, 150), ends: at(1, 240))
-                let window = slot(
-                    day: 1, from: 180, to: 240,
-                    conflicts: [
-                        .init(
-                            _type: .event, id: dentist.id, title: dentist.title, starts_at: dentist.starts_at,
-                            ends_at: dentist.ends_at)
-                    ])
-                return [.event(dentist), window]
+            /// Tuesday: a slot window left open over the second half of the dentist appointment.
+            var tuesdayWindow: Components.Schemas.AgendaItem {
+                slot(day: 1, from: 180, to: 240)
             }
 
             /// Wednesday: an open slot window, before the class without a colour.
@@ -289,53 +349,72 @@
                 slot(day: 2, from: 30, to: 90)
             }
 
-            /// Thursday: an event beside the morning's class (two lanes), then the user's own project is evaluated
-            /// by someone 42 does not name yet.
-            var thursday: [Components.Schemas.AgendaItem] {
-                let evaluation = Components.Schemas.Evaluation(
-                    _type: .evaluation, id: weekNumber * 10 + 2, role: .corrected, status: .scheduled,
-                    begin_at: at(3, 210), end_at: at(3, 255), duration_seconds: 2700,
-                    project: .init(value1: .init(id: 1331, name: "minishell", slug: "42cursus-minishell")),
-                    team: .init(id: weekNumber * 10 + 2, name: "\(login)'s group"),
-                    corrected_logins: [login, "student3"], conflicts: [])
-                return [
-                    .event(event(2, "Study group", place: "Cluster 2", starts: at(3, 90), ends: at(3, 180))),
-                    .evaluation(evaluation),
-                ]
+            /// Thursday: the user's own project is evaluated by someone 42 does not name yet.
+            var thursdayEvaluation: Components.Schemas.AgendaItem {
+                .evaluation(
+                    Components.Schemas.Evaluation(
+                        _type: .evaluation, id: weekNumber * 10 + 2, role: .corrected, status: .scheduled,
+                        begin_at: at(3, 210), end_at: at(3, 255), duration_seconds: 2700,
+                        project: .init(value1: .init(id: 1331, name: "minishell", slug: "42cursus-minishell")),
+                        team: .init(id: weekNumber * 10 + 2, name: "\(login)'s group"),
+                        corrected_logins: [login, "student3"], conflicts: []))
             }
 
-            /// Friday has three all-day events — one of them runs into Saturday — and a 15-minute slot window.
-            var allDay: [Components.Schemas.AgendaItem] {
-                [
-                    .event(
-                        event(3, "Hackathon", color: "#FBE7A6", starts: midnight(4), ends: midnight(6), allDay: true)),
-                    .event(event(4, "Rent due", starts: midnight(4), ends: midnight(5), allDay: true)),
-                    .event(
-                        event(5, "Laundry", color: "#E1EFB5", starts: midnight(4), ends: midnight(5), allDay: true)),
-                    slot(day: 4, from: 60, to: 75),
-                ]
+            /// Friday: a 15-minute slot window.
+            var fridaySlot: Components.Schemas.AgendaItem {
+                slot(day: 4, from: 60, to: 75)
             }
 
-            var weekend: [Components.Schemas.AgendaItem] {
-                [.event(event(6, "Gym", color: "#F4D2EE", starts: at(5, 30), ends: at(5, 90)))]
+            /// A class from 06:40, whatever the origin: the axis grows.
+            var swimming: Components.Schemas.AgendaItem {
+                ._class(
+                    Components.Schemas.ClassOccurrence(
+                        _type: ._class, item_id: 4, timetable_id: SampleTimetables.currentSetID,
+                        title: "Swimming", color: "#BFE9E4", location: "Pool", starts_at: clock(1, 400),
+                        ends_at: clock(1, 450)))
             }
 
-            /// Fixed times of day, whatever the origin: a class from 06:40 and an event from 22:30 to 23:30.
-            var outsideDefaultAxis: [Components.Schemas.AgendaItem] {
-                [
-                    ._class(
-                        Components.Schemas.ClassOccurrence(
-                            _type: ._class, item_id: 4, timetable_id: SampleTimetables.currentSetID,
-                            title: "Swimming", color: "#BFE9E4", location: "Pool", starts_at: clock(1, 400),
-                            ends_at: clock(1, 450))),
-                    nightShift(from: 1350, to: 1410),
-                ]
+            // MARK: Events
+
+            /// Tuesday: a dentist appointment, under the second half of which a slot window is left open.
+            var dentist: Components.Schemas.PersonalEvent {
+                event(1, "Dentist", color: "#FBD5DC", memo: "Check-up", starts: at(1, 150), ends: at(1, 240))
             }
 
-            /// Thursday night, in minutes after Thursday's midnight; past 1440 it runs into Friday.
-            func nightShift(from: Int, to: Int) -> Components.Schemas.AgendaItem {
+            /// Thursday: an event beside the morning's class (two lanes).
+            var studyGroup: Components.Schemas.PersonalEvent {
+                event(2, "Study group", place: "Cluster 2", starts: at(3, 90), ends: at(3, 180))
+            }
+
+            /// Friday has three all-day events; this one runs into Saturday.
+            var hackathon: Components.Schemas.PersonalEvent {
+                event(
+                    3, "Hackathon", color: "#FBE7A6", starts: allDayMidnight(4), ends: allDayMidnight(6), allDay: true)
+            }
+
+            var rentDue: Components.Schemas.PersonalEvent {
+                event(4, "Rent due", starts: allDayMidnight(4), ends: allDayMidnight(5), allDay: true)
+            }
+
+            var laundry: Components.Schemas.PersonalEvent {
+                event(5, "Laundry", color: "#E1EFB5", starts: allDayMidnight(4), ends: allDayMidnight(5), allDay: true)
+            }
+
+            /// Saturday morning.
+            var gym: Components.Schemas.PersonalEvent {
+                event(6, "Gym", color: "#F4D2EE", starts: at(5, 30), ends: at(5, 90))
+            }
+
+            /// Every event of the full week, in the order of their ids.
+            var events: [Components.Schemas.PersonalEvent] {
+                [dentist, studyGroup, hackathon, rentDue, laundry, gym]
+            }
+
+            /// Thursday night, in minutes after Thursday's midnight; past 1440 it runs into Friday. Fixed times of
+            /// day, whatever the origin.
+            func nightShift(from: Int, to: Int) -> Components.Schemas.PersonalEvent {
                 let end = to > TimeRules.minutesPerDay ? clock(4, to - TimeRules.minutesPerDay) : clock(3, to)
-                return .event(event(7, "Night shift", color: "#FFDCC2", starts: clock(3, from), ends: end))
+                return event(7, "Night shift", color: "#FFDCC2", starts: clock(3, from), ends: end)
             }
         }
     }

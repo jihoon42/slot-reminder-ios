@@ -1,12 +1,16 @@
 import SwiftUI
 
 /// Evaluations, open slot windows and personal events for the next 14 days (docs/app-ios.md §4), as a system
-/// `List` with a section per day (design.md §3). Pull down to ask the server for a 42 sync and reload.
-/// The empty state is one reassuring line; nothing explains itself. Where the sync stands is on the Week tab's
-/// status line; what a pull did about it is in the log (`com.slotremind.app` / `agenda`).
+/// `List` with a section per day (design.md §3). A row opens the same detail sheet as a block of the grid. Pull
+/// down to ask the server for a 42 sync and reload. The empty state is one reassuring line; nothing explains
+/// itself. Where the sync stands is on the Week tab's status line; what a pull did about it is in the log
+/// (`com.slotremind.app` / `agenda`).
 struct UpcomingView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
+
+    /// The row that was tapped: its detail sheet is up.
+    @State private var selectedItem: AgendaItem?
 
     var body: some View {
         NavigationStack {
@@ -16,7 +20,14 @@ struct UpcomingView: View {
                     ForEach(sections) { section in
                         Section {
                             ForEach(section.items) { item in
-                                UpcomingRow(item: item, now: context.date)
+                                Button {
+                                    selectedItem = item
+                                } label: {
+                                    UpcomingRow(item: item, now: context.date)
+                                }
+                                // A row that opens a sheet reads as content, not as a link in the accent colour.
+                                .tint(.primary)
+                                .accessibilityIdentifier("upcoming.row.\(item.id)")
                             }
                         } header: {
                             UpcomingDayHeader(day: section.day)
@@ -45,6 +56,9 @@ struct UpcomingView: View {
                 }
             }
             .navigationTitle(Text("Upcoming", comment: "Tab title: the next 14 days as a list"))
+        }
+        .sheet(item: $selectedItem) { item in
+            ItemDetailSheet(item: item, timeZone: .current)
         }
     }
 }
@@ -94,6 +108,8 @@ struct UpcomingRow: View {
                     )
             }
         }
+        // The whole row, its blank end included, is the tap target.
+        .contentShape(Rectangle())
     }
 
     private var symbol: String {
