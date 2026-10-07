@@ -235,8 +235,9 @@ final class TimetableStore {
 
     /// Runs a write and applies what it came to: the list takes the server's answer, and the agenda is read again
     /// when `user` is given. A 404 means the list no longer matched the server, so both are read again. A write
-    /// that outlives a logout changes nothing.
-    private func write<Value>(
+    /// that outlives a logout changes nothing. (`Value: Sendable`: the result crosses from the call's context back
+    /// to the main actor, which Swift 6.1 — CI's — checks.)
+    private func write<Value: Sendable>(
         reloadingAgendaFor user: User?,
         _ call: () async throws -> Result<Value, APIFailure>,
         apply: (Value) -> Void
