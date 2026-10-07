@@ -134,11 +134,8 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
 
         tabBar.buttons["Upcoming"].tap()
-        let eventRow = app.descendants(matching: .any)
-            .matching(
-                NSPredicate(format: "identifier BEGINSWITH 'upcoming.row.event:' AND label CONTAINS 'Board games'")
-            )
-            .firstMatch
+        // The fake server numbers the events it creates from 5000: this is the first and only one.
+        let eventRow = app.descendants(matching: .any)["upcoming.row.event:5000"]
         for _ in 0..<10 where !eventRow.exists {
             app.swipeUp()
         }
