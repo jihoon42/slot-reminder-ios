@@ -35,8 +35,6 @@ struct WeekGrid: View {
     /// The first scroll position is for the first time the grid shows and for the first week that loads into it,
     /// not for every return to its tab.
     @State private var firstScroll = WeekFirstScroll()
-    /// The long press under way has been reported: the gesture keeps changing while the finger is down.
-    @State private var pressFired = false
 
     private static let firstScrollTarget = "week.firstScroll"
 
@@ -189,33 +187,19 @@ struct WeekGrid: View {
 
     // MARK: - A long press
 
-    /// Under the blocks and over the lines: an empty spot of the columns takes a long press (docs/app-ios.md
-    /// §4). The press and a zero-distance drag run as one gesture, beside the scroll rather than instead of it:
-    /// the drag knows where the finger came down, the press says when it has been there for half a second, and
-    /// it fails as soon as the finger moves, so scrolling is left alone. A block over this layer takes its own
-    /// touches.
+    /// Under the blocks and over the lines: an empty spot of the columns takes a long press (docs/app-ios.md §4)
+    /// through UIKit's recognizer (`WeekPressLayer`): half a second with the finger still, and the finger moving
+    /// first is a scroll, which the scroll view keeps. A block over this layer takes its own touches, so nothing
+    /// happens on one.
     private func pressLayer(metrics: WeekGridMetrics) -> some View {
-        Color.clear
-            .frame(width: metrics.columnsWidth, height: metrics.contentHeight)
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.5)
-                    .simultaneously(with: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-                    .onChanged { value in
-                        guard value.first == true, !pressFired, let touch = value.second?.startLocation else {
-                            return
-                        }
-                        pressFired = true
-                        if let slot = metrics.slot(at: touch) {
-                            onLongPress(slot)
-                        }
-                    }
-                    .onEnded { _ in
-                        pressFired = false
-                    }
-            )
-            .offset(x: WeekGridMetrics.gutterWidth)
-            .accessibilityHidden(true)
+        WeekPressLayer { touch in
+            if let slot = metrics.slot(at: touch) {
+                onLongPress(slot)
+            }
+        }
+        .frame(width: metrics.columnsWidth, height: metrics.contentHeight)
+        .padding(.leading, WeekGridMetrics.gutterWidth)
+        .accessibilityHidden(true)
     }
 
     /// The hour-long placeholder on the pressed spot (design.md §5.10), with the dialog that asks what to add
