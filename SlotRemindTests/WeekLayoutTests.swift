@@ -66,7 +66,7 @@ struct WeekLayoutTests {
 
     // MARK: - Shape
 
-    @Test("an empty week has seven days, no blocks and the default axis")
+    @Test("an empty week has seven days and no blocks; the axis is the whole day")
     func emptyWeek() {
         let layout = Self.layout([])
         #expect(layout.days.count == 7)
@@ -74,9 +74,9 @@ struct WeekLayoutTests {
         #expect(layout.days[0].start == Self.seoulWeek)
         #expect(layout.days[6].end == Self.at(2026, 10, 12, 0, 0, in: Self.seoul))
         #expect(layout.days.allSatisfy { $0.blocks.isEmpty && $0.allDay.isEmpty })
-        #expect(layout.axisStart == 8 * 60)
-        #expect(layout.axisEnd == 22 * 60)
-        #expect(layout.axisHeight == 14 * 60)
+        #expect(WeekLayout.axisStart == 0)
+        #expect(WeekLayout.axisEnd == 24 * 60)
+        #expect(WeekLayout.axisHeight == 24 * 60)
         #expect(!layout.hasAllDayItems)
     }
 
@@ -210,8 +210,6 @@ struct WeekLayoutTests {
         #expect(friday.isContinuation)
         #expect(!friday.continues)
         #expect(friday.id == "event:203#4")
-        #expect(layout.axisStart == 0)
-        #expect(layout.axisEnd == 1440)
     }
 
     @Test("Sunday into Monday: this week keeps the Sunday part, next week draws the Monday part")
@@ -261,30 +259,32 @@ struct WeekLayoutTests {
         #expect(
             layout.days.map { $0.allDay.map(\.id) } == [[], [], [], [], ["event:202"], ["event:205"], ["event:205"]])
         #expect(layout.hasAllDayItems)
-        #expect(layout.axisStart == 8 * 60, "all-day items do not touch the axis")
     }
 
     // MARK: - Axis
 
     @Test(
-        "the axis grows to the full hour of an item outside 08:00–22:00 and never shrinks",
+        "the axis is the whole day whatever the items: an early or a late one is placed at its minutes, nothing grows",
         arguments: [
-            (6, 40, 7, 30, 360, 1320),  // 06:40 → 06:00
-            (21, 0, 23, 30, 480, 1440),  // 23:30 → 24:00
-            (7, 59, 9, 0, 420, 1320),  // 07:59 → 07:00
-            (8, 0, 22, 0, 480, 1320),  // exactly the default range: unchanged
-            (10, 0, 11, 0, 480, 1320),  // inside: unchanged
-            (21, 30, 22, 1, 480, 1380),  // 22:01 → 23:00
+            (6, 40, 7, 30, 400, 450),  // 06:40, once below the 08:00 the axis began at
+            (21, 0, 23, 30, 1260, 1410),  // 23:30, once past the 22:00 it ended at
+            (0, 0, 0, 15, 0, 15),  // the first quarter of the day
+            (23, 45, 24, 0, 1425, 1440),  // the last: ends at midnight without going on
+            (10, 0, 11, 0, 600, 660),
         ]
     )
-    func axis(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int, axisStart: Int, axisEnd: Int) {
+    func axis(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int, yStart: Int, yEnd: Int) throws {
         let item = Self.eventItem(
             1, Self.at(2026, 10, 7, startHour, startMinute, in: Self.seoul),
             Self.at(2026, 10, 7, endHour, endMinute, in: Self.seoul)
         )
         let layout = Self.layout([item])
-        #expect(layout.axisStart == axisStart)
-        #expect(layout.axisEnd == axisEnd)
+        let block = try #require(layout.days[2].blocks.first)
+        #expect(block.yStart == yStart)
+        #expect(block.yEnd == yEnd)
+        #expect(!block.continues && !block.isContinuation)
+        #expect(layout.days[3].blocks.isEmpty)
+        #expect(WeekLayout.axisStart == 0 && WeekLayout.axisEnd == 1440)
     }
 
     @Test("an end with seconds rounds up to the next minute")
@@ -356,7 +356,5 @@ struct WeekLayoutTests {
         #expect(sunday.map { [$0.yStart, $0.yEnd] } == [[0, 30], [90, 105], [600, 630]])
         #expect(sunday[0].isContinuation)
         #expect(layout.days.flatMap(\.blocks).allSatisfy { $0.item.id != "event:4" })
-        #expect(layout.axisStart == 0, "the continuation at 00:00 opens the axis")
-        #expect(layout.axisEnd == 1440, "the Saturday part ends at midnight")
     }
 }

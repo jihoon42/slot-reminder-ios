@@ -60,15 +60,16 @@ struct SampleAgendaTests {
         #expect(evaluations.contains { $0.role == .corrected && $0.correctorLogin == nil })
     }
 
-    @Test("whatever hour it hangs on, the pattern stays inside the default axis", arguments: SampleAgenda.originHours)
-    func staysOnDefaultAxis(originHour: Int) {
+    @Test(
+        "whatever hour it hangs on, the pattern stays in the daytime, 08:30 to 19:15",
+        arguments: SampleAgenda.originHours)
+    func staysInTheDaytime(originHour: Int) {
         let items = SampleAgenda.items(weekStart: Self.weekStart, originHour: originHour, timeZone: Self.seoul)
         let layout = WeekLayout(items: items, weekStart: Self.weekStart, timeZone: Self.seoul)
-        #expect(layout.axisStart == WeekLayout.defaultAxisStart)
-        #expect(layout.axisEnd == WeekLayout.defaultAxisEnd)
         let blocks = layout.days.flatMap(\.blocks)
         #expect(blocks.map(\.yStart).min() == originHour * 60 + 30)
         #expect(blocks.map(\.yEnd).max() == originHour * 60 + 255)
+        #expect(SampleAgenda.daytimeHours.contains(originHour) && SampleAgenda.daytimeHours.contains(19))
     }
 
     @Test(
@@ -96,18 +97,19 @@ struct SampleAgendaTests {
             // Friday's window sits under three all-day events, which never conflict (data-model.md §6).
             #expect(windows.map(\.conflicts.count).sorted() == [0, 0])
             #expect(items.filter { $0.kind == .event }.allSatisfy { !$0.hasConflict })
-        case .empty, .full, .extendedAxis, .pastMidnight:
+        case .empty, .full, .dayEdges, .pastMidnight:
             break
         }
     }
 
-    @Test("the longer-axis week runs from 06:00 to midnight")
-    func extendedAxis() {
-        let items = SampleAgenda.items(.extendedAxis, weekStart: Self.weekStart, timeZone: Self.seoul)
+    @Test("the early-and-late week has a class from 06:40 and an event until 23:30, both inside their day")
+    func dayEdges() {
+        let items = SampleAgenda.items(.dayEdges, weekStart: Self.weekStart, timeZone: Self.seoul)
         let layout = WeekLayout(items: items, weekStart: Self.weekStart, timeZone: Self.seoul)
-        #expect(layout.axisStart == 360, "a class from 06:40")
-        #expect(layout.axisEnd == 1440, "an event until 23:30")
-        #expect(layout.days.flatMap(\.blocks).allSatisfy { !$0.continues && !$0.isContinuation })
+        let blocks = layout.days.flatMap(\.blocks)
+        #expect(blocks.contains { $0.yStart == 400 && $0.yEnd == 450 }, "a class from 06:40")
+        #expect(blocks.contains { $0.yStart == 1350 && $0.yEnd == 1410 }, "an event until 23:30")
+        #expect(blocks.allSatisfy { !$0.continues && !$0.isContinuation })
     }
 
     @Test("the past-midnight week cuts its night event in two, and the piece after midnight opens the whole day")
@@ -116,8 +118,6 @@ struct SampleAgendaTests {
         let layout = WeekLayout(items: items, weekStart: Self.weekStart, timeZone: Self.seoul)
         #expect(layout.days[3].blocks.contains { $0.continues && $0.yStart == 1380 && $0.yEnd == 1440 })
         #expect(layout.days[4].blocks.contains { $0.isContinuation && $0.yStart == 0 && $0.yEnd == 30 })
-        #expect(layout.axisStart == 0)
-        #expect(layout.axisEnd == 1440)
     }
 
     @Test("the fake server's answer is cut to the range, in the server's order, with ids that differ by week")

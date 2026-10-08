@@ -158,12 +158,12 @@
         WeekStatePreview(variant: .allDay).preferredColorScheme(.dark)
     }
 
-    #Preview("Week · longer axis") {
-        WeekStatePreview(variant: .extendedAxis)
+    #Preview("Week · early and late") {
+        WeekStatePreview(variant: .dayEdges)
     }
 
-    #Preview("Week · longer axis · dark") {
-        WeekStatePreview(variant: .extendedAxis).preferredColorScheme(.dark)
+    #Preview("Week · early and late · dark") {
+        WeekStatePreview(variant: .dayEdges).preferredColorScheme(.dark)
     }
 
     #Preview("Week · past midnight") {

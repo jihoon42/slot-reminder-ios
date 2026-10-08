@@ -61,8 +61,9 @@ struct WeekGridMetrics: Equatable, Sendable {
         self.axisEnd = axisEnd
     }
 
-    init(width: CGFloat, layout: WeekLayout) {
-        self.init(width: width, axisStart: layout.axisStart, axisEnd: layout.axisEnd)
+    /// The grid as drawn: the whole day (`WeekLayout.axisStart`, `axisEnd`).
+    init(width: CGFloat) {
+        self.init(width: width, axisStart: WeekLayout.axisStart, axisEnd: WeekLayout.axisEnd)
     }
 
     // MARK: - Columns and the axis
@@ -229,13 +230,14 @@ struct WeekGridMetrics: Equatable, Sendable {
         (axisStart...axisEnd).contains(minute)
     }
 
-    /// The minute the grid first shows at its top (§5.6): 08:00, or an hour before now when today is in the week
-    /// and now is on the axis. `nowMinute` is nil for a week without today.
+    /// Where a week without today opens: 08:00.
+    static let otherWeekFirstMinute = 8 * 60
+
+    /// The minute the grid first shows at its top (§5.6): an hour before now when today is in the week (00:00 at
+    /// the earliest), 08:00 in any other week. `nowMinute` is nil for a week without today.
     func firstScrollMinute(nowMinute: Int?) -> Int {
-        if let nowMinute, (axisStart..<axisEnd).contains(nowMinute) {
-            return max(axisStart, nowMinute - 60)
-        }
-        return max(axisStart, min(WeekLayout.defaultAxisStart, axisEnd))
+        let minute = nowMinute.map { $0 - 60 } ?? Self.otherWeekFirstMinute
+        return min(max(minute, axisStart), axisEnd)
     }
 
     /// How far down the content `minute` is when it should sit at the top of the viewport, the margin above it

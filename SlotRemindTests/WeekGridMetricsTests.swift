@@ -9,8 +9,8 @@ import Testing
 @Suite("WeekGridMetrics")
 struct WeekGridMetricsTests {
     static let seoul = TimeZone(identifier: "Asia/Seoul") ?? .gmt
-    /// iPhone SE and 12 mini, the default axis 08:00–22:00.
-    static let narrow = WeekGridMetrics(width: 375, axisStart: 480, axisEnd: 1320)
+    /// iPhone SE and 12 mini: the whole day, as the grid draws it.
+    static let narrow = WeekGridMetrics(width: 375)
     /// `(375 − 34) / 7`.
     static let narrowColumn: CGFloat = 341.0 / 7
 
@@ -67,7 +67,7 @@ struct WeekGridMetricsTests {
 
     @Test("the content is as tall as the axis plus a margin at each end")
     func contentHeight() {
-        #expect(Self.narrow.contentHeight == CGFloat(840 + 2 * 8))
+        #expect(Self.narrow.contentHeight == CGFloat(1440 + 2 * 8))
         #expect(WeekGridMetrics(width: 375, axisStart: 360, axisEnd: 1440).contentHeight == CGFloat(1080 + 2 * 8))
     }
 
@@ -107,7 +107,7 @@ struct WeekGridMetricsTests {
         let frame = Self.narrow.frame(for: Self.block(day: 2, start: 570, end: 615))
         #expect(Self.isClose(frame.minX, 2 * Self.narrowColumn))
         #expect(Self.isClose(frame.width, Self.narrowColumn - 1))
-        #expect(frame.minY == 98)
+        #expect(frame.minY == 578)
         #expect(frame.height == 45)
     }
 
@@ -116,7 +116,7 @@ struct WeekGridMetricsTests {
         let frame = Self.narrow.frame(for: Self.block(overlay: true, day: 1, start: 540, end: 570))
         #expect(Self.isClose(frame.minX, Self.narrowColumn + 2))
         #expect(Self.isClose(frame.width, Self.narrowColumn - 1 - 4))
-        #expect(frame.minY == 68, "the top is the start time, not inset")
+        #expect(frame.minY == 548, "the top is the start time, not inset")
         #expect(frame.height == 30, "the height is the length, not inset")
     }
 
@@ -245,38 +245,36 @@ struct WeekGridMetricsTests {
 
     @Test(
         "the current-time line is drawn only while now is on the axis",
-        arguments: [(479, false), (480, true), (900, true), (1320, true), (1321, false)]
+        arguments: [(-1, false), (0, true), (900, true), (1440, true), (1441, false)]
     )
     func nowLine(minute: Int, shown: Bool) {
         #expect(Self.narrow.showsNowLine(atMinute: minute) == shown)
     }
 
     @Test(
-        "the grid first shows 08:00, or an hour before now when today is in the week and now is on the axis",
+        "the grid first shows an hour before now on this week, midnight at the earliest, and 08:00 on another week",
         arguments: [
-            (480, 1320, nil, 480),  // another week
-            (480, 1320, 630, 570),  // 10:30 → 09:30
-            (480, 1320, 500, 480),  // 08:20 → not above the axis
-            (480, 1320, 479, 480),  // before the axis
-            (480, 1320, 1319, 1259),  // 21:59 → 20:59
-            (480, 1320, 1320, 480),  // the end of the axis is no longer on it
-            (480, 1320, 1400, 480),  // late evening
-            (360, 1440, nil, 480),  // a longer axis still opens at 08:00
-            (360, 1440, 400, 360),  // 06:40 on an axis from 06:00
-            (360, 1440, 1430, 1370),
-            (0, 1440, 30, 0),
-        ] as [(Int, Int, Int?, Int)]
+            (nil, 480),  // another week
+            (630, 570),  // 10:30 → 09:30
+            (500, 440),  // 08:20 → 07:20: nothing holds it at 08:00 any more
+            (61, 1),  // 01:01 → 00:01
+            (60, 0),  // 01:00 → midnight
+            (30, 0),  // 00:30 → not above the day
+            (0, 0),
+            (1400, 1340),  // 23:20 → 22:20
+            (1439, 1379),
+        ] as [(Int?, Int)]
     )
-    func firstScroll(axisStart: Int, axisEnd: Int, nowMinute: Int?, expected: Int) {
-        let metrics = WeekGridMetrics(width: 375, axisStart: axisStart, axisEnd: axisEnd)
-        #expect(metrics.firstScrollMinute(nowMinute: nowMinute) == expected)
+    func firstScroll(nowMinute: Int?, expected: Int) {
+        #expect(Self.narrow.firstScrollMinute(nowMinute: nowMinute) == expected)
+        #expect(WeekGridMetrics.otherWeekFirstMinute == 8 * 60)
     }
 
     @Test("scrolling to a minute leaves the margin above it in view")
     func scrollOffset() {
-        #expect(Self.narrow.scrollOffset(forMinute: 480) == 0)
-        #expect(Self.narrow.scrollOffset(forMinute: 570) == 90)
-        #expect(Self.narrow.scrollOffset(forMinute: 100) == 0, "never above the content")
+        #expect(Self.narrow.scrollOffset(forMinute: 0) == 0)
+        #expect(Self.narrow.scrollOffset(forMinute: 570) == 570)
+        #expect(Self.narrow.scrollOffset(forMinute: -30) == 0, "never above the content")
         let leftAbove = Self.narrow.y(forMinute: 570) - Self.narrow.scrollOffset(forMinute: 570)
         #expect(leftAbove == WeekGridMetrics.verticalMargin)
     }
@@ -284,15 +282,15 @@ struct WeekGridMetricsTests {
     // MARK: - A pressed spot
 
     /// Points of the columns area at 375 pt: x from Monday's leading edge (a column is 48.71 pt), y from the top
-    /// of the content (the axis begins 8 pt down).
+    /// of the content (the axis begins 8 pt down, at midnight).
     static let slotCases: [(x: Double, y: Double, day: Int?, minute: Int?)] = [
-        (0, 8, 0, 480),  // the top-left corner: Monday 08:00
+        (0, 8, 0, 0),  // the top-left corner: Monday 00:00
         (0, 7.9, nil, nil),  // the margin above the axis
-        (293.3, 98.5, 6, 570),  // Sunday 09:30, the half minute dropped
-        (293.3, 108, 6, 570),  // 09:40 is the quarter hour before
-        (-5, 22.9, 0, 480),  // left of Monday is Monday; 08:14 is 08:00
-        (1_000, 847, 6, 1_305),  // right of Sunday is Sunday; the last minute of the axis is 21:45
-        (100, 848, nil, nil),  // the end of the axis is no longer on it
+        (293.3, 98.5, 6, 90),  // Sunday 01:30, the half minute dropped
+        (293.3, 108, 6, 90),  // 01:40 is the quarter hour before
+        (-5, 22.9, 0, 0),  // left of Monday is Monday; 00:14 is 00:00
+        (1_000, 1_447, 6, 1_425),  // right of Sunday is Sunday; the last minute of the axis is 23:45
+        (100, 1_448, nil, nil),  // the end of the axis is no longer on it
         (100, 2_000, nil, nil),
     ]
 
@@ -301,19 +299,19 @@ struct WeekGridMetricsTests {
         let slot = Self.narrow.slot(at: CGPoint(x: x, y: y))
         #expect(slot?.dayIndex == day)
         #expect(slot?.minute == minute)
-        #expect(WeekGridMetrics(width: 20, axisStart: 480, axisEnd: 1320).slot(at: CGPoint(x: x, y: y)) == nil)
+        #expect(WeekGridMetrics(width: 20).slot(at: CGPoint(x: x, y: y)) == nil)
     }
 
-    @Test("the placeholder fills its column for an hour from the slot, and stops where the axis ends")
+    @Test("the placeholder fills its column for an hour from the slot, and stops where the day ends")
     func placeholderFrame() {
         let metrics = Self.narrow
         let sunday = metrics.placeholderFrame(for: GridSlot(dayIndex: 6, minute: 570))
         #expect(Self.isClose(sunday.minX, 6 * Self.narrowColumn))
-        #expect(sunday.minY == CGFloat(98), "8 pt of margin and 90 minutes")
+        #expect(sunday.minY == CGFloat(578), "8 pt of margin and 570 minutes")
         #expect(Self.isClose(sunday.width, Self.narrowColumn - 1))
         #expect(sunday.height == CGFloat(60))
-        let late = metrics.placeholderFrame(for: GridSlot(dayIndex: 0, minute: 1_290))
-        #expect(late.height == CGFloat(30), "21:30 to the end of the axis at 22:00")
-        #expect(metrics.placeholderFrame(for: GridSlot(dayIndex: 0, minute: 1_320)).height == 0)
+        let late = metrics.placeholderFrame(for: GridSlot(dayIndex: 0, minute: 1_410))
+        #expect(late.height == CGFloat(30), "23:30 to the end of the axis at midnight")
+        #expect(metrics.placeholderFrame(for: GridSlot(dayIndex: 0, minute: 1_440)).height == 0)
     }
 }

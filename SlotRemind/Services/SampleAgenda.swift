@@ -31,26 +31,29 @@
             case conflicts
             /// All-day events: one over two days, and a day with three.
             case allDay
-            /// A class from 06:40 and an event until 23:30: the axis grows to 06:00–24:00.
-            case extendedAxis
-            /// An event from 23:00 to 00:30: cut in two at midnight, and the axis covers the whole day.
+            /// A class from 06:40 and an event until 23:30: items at the edges of the day.
+            case dayEdges
+            /// An event from 23:00 to 00:30: cut in two at midnight.
             case pastMidnight
         }
 
-        /// The hours the pattern may start at: its last item ends 4 h 15 min later, inside the default axis.
+        /// The hours the pattern may start at: its last item ends 4 h 15 min later, by 20:00 at the latest.
         static let originHours = 8...15
+        /// The hours the pattern follows the clock in: the grid opens an hour before now (design.md §5.6), so in
+        /// the daytime the pattern lands on its first screen. At night the pattern goes to the morning — the first
+        /// screen is the evening then, and the smoke test scrolls to it (docs/app-ios.md §9).
+        static let daytimeHours = 8..<22
 
         /// The logins of the two accounts the `-uiTesting` server knows: the reviewer's demo account and a regular
         /// student. Invented, like every login in the pattern.
         static let demoLogin = "demo"
         static let studentLogin = "student1"
 
-        /// The hour to hang the pattern on so that it is on screen at the grid's first scroll position: the
-        /// current hour while now is on the default axis, kept within `originHours`; 08:00 otherwise.
+        /// The hour to hang the pattern on: the current hour kept within `originHours` while it is daytime, 08:00
+        /// otherwise.
         static func originHour(now: Date, timeZone: TimeZone) -> Int {
             let hour = TimeRules.wallClockMinutes(now, in: timeZone) / 60
-            let axis = (WeekLayout.defaultAxisStart / 60)..<(WeekLayout.defaultAxisEnd / 60)
-            guard axis.contains(hour) else { return originHours.lowerBound }
+            guard daytimeHours.contains(hour) else { return originHours.lowerBound }
             return min(max(hour, originHours.lowerBound), originHours.upperBound)
         }
 
@@ -197,7 +200,7 @@
                     [pattern.fridaySlot, pattern.slot(day: 2, from: 30, to: 90)],
                     [pattern.hackathon, pattern.rentDue, pattern.laundry]
                 )
-            case .extendedAxis:
+            case .dayEdges:
                 return (
                     lessons([2]) + [pattern.wednesdaySlot, pattern.swimming], [pattern.nightShift(from: 1350, to: 1410)]
                 )
@@ -380,7 +383,7 @@
                 slot(day: 4, from: 60, to: 75)
             }
 
-            /// A class from 06:40, whatever the origin: the axis grows.
+            /// A class from 06:40, whatever the origin: the earliest block of any sample week.
             var swimming: Components.Schemas.AgendaItem {
                 ._class(
                     Components.Schemas.ClassOccurrence(
