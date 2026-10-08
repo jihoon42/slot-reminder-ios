@@ -1,3 +1,5 @@
 // Copy to Config/Local.xcconfig (gitignored) to run on a real device. Simulator builds do not need it.
-// Team id of your Apple ID's personal team: Xcode → Settings → Accounts → (your Apple ID) → Team.
+// Team id: Xcode → Settings → Accounts → (your Apple ID) → Team. A free Apple ID's personal team installs the app
+// (re-signed every 7 days); push needs the Apple Developer Program team — the one whose APNs key the server holds
+// (docs/app-ios.md §10) — because the aps-environment entitlement only signs under a paid team.
 DEVELOPMENT_TEAM = ABCDE12345

@@ -45,6 +45,12 @@ targets:
           - Info.plist
     dependencies:
       - package: APIClient
+    # Generated next to Info.plist and not committed (.gitignore). `development` is the sandbox gateway of a Debug
+    # build; archiving for TestFlight or the App Store signs it as `production` (docs/app-ios.md §5.3).
+    entitlements:
+      path: SlotRemind/SlotRemind.entitlements
+      properties:
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.slotremind.app
