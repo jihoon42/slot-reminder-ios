@@ -22,7 +22,7 @@ struct FeedStoreTests {
                 serverURL: try #require(URL(string: "https://api.example.com/v1")),
                 configuration: APIClientFactory.configuration,
                 transport: transport,
-                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})]
+                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })]
             )
             store = FeedStore(client: client)
         }
@@ -122,7 +122,7 @@ struct FeedStoreTests {
         let client = Client(
             serverURL: try #require(URL(string: "https://api.example.com/v1")),
             configuration: APIClientFactory.configuration, transport: gate,
-            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})])
+            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })])
         let store = FeedStore(client: client)
         let writing = Task { await store.create(FeedInput()) }
         try await Task.sleep(for: .milliseconds(50))

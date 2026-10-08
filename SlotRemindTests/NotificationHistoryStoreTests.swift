@@ -22,7 +22,7 @@ struct NotificationHistoryStoreTests {
                 serverURL: try #require(URL(string: "https://api.example.com/v1")),
                 configuration: APIClientFactory.configuration,
                 transport: transport,
-                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})]
+                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })]
             )
             store = NotificationHistoryStore(client: client)
         }
@@ -104,7 +104,7 @@ struct NotificationHistoryStoreTests {
         let client = Client(
             serverURL: try #require(URL(string: "https://api.example.com/v1")),
             configuration: APIClientFactory.configuration, transport: gate,
-            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})])
+            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })])
         let store = NotificationHistoryStore(client: client)
         let loading = Task { await store.load() }
         try await Task.sleep(for: .milliseconds(50))

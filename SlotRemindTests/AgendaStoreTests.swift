@@ -62,7 +62,7 @@ struct AgendaStoreTests {
                 middlewares: [
                     AuthMiddleware(
                         token: { "fixture-session-token" },
-                        onUnauthorized: { unauthorizedCalls.withLock { $0 += 1 } }
+                        onUnauthorized: { _ in unauthorizedCalls.withLock { $0 += 1 } }
                     )
                 ]
             )
@@ -419,6 +419,17 @@ struct AgendaStoreTests {
         #expect(harness.store.lastRefresh == .requested(false), "still what the last sync request did")
         #expect(harness.slept.withLock { $0 }.isEmpty, "nothing to wait for")
         #expect(!harness.store.isLoading)
+    }
+
+    @Test("the first load is over once a refresh has ended, with or without an agenda, and starts over on reset")
+    func firstLoadOver() async throws {
+        let harness = try Harness(responses: [.networkFailure, .networkFailure])
+        #expect(!harness.store.isFirstLoadOver, "nothing has been asked for yet")
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        #expect(harness.store.isFirstLoadOver, "the attempt ended empty-handed: the status line says offline")
+        #expect(harness.store.weeks.isEmpty && harness.store.lastRefresh == .failed(.network))
+        await harness.store.reset()
+        #expect(!harness.store.isFirstLoadOver, "signed out: the next user's first load is ahead")
     }
 
     @Test("a week that cannot be loaded while moving is reported as offline; the others stay")

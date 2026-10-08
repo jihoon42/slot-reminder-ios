@@ -188,7 +188,7 @@ struct SampleAgendaTests {
         Client(
             serverURL: try #require(URL(string: "https://uitest.invalid/v1")),
             configuration: APIClientFactory.configuration, transport: transport,
-            middlewares: [AuthMiddleware(token: { token }, onUnauthorized: {})])
+            middlewares: [AuthMiddleware(token: { token }, onUnauthorized: { _ in })])
     }
 
     @Test("the evaluations name whoever the agenda belongs to")

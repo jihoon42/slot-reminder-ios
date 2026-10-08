@@ -26,7 +26,7 @@ struct RouterTests {
                 serverURL: try #require(URL(string: "https://api.example.com/v1")),
                 configuration: APIClientFactory.configuration,
                 transport: transport,
-                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})]
+                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })]
             )
             let now = AgendaStoreTests.fixedNow
             let zone = AgendaStoreTests.seoul
