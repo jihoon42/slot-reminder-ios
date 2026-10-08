@@ -4,7 +4,8 @@ import SwiftUI
 /// planned for the user, newest first, in a system `List` with a section per day. The end of the list asks for the
 /// next page; pulling down reads the first page again. A row about an evaluation opens its detail sheet — from the
 /// agenda on hand, or from the server through `Router`; a slot reminder opens its window's sheet when the agenda on
-/// hand still has that window and something of it can still be booked, and is a plain row otherwise.
+/// hand still has that window and something of it can still be booked, and is a plain row otherwise. A row's route
+/// is the one a push about it carries (`PushRoute`), resolved the same way (`Router.resolve`, §5.3).
 struct NotificationHistoryView: View {
     @Environment(NotificationHistoryStore.self) private var history
     @Environment(AgendaStore.self) private var agenda
@@ -32,7 +33,9 @@ struct NotificationHistoryView: View {
         .sheet(item: $selectedItem) { item in
             ItemDetailSheet(item: item, timeZone: .current)
         }
-        .alert(Text(verbatim: lookupFailure.map(Self.lookupMessage) ?? ""), isPresented: isShowingLookupFailure) {}
+        .alert(
+            Text(verbatim: lookupFailure.map(NotificationText.lookupMessage) ?? ""), isPresented: isShowingLookupFailure
+        ) {}
         .task {
             if history.loadState == .idle {
                 await history.load()
@@ -65,38 +68,24 @@ struct NotificationHistoryView: View {
     }
 
     /// A row about an evaluation: the evaluation from the agenda, or from the server around the notification's time.
-    /// A slot reminder: what remains of its window, from the agenda.
+    /// A slot reminder: what remains of its window, from the agenda. The same path as a tapped push.
     private func open(_ item: NotificationItem) {
-        guard lookingUp == nil else { return }
-        guard let evaluationID = item.evaluationID else {
-            if let begin = item.slotWindowBegin,
-                let window = router.slotWindow(begin: begin, end: item.slotWindowEnd)
-            {
-                selectedItem = .slotWindow(window)
-            }
-            return
-        }
+        guard lookingUp == nil, let route = PushRoute(item) else { return }
         lookingUp = item.id
         Task {
-            let result = await router.evaluation(id: evaluationID, around: item.scheduledFor)
+            let resolution = await router.resolve(route, around: item.scheduledFor)
             lookingUp = nil
-            switch result {
-            case .success(let evaluation):
-                selectedItem = .evaluation(evaluation)
-            case .failure(let failure):
+            switch resolution {
+            case .item(let found):
+                selectedItem = found
+            case .notFound:
+                lookupFailure = .notFound
+            case .failed(let failure):
                 lookupFailure = failure
+            case .time, .week, .login, .weekTab:
+                break  // a row is a button only while its window is on hand; the rest never come from a row
             }
         }
-    }
-
-    /// `.notFound` is the one answer with a meaning of its own here.
-    static func lookupMessage(_ failure: APIFailure) -> String {
-        if failure == .notFound {
-            return String(
-                localized: "This evaluation is no longer on the server.",
-                comment: "Notification history: the evaluation a notification is about could not be found")
-        }
-        return failure.message
     }
 }
 

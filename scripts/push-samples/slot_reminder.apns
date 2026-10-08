@@ -1,0 +1,15 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Open slot in 30 minutes",
+      "body": "Your slot has not been booked yet."
+    },
+    "sound": "default",
+    "thread-id": "slot_reminder"
+  },
+  "notification_id": 9004,
+  "kind": "slot_reminder",
+  "window_begin": "2026-10-13T05:00:00Z",
+  "window_end": "2026-10-13T06:00:00Z"
+}

@@ -6,13 +6,17 @@ import XCTest
 /// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → a long
 /// press on an empty spot of the grid adds an event, the grid shows it and its Upcoming row opens the detail sheet
 /// → Settings: a notification switch is turned off, a feed is made and its URL screen closed, the feed is listed →
-/// the Week tab's bell opens the notification history with its rows → log out.
+/// the Week tab's bell opens the notification history with its rows → log out. Then the app is started as a tapped
+/// notification would start it (`-uiTestOpenPush`): an evaluation reminder opens the evaluation's sheet, a slot
+/// reminder the window's.
 final class SmokeTests: XCTestCase {
     @MainActor
     func testReviewerLoginShowsTheFourTabsAndLogsOut() {
         let app = XCUIApplication()
-        // Labels are looked up in English regardless of the simulator's language.
-        app.launchArguments += ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // Labels are looked up in English regardless of the simulator's language. The one-time offer to turn
+        // notifications on is asked for: it comes up once the first agenda is in and is answered "Not now".
+        let languageArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments += ["-uiTesting", "-uiTestPushPrompt"] + languageArguments
         app.launch()
 
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not appear")
@@ -29,6 +33,14 @@ final class SmokeTests: XCTestCase {
         for title in ["Week", "Upcoming", "Timetable", "Settings"] {
             XCTAssertTrue(tabBar.buttons[title].exists, "missing tab: \(title)")
         }
+
+        // The offer to turn notifications on, over the tabs, once the agenda is in: "Not now" puts it away.
+        let notNow = app.buttons["push.prompt.notNow"]
+        XCTAssertTrue(notNow.waitForExistence(timeout: 10), "the notification permission sheet did not come up")
+        XCTAssertTrue(app.buttons["push.prompt.turnOn"].exists, "the permission sheet has no Turn on button")
+        attachScreenshot(named: "push-permission", whenStill: notNow)
+        notNow.tap()
+        XCTAssertTrue(notNow.waitForNonExistence(timeout: 5), "Not now did not close the permission sheet")
 
         // The Week tab is the first one. The fake server hangs its week on the hour the grid opens at, so the
         // blocks are on screen whatever the time of day.
@@ -173,8 +185,11 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not open")
 
         // A notification switch: off, and it stays off — the fake server stored the PUT and answered with it.
+        // Above the switches: the permission, not decided yet after "Not now", so the button that asks.
         let created = app.switches["settings.notifyEvaluationCreated"]
         XCTAssertTrue(created.waitForExistence(timeout: 10), "the notification settings did not load")
+        XCTAssertTrue(app.buttons["settings.pushTurnOn"].exists, "the notification section has no permission row")
+        attachScreenshot(named: "settings-push-permission", whenStill: created)
         XCTAssertEqual(created.value as? String, "1", "the sample account starts with every kind on")
         // The switch's row takes a tap in the middle; the control itself sits at the trailing end.
         created.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
@@ -237,6 +252,28 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(logOut.waitForExistence(timeout: 5), "the account section has no Log out")
         logOut.tap()
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not return")
+
+        // Started by a tapped notification (docs/app-ios.md §5.3): the route is taken once the session is restored
+        // and the first agenda is in. An evaluation reminder opens its evaluation; a slot reminder opens next
+        // week's window, whole whatever the hour.
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-uiTestSignedIn", "-uiTestOpenPush", "eval_reminder"] + languageArguments
+        app.launch()
+        XCTAssertTrue(summary.waitForExistence(timeout: 20), "the evaluation reminder did not open the detail sheet")
+        XCTAssertTrue(summary.label.contains("Philosophers"), summary.label)
+        app.buttons["detail.done"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
+        XCTAssertFalse(notNow.exists, "the permission sheet came up without being asked for")
+
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-uiTestSignedIn", "-uiTestOpenPush", "slot_reminder"] + languageArguments
+        app.launch()
+        XCTAssertTrue(summary.waitForExistence(timeout: 20), "the slot reminder did not open the detail sheet")
+        XCTAssertTrue(summary.label.contains("Open slot"), summary.label)
+        app.buttons["detail.done"].tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
+        XCTAssertTrue(
+            app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "the grid did not move to the window's week")
     }
 
     /// Drags the grid until `block` sits well inside the part of it that is in view — under the header and clear

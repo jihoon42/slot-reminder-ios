@@ -35,6 +35,17 @@ enum NotificationText {
         }
     }
 
+    /// Why a notification's evaluation could not be opened: `.notFound` is the one answer with a meaning of its own
+    /// here (the history and a tapped push alike).
+    static func lookupMessage(_ failure: APIFailure) -> String {
+        if failure == .notFound {
+            return String(
+                localized: "This evaluation is no longer on the server.",
+                comment: "Notification history: the evaluation a notification is about could not be found")
+        }
+        return failure.message
+    }
+
     /// "4:30 PM": when the notification was, or is, due; the day is the section's.
     static func time(_ date: Date, timeZone: TimeZone, locale: Locale) -> String {
         date.formatted(

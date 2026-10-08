@@ -22,17 +22,31 @@
         /// tapping through a login — there is no way to tap from the command line.
         var startsSignedIn = false
         var scenario: Scenario?
+        /// `-uiTestPushPrompt`: make the one-time offer to turn notifications on (the smoke test answers it).
+        /// Without it the fake install counts as asked, so that nothing covers a screenshot.
+        var showsPushPrompt = false
+        /// `-uiTestOpenPush <kind>`: start as if a notification of that kind (`eval_reminder`, `slot_reminder`, …)
+        /// had been tapped — the payload points at what the fake server has (`UITestTransport.pushNotice`).
+        var openPush: String?
 
-        init(startsSignedIn: Bool = false, scenario: Scenario? = nil) {
+        init(
+            startsSignedIn: Bool = false, scenario: Scenario? = nil, showsPushPrompt: Bool = false,
+            openPush: String? = nil
+        ) {
             self.startsSignedIn = startsSignedIn
             self.scenario = scenario
+            self.showsPushPrompt = showsPushPrompt
+            self.openPush = openPush
         }
 
         init(arguments: [String]) {
-            let name = arguments.firstIndex(of: "-uiTestScenario")
-                .flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            func value(after flag: String) -> String? {
+                arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            }
             self.init(
-                startsSignedIn: arguments.contains("-uiTestSignedIn"), scenario: name.flatMap(Scenario.init(rawValue:)))
+                startsSignedIn: arguments.contains("-uiTestSignedIn"),
+                scenario: value(after: "-uiTestScenario").flatMap(Scenario.init(rawValue:)),
+                showsPushPrompt: arguments.contains("-uiTestPushPrompt"), openPush: value(after: "-uiTestOpenPush"))
         }
     }
 
@@ -52,12 +66,14 @@
     /// by midnights of the account's zone — and the evaluations' and slot windows' conflicts with classes and
     /// events are computed from what is there. Its notification settings and feeds are in memory too
     /// (`FakeSettingsServer`, `FakeFeedServer`), its notification history is `SampleNotifications`, and deleting the
-    /// account starts it over.
+    /// account starts it over. Its device registrations are kept per account with the server's checks.
     struct UITestTransport: ClientTransport {
         /// The session of a 42 login: what `-uiTestSignedIn` starts with and what a code exchange gives.
         static let sessionToken = "ui-test-session"
         /// The session of the reviewer login.
         static let demoSessionToken = "ui-test-demo-session"
+        /// What stands in for the APNs token under `-uiTesting`: 32 bytes, as a real one.
+        static let pushToken = Data((0..<32).map { UInt8(($0 * 37 + 11) % 256) })
         /// 2099-01-01T00:00:00Z.
         static let sessionExpiry = Date(timeIntervalSince1970: 4_070_908_800)
         /// How long ago the student's 42 data was read; two days when the sync is paused.
@@ -91,6 +107,9 @@
             /// Each account's feeds.
             var demoFeeds = FakeFeedServer()
             var studentFeeds = FakeFeedServer()
+            /// Each account's device registrations, by install id.
+            var demoDevices: [String: Components.Schemas.DeviceInput] = [:]
+            var studentDevices: [String: Components.Schemas.DeviceInput] = [:]
         }
 
         /// The moment the server started: the notification history hangs on it so that its pages stay put.
@@ -227,6 +246,9 @@
                 }
                 return try Self.json(.ok, evaluations)
             default:
+                if let route = DeviceRoute(method: request.method, path: components?.path ?? "") {
+                    return try await devices(route, body: body, isDemo: isDemo)
+                }
                 if let route = FeedRoute(method: request.method, path: components?.path ?? "") {
                     return try await feeds(route, body: body, isDemo: isDemo)
                 }
@@ -238,6 +260,118 @@
                 }
                 return try Self.json(.notFound, Components.Schemas._Error(code: .not_found, message: "not found"))
             }
+        }
+
+        // MARK: - Devices
+
+        /// The device operations of the spec, by method and path: `/me/devices/{installId}`.
+        private enum DeviceRoute {
+            case register(installID: String)
+            case unregister(installID: String)
+
+            init?(method: HTTPRequest.Method, path: String) {
+                let parts = path.split(separator: "/").map(String.init)
+                guard parts.count == 3, parts[0] == "me", parts[1] == "devices" else { return nil }
+                switch method {
+                case .put: self = .register(installID: parts[2])
+                case .delete: self = .unregister(installID: parts[2])
+                default: return nil
+                }
+            }
+        }
+
+        /// `registerDevice` keeps the install under the account with the server's checks (`notifications.go`: an
+        /// iOS token comes with its gateway, a zone is an IANA name) and answers the device; `unregisterDevice`
+        /// forgets it and is a 204 either way.
+        private func devices(_ route: DeviceRoute, body: HTTPBody?, isDemo: Bool) async throws -> (
+            HTTPResponse, HTTPBody?
+        ) {
+            switch route {
+            case .register(let installID):
+                var data = Data()
+                if let body {
+                    data = try await Data(collecting: body, upTo: 1 << 16)
+                }
+                let input: Components.Schemas.DeviceInput
+                do {
+                    input = try JSONDecoder().decode(Components.Schemas.DeviceInput.self, from: data)
+                } catch {
+                    return try Self.rejected(.validation(["body": "invalid JSON body"]))
+                }
+                if let fields = Self.deviceRejection(input) {
+                    return try Self.rejected(.validation(fields))
+                }
+                let id = withDevices(isDemo: isDemo) { devices -> Int64 in
+                    devices[installID] = input
+                    return Int64(devices.keys.sorted().firstIndex(of: installID).map { $0 + 1 } ?? 1)
+                }
+                let device = Components.Schemas.Device(
+                    value1: input,
+                    value2: .init(id: id, install_id: installID, last_seen_at: Date(), invalidated_at: nil))
+                return try Self.json(.ok, device)
+            case .unregister(let installID):
+                withDevices(isDemo: isDemo) { $0[installID] = nil }
+                return (HTTPResponse(status: .noContent), nil)
+            }
+        }
+
+        /// The server's checks on a registration, as its 400 `details`; nil when it passes.
+        static func deviceRejection(_ input: Components.Schemas.DeviceInput) -> [String: String]? {
+            var details: [String: String] = [:]
+            switch input.platform {
+            case .ios where input.push_token != nil && input.push_env == nil:
+                details["push_env"] = "required"
+            case .android where input.push_env != nil:
+                details["push_env"] = "must be null for android"
+            default:
+                break
+            }
+            if let zone = input.timezone, TimeZone(identifier: zone) == nil || zone == "Local" {
+                details["timezone"] = "must be an IANA zone name like Asia/Seoul"
+            }
+            return details.isEmpty ? nil : details
+        }
+
+        /// The account's registrations, by install id: what the tests look at.
+        func registeredDevices(isDemo: Bool) -> [String: Components.Schemas.DeviceInput] {
+            withDevices(isDemo: isDemo) { $0 }
+        }
+
+        private func withDevices<Value: Sendable>(
+            isDemo: Bool, _ body: @Sendable (inout [String: Components.Schemas.DeviceInput]) throws -> Value
+        ) rethrows -> Value {
+            try state.withLock { state in
+                if isDemo {
+                    return try body(&state.demoDevices)
+                }
+                return try body(&state.studentDevices)
+            }
+        }
+
+        // MARK: - Push
+
+        /// `-uiTestOpenPush <kind>`: the payload a push of that kind carries, pointing at what this server has —
+        /// this week's Monday evaluation for the evaluation kinds and the conflict (in the agenda the app loads),
+        /// next week's Tuesday window for the slot reminder (always ahead, so something of it can be booked), next
+        /// Monday for the digest. nil for a kind the server does not send.
+        func pushNotice(kind: String) -> PushNotice? {
+            guard let payload = Components.Schemas.Notification.kindPayload(rawValue: kind) else { return nil }
+            let thisWeek = TimeRules.weekStart(containing: startedAt, in: timeZone)
+            let nextWeek = TimeRules.weekStart(thisWeek, offsetBy: 1, in: timeZone)
+            var userInfo: [AnyHashable: Any] = ["kind": kind, "notification_id": 9000]
+            switch payload {
+            case .eval_reminder, .eval_created, .eval_cancelled, .eval_rescheduled, .conflict:
+                userInfo["evaluation_id"] = Int(notificationEvaluations.cached)
+            case .slot_reminder:
+                let window = SampleAgenda.tuesdayWindow(weekStart: nextWeek, originHour: originHour, timeZone: timeZone)
+                userInfo["window_begin"] = window.begin.formatted(.iso8601)
+                userInfo["window_end"] = window.end.formatted(.iso8601)
+            case .daily_digest:
+                userInfo["date"] = LocalDate(nextWeek, in: timeZone).apiString
+            case .intra_token_invalid:
+                userInfo["action"] = "login"
+            }
+            return PushNotice(userInfo: userInfo)
         }
 
         // MARK: - Settings

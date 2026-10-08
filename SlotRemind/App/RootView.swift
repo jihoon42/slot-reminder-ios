@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Login in front of the app (docs/app-ios.md §5.1): the tabs show only for a signed-in session.
 /// Launch and every return to the foreground refresh the session, bring the server's language in line with the
-/// device's (§8) and refresh the agenda (§5.2); a login that completes loads the agenda, a logout forgets it, the
-/// timetables, the settings, the feeds, the history and a running event write, and another account taking the
-/// session over is both — with the tabs started over for the new user; `slotreminder://auth` links finish a login.
-/// Leaving for the background sends a settings change that is still waiting.
+/// device's (§8), refresh the agenda (§5.2) and tell the server where this install stands for push (§5.3); a login
+/// that completes loads the agenda and registers the install, a logout forgets the agenda, the timetables, the
+/// settings, the feeds, the history and a running event write, and another account taking the session over is
+/// both — with the tabs started over for the new user; `slotreminder://auth` links finish a login. Leaving for the
+/// background sends a settings change that is still waiting. A notification that arrives in the foreground
+/// refreshes the history and, when it is about the agenda, the agenda.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -14,6 +16,7 @@ struct RootView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(FeedStore.self) private var feeds
     @Environment(NotificationHistoryStore.self) private var notifications
+    @Environment(PushCoordinator.self) private var push
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -37,6 +40,7 @@ struct RootView: View {
                 if let user = session.state.user {
                     Task { await agenda.refresh(user: user, trigger: .foreground) }
                 }
+                push.foregrounded(user: session.state.user)
             case .background:
                 Task { await settings.flush() }
             case .inactive:
@@ -51,10 +55,22 @@ struct RootView: View {
             settings.sessionUserChanged(from: previous, to: current)
             feeds.sessionUserChanged(from: previous, to: current)
             notifications.sessionUserChanged(from: previous, to: current)
+            push.sessionUserChanged(from: previous, to: current)
             Task { await agenda.sessionUserChanged(from: previous, to: current) }
             // A login, or another account: the server's language follows this device's (§8).
             if let current, previous?.id != current.id {
                 Task { await session.syncLocale() }
+            }
+        }
+        // A notification shown while the app is in front: the history has a new row, and the agenda may have
+        // changed — read it again, without asking for a 42 sync (the server just ran one to plan the notification).
+        .onChange(of: push.foregroundNotice) { _, foregroundNotice in
+            guard let foregroundNotice else { return }
+            if notifications.loadState == .loaded {
+                Task { await notifications.load() }
+            }
+            if foregroundNotice.notice.concernsAgenda, let user = session.state.user {
+                Task { await agenda.refresh(user: user, trigger: .push) }
             }
         }
         .onOpenURL { url in

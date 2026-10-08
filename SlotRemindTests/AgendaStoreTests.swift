@@ -432,6 +432,20 @@ struct AgendaStoreTests {
         #expect(!harness.store.isFirstLoadOver, "signed out: the next user's first load is ahead")
     }
 
+    @Test("a notification about the agenda in the foreground reads the four weeks again and leaves the sync alone")
+    func pushReadsTheAgendaOnly() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        await harness.store.refresh(user: Self.user, trigger: .push)
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/agenda", "GET /me/agenda"])
+        #expect(harness.store.weeks.count == 4)
+        #expect(harness.store.lastRefresh == .requested(false), "still what the last sync request did")
+        #expect(!AgendaStore.Trigger.push.discardsCache)
+    }
+
     @Test("a week that cannot be loaded while moving is reported as offline; the others stay")
     func navigationOffline() async throws {
         let harness = try Harness(responses: [

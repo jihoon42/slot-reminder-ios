@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Today",
+      "body": "1 evaluation and 2 open slots. The first is at 10:00."
+    },
+    "sound": "default",
+    "thread-id": "daily_digest"
+  },
+  "notification_id": 9006,
+  "kind": "daily_digest",
+  "date": "2026-10-13"
+}
