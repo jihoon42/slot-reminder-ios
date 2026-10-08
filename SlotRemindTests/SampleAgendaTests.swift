@@ -23,10 +23,10 @@ struct SampleAgendaTests {
     nonisolated static let weekStart = at(5, 0)
 
     @Test(
-        "the pattern hangs on the hour the grid first scrolls to",
+        "the pattern hangs on the hour after the current one, between 8 and 19",
         arguments: [
-            (3, 0, 8), (7, 59, 8), (8, 10, 8), (12, 30, 12), (15, 59, 15), (16, 0, 15), (21, 59, 15), (22, 0, 8),
-            (23, 30, 8),
+            (3, 0, 8), (6, 59, 8), (7, 0, 8), (7, 59, 8), (8, 10, 9), (12, 30, 13), (15, 59, 16), (18, 59, 19),
+            (19, 0, 19), (21, 59, 19), (23, 30, 19),
         ]
     )
     func originHour(hour: Int, minute: Int, expected: Int) {
@@ -61,15 +61,16 @@ struct SampleAgendaTests {
     }
 
     @Test(
-        "whatever hour it hangs on, the pattern stays in the daytime, 08:30 to 19:15",
+        "whatever hour it hangs on, the pattern starts half an hour after it and ends inside the day",
         arguments: SampleAgenda.originHours)
-    func staysInTheDaytime(originHour: Int) {
+    func staysInsideTheDay(originHour: Int) {
         let items = SampleAgenda.items(weekStart: Self.weekStart, originHour: originHour, timeZone: Self.seoul)
         let layout = WeekLayout(items: items, weekStart: Self.weekStart, timeZone: Self.seoul)
         let blocks = layout.days.flatMap(\.blocks)
         #expect(blocks.map(\.yStart).min() == originHour * 60 + 30)
         #expect(blocks.map(\.yEnd).max() == originHour * 60 + 255)
-        #expect(SampleAgenda.daytimeHours.contains(originHour) && SampleAgenda.daytimeHours.contains(19))
+        #expect(originHour * 60 + 255 <= TimeRules.minutesPerDay)
+        #expect(blocks.allSatisfy { !$0.continues && !$0.isContinuation })
     }
 
     @Test(
@@ -222,7 +223,7 @@ struct SampleAgendaTests {
     @Test("the fake server answers getAgenda for the range it is asked for, and rejects a range without one")
     func transportAgenda() async throws {
         let transport = UITestTransport(now: Self.at(6, 14, 30), timeZone: Self.seoul)
-        #expect(transport.originHour == 14)
+        #expect(transport.originHour == 15, "the hour after 14:30")
         let client = try Self.client(transport, token: UITestTransport.sessionToken)
 
         let to = TimeRules.weekStart(Self.weekStart, offsetBy: 1, in: Self.seoul)
@@ -230,7 +231,7 @@ struct SampleAgendaTests {
         #expect(agenda.from == Self.weekStart)
         #expect(agenda.to == to)
         let expected = SampleAgenda.items(
-            weekStart: Self.weekStart, originHour: 14, timeZone: Self.seoul, login: SampleAgenda.studentLogin)
+            weekStart: Self.weekStart, originHour: 15, timeZone: Self.seoul, login: SampleAgenda.studentLogin)
         #expect(agenda.items.map(AgendaItem.init) == expected)
         let lastSyncAt = try #require(agenda.last_sync_at)
         #expect(abs(lastSyncAt.timeIntervalSinceNow + UITestTransport.lastSyncAge) < 5, "synced two minutes ago")

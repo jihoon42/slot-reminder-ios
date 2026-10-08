@@ -42,8 +42,6 @@ final class SmokeTests: XCTestCase {
         let grid = app.scrollViews.firstMatch
         scrollGrid(grid, to: evaluation)
         XCTAssertTrue(evaluation.isHittable, "the evaluation block could not be scrolled into view")
-        let slotWindow = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Open slot'")).firstMatch
-        XCTAssertTrue(slotWindow.exists, "the week grid does not show a slot window")
 
         // A block opens its detail sheet: the summary on top, closed with Done.
         let summary = app.descendants(matching: .any)["detail.summary"]
@@ -55,20 +53,26 @@ final class SmokeTests: XCTestCase {
         attachScreenshot(named: "detail-evaluation", whenStill: summary)
         app.buttons["detail.done"].tap()
         XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
+
+        // The title is the week's range: the arrows and a swipe change it, Today brings it back. Next week also
+        // holds the slot window to open: an open window loses the part that has begun (docs/app-ios.md §4), so by
+        // the end of a week this week's are gone, while next week's are whole whatever the time.
+        let thisWeek = app.navigationBars.firstMatch.identifier
+        XCTAssertFalse(thisWeek.isEmpty, "the Week tab has no title")
+        app.buttons["Next week"].tap()
+        XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "Next week did not move")
+        let nextEvaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
+        XCTAssertTrue(nextEvaluation.waitForExistence(timeout: 10), "the next week was not loaded into the grid")
+        scrollGrid(grid, to: nextEvaluation)
+        let slotWindow = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Open slot'")).firstMatch
+        XCTAssertTrue(slotWindow.waitForExistence(timeout: 5), "next week's grid does not show a slot window")
+        scrollGrid(grid, to: slotWindow)
         slotWindow.tap()
         XCTAssertTrue(summary.waitForExistence(timeout: 5), "the slot window did not open the detail sheet")
         XCTAssertTrue(summary.label.contains("Open slot"), summary.label)
         attachScreenshot(named: "detail-slot-window", whenStill: summary)
         app.buttons["detail.done"].tap()
         XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
-
-        // The title is the week's range: the arrows and a swipe change it, Today brings it back.
-        let thisWeek = app.navigationBars.firstMatch.identifier
-        XCTAssertFalse(thisWeek.isEmpty, "the Week tab has no title")
-        app.buttons["Next week"].tap()
-        XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "Next week did not move")
-        XCTAssertTrue(
-            blocks.firstMatch.waitForExistence(timeout: 10), "the next week was not loaded into the grid")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
         // A swipe over the grid's columns moves the week and is not taken for a long press: neither the placeholder
@@ -133,7 +137,6 @@ final class SmokeTests: XCTestCase {
         // An event from a long press on an empty spot: next week's Sunday — always ahead, inside the Upcoming
         // tab's two weeks, and free at the evaluation's hour — then its block, and its row in Upcoming.
         app.buttons["Next week"].tap()
-        let nextEvaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
         XCTAssertTrue(nextEvaluation.waitForExistence(timeout: 10), "the next week did not load")
         scrollGrid(grid, to: nextEvaluation)
         app.coordinate(withNormalizedOffset: .zero)
@@ -236,17 +239,20 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not return")
     }
 
-    /// Drags the grid until `block` is on screen. The grid opens an hour before now (design.md §5.6) while the
-    /// fake server's pattern hangs on a daytime hour, so at night the blocks start above the first screen and in
-    /// the small hours below it. A short press first, so that the grid's long press does not take the drag.
+    /// Drags the grid until `block` sits well inside the part of it that is in view — under the header and clear
+    /// of the tab bar, which floats over the grid's bottom and takes a touch meant for a block there. The grid
+    /// opens an hour before now (design.md §5.6) while the fake server's pattern hangs on the next hour, so late in
+    /// the day the blocks start above the first screen and in the small hours below it. A short press first, so
+    /// that the grid's long press does not take the drag; a hold at the end, so that the drag does not fling.
     @MainActor
     private func scrollGrid(_ grid: XCUIElement, to block: XCUIElement) {
-        for _ in 0..<12 where !block.isHittable {
-            let above = block.frame.midY < grid.frame.midY
-            let from = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.3 : 0.7))
-            let to = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.7 : 0.3))
-            from.press(forDuration: 0.05, thenDragTo: to)
-            usleep(500_000)
+        let band = (grid.frame.minY + 16)...(grid.frame.maxY - 140)
+        for _ in 0..<12 where !band.contains(block.frame.midY) {
+            let above = block.frame.midY < band.lowerBound
+            let from = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.35 : 0.65))
+            let to = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.65 : 0.35))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
+            usleep(300_000)
         }
     }
 

@@ -24,7 +24,8 @@ struct UpcomingSectionsTests {
             ])
         #expect(
             sections.map { $0.items.map(\.id) } == [
-                ["slot_window:1791340200"],  // under way at noon: 11:30–12:30 KST
+                // Under way at noon, 11:30–12:30 KST: shown from 12:00, the part that is left to book.
+                ["slot_window:1791342000"],
                 ["evaluation:9002", "event:203"],
                 ["event:202"],  // the all-day event, on the day it starts
                 ["event:204"],
@@ -52,6 +53,24 @@ struct UpcomingSectionsTests {
         )
         let sections = UpcomingSections.make(items: [onTheLine, justInside], now: Self.now, timeZone: Self.seoul)
         #expect(sections.flatMap { $0.items.map(\.id) } == [justInside.id])
+    }
+
+    @Test("a slot window keeps the chunks after the cut, and has no row once they are gone")
+    func slotWindowsLoseTheirPast() throws {
+        let begin = Self.now.addingTimeInterval(-30 * 60)
+        let underWay = AgendaItem.slotWindow(
+            SlotWindow(beginAt: begin, endAt: Self.now.addingTimeInterval(30 * 60), chunkCount: 4, conflicts: []))
+        let over = AgendaItem.slotWindow(
+            SlotWindow(beginAt: begin, endAt: Self.now.addingTimeInterval(10 * 60), chunkCount: 3, conflicts: []))
+        let evaluation = try #require(
+            AgendaModelTests.decodeAgenda().items.first { $0.id == "evaluation:9002" })
+        // 12:05: the cut is 12:15, so the window under way keeps one chunk and the one ending 12:10 is gone.
+        let now = Self.now.addingTimeInterval(5 * 60)
+        let sections = UpcomingSections.make(items: [underWay, over, evaluation], now: now, timeZone: Self.seoul)
+        let items = sections.flatMap(\.items)
+        #expect(items.map(\.id) == ["slot_window:1791342900", evaluation.id])
+        guard case .slotWindow(let window) = items.first else { return }
+        #expect(window.beginAt == Self.now.addingTimeInterval(15 * 60) && window.chunkCount == 1)
     }
 
     @Test("an item that started yesterday and is still on sits under today")

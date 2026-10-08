@@ -261,6 +261,33 @@ struct WeekLayoutTests {
         #expect(layout.hasAllDayItems)
     }
 
+    // MARK: - What can still be booked
+
+    @Test("given now, a slot window is drawn from the next quarter hour and a past one not at all; the rest stays")
+    func remainingWindows() throws {
+        let pastWindow = Self.slotItem(
+            Self.at(2026, 10, 5, 10, 0, in: Self.seoul), Self.at(2026, 10, 5, 11, 0, in: Self.seoul))
+        let underWay = Self.slotItem(
+            Self.at(2026, 10, 7, 10, 0, in: Self.seoul), Self.at(2026, 10, 7, 11, 0, in: Self.seoul))
+        let pastEvaluation = Self.evaluationItem(
+            1, Self.at(2026, 10, 5, 9, 0, in: Self.seoul), Self.at(2026, 10, 5, 9, 30, in: Self.seoul))
+        let pastClass = Self.classItem(
+            2, Self.at(2026, 10, 6, 9, 0, in: Self.seoul), Self.at(2026, 10, 6, 10, 0, in: Self.seoul))
+        let now = Self.at(2026, 10, 7, 10, 7, in: Self.seoul)
+        let layout = WeekLayout(
+            items: [pastWindow, underWay, pastEvaluation, pastClass], weekStart: Self.seoulWeek,
+            timeZone: Self.seoul, now: now)
+        #expect(layout.days[0].blocks.map(\.item.id) == [pastEvaluation.id], "the past window is gone")
+        #expect(layout.days[1].blocks.map(\.item.id) == [pastClass.id])
+        let wednesday = try #require(layout.days[2].blocks.first)
+        #expect(wednesday.yStart == 615 && wednesday.yEnd == 660, "from 10:15, the quarter hour after 10:07")
+        #expect(
+            wednesday.item.id
+                == "slot_window:\(Int(Self.at(2026, 10, 7, 10, 15, in: Self.seoul).timeIntervalSince1970))")
+        let whole = WeekLayout(items: [pastWindow, underWay], weekStart: Self.seoulWeek, timeZone: Self.seoul)
+        #expect(whole.days[0].blocks.count == 1 && whole.days[2].blocks.first?.yStart == 600, "without now, whole")
+    }
+
     // MARK: - Axis
 
     @Test(
