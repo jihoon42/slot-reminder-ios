@@ -7,7 +7,8 @@ import Testing
 @testable import SlotRemind
 
 /// Where a notification's evaluation is found (docs/app-ios.md §4, §12-1): in the agenda on hand, else on the
-/// server in the month after the notification, cancelled ones included.
+/// server in the month after the notification, cancelled ones included. A slot reminder's window is the one in the
+/// agenda on hand overlapping the reminder's range, as what remains of it now.
 @MainActor
 @Suite("Router")
 struct RouterTests {
@@ -31,7 +32,7 @@ struct RouterTests {
             let zone = AgendaStoreTests.seoul
             agenda = AgendaStore(
                 client: client, cache: AgendaCache(root: root), now: { now }, timeZone: { zone }, sleep: { _ in })
-            router = Router(client: client, agenda: agenda)
+            router = Router(client: client, agenda: agenda, now: { now }, timeZone: { zone })
         }
 
         deinit {
@@ -51,13 +52,21 @@ struct RouterTests {
         let harness = try Harness(responses: [.json(status: 200, fixture: "agenda")])
         await harness.agenda.load(
             weekStarts: [AgendaStoreTests.mondays[1]], user: AgendaStoreTests.user, trigger: .navigation)
-        let window = try #require(
-            harness.agenda.allItems.compactMap { item -> SlotWindow? in
-                if case .slotWindow(let window) = item { return window }
-                return nil
-            }.first)
-        #expect(harness.router.slotWindow(begin: window.beginAt) == window)
-        #expect(harness.router.slotWindow(begin: .distantPast) == nil)
+        // The week's Wednesday window is under way at the pinned noon (11:30–12:30 KST): what the router answers
+        // is the half that is left, not the window as the agenda holds it. Tuesday's is over: nothing to open.
+        let windows = harness.agenda.allItems.compactMap { item -> SlotWindow? in
+            if case .slotWindow(let window) = item { return window }
+            return nil
+        }
+        let underWay = try #require(windows.first { $0.beginAt == Date(timeIntervalSince1970: 1_791_340_200) })
+        let over = try #require(windows.first { $0.beginAt == Date(timeIntervalSince1970: 1_791_266_400) })
+        let remaining = try #require(
+            underWay.remaining(after: AgendaStoreTests.fixedNow, in: AgendaStoreTests.seoul))
+        #expect(remaining.beginAt == AgendaStoreTests.fixedNow && remaining.chunkCount == 2)
+        #expect(harness.router.slotWindow(begin: underWay.beginAt, end: underWay.endAt) == remaining)
+        #expect(harness.router.slotWindow(begin: underWay.beginAt, end: nil) == remaining, "the first chunk overlaps")
+        #expect(harness.router.slotWindow(begin: over.beginAt, end: over.endAt) == nil, "over: a plain row")
+        #expect(harness.router.slotWindow(begin: .distantPast, end: nil) == nil)
         let evaluation = try #require(
             harness.agenda.allItems.compactMap { item -> Evaluation? in
                 if case .evaluation(let evaluation) = item { return evaluation }
@@ -112,14 +121,64 @@ struct RouterTests {
         #expect(Router.evaluation(id: -1, in: items) == nil)
         #expect(Router.evaluation(id: first.id, in: []) == nil)
 
-        // A slot window is found by its start, and only in the agenda on hand.
+        // A slot window is found by overlap with the reminder's range, and only in the agenda on hand.
         let window = try #require(
             items.compactMap { item -> SlotWindow? in
                 if case .slotWindow(let window) = item { return window }
                 return nil
             }.first)
-        #expect(Router.slotWindow(begin: window.beginAt, in: items) == window)
-        #expect(Router.slotWindow(begin: window.beginAt.addingTimeInterval(60), in: items) == nil)
-        #expect(Router.slotWindow(begin: window.beginAt, in: []) == nil)
+        #expect(Router.slotWindow(overlapping: window.beginAt, window.endAt, in: items) == window)
+        #expect(Router.slotWindow(overlapping: window.beginAt.addingTimeInterval(60), nil, in: items) == window)
+        #expect(Router.slotWindow(overlapping: window.endAt, nil, in: items) == nil, "ends where the range begins")
+        #expect(Router.slotWindow(overlapping: window.beginAt, window.endAt, in: []) == nil)
+    }
+
+    static let seoul = TimeZone(identifier: "Asia/Seoul") ?? .gmt
+
+    static func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        let components = DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)
+        return TimeRules.calendar(in: seoul).date(from: components) ?? .distantPast
+    }
+
+    static func window(_ begin: Date, _ end: Date) -> SlotWindow {
+        SlotWindow(
+            beginAt: begin, endAt: end, chunkCount: Int(end.timeIntervalSince(begin)) / SlotWindow.chunkSeconds,
+            conflicts: [])
+    }
+
+    @Test("a reminder's range finds the window the agenda has now: cut at its start, or the first of two that overlap")
+    func overlappingWindows() {
+        // The reminder was planned for 10:00–11:00; the agenda's window has since begun at 10:15.
+        let cut = Self.window(Self.at(7, 10, 15), Self.at(7, 11, 0))
+        #expect(Router.slotWindow(overlapping: Self.at(7, 10, 0), Self.at(7, 11, 0), in: [.slotWindow(cut)]) == cut)
+        // Two windows overlap the range: the one that starts first.
+        let earlier = Self.window(Self.at(7, 9, 30), Self.at(7, 10, 30))
+        let later = Self.window(Self.at(7, 10, 30), Self.at(7, 11, 30))
+        let items: [AgendaItem] = [.slotWindow(later), .slotWindow(earlier)]
+        #expect(Router.slotWindow(overlapping: Self.at(7, 10, 0), Self.at(7, 11, 0), in: items) == earlier)
+        #expect(Router.slotWindow(overlapping: Self.at(7, 10, 30), Self.at(7, 11, 0), in: items) == later)
+        // Half-open: a window that ends where the range begins, or begins where it ends, is not the one.
+        #expect(
+            Router.slotWindow(overlapping: Self.at(7, 10, 30), Self.at(7, 11, 0), in: [.slotWindow(earlier)]) == nil)
+        #expect(Router.slotWindow(overlapping: Self.at(7, 9, 0), Self.at(7, 9, 30), in: [.slotWindow(earlier)]) == nil)
+    }
+
+    @Test("what the router hands out is what remains of the window: cut at the quarter hour, nil once it is over")
+    func remainingWindows() {
+        let window = Self.window(Self.at(7, 10, 0), Self.at(7, 11, 0))
+        let items: [AgendaItem] = [.slotWindow(window)]
+        let range = (Self.at(7, 10, 0), Self.at(7, 11, 0))
+        let early = Router.remainingSlotWindow(
+            begin: range.0, end: range.1, in: items, now: Self.at(7, 9, 0), timeZone: Self.seoul)
+        #expect(early == window, "in the future: whole")
+        let underWay = Router.remainingSlotWindow(
+            begin: range.0, end: range.1, in: items, now: Self.at(7, 10, 20), timeZone: Self.seoul)
+        #expect(underWay?.beginAt == Self.at(7, 10, 30) && underWay?.chunkCount == 2)
+        let over = Router.remainingSlotWindow(
+            begin: range.0, end: range.1, in: items, now: Self.at(7, 11, 0), timeZone: Self.seoul)
+        #expect(over == nil, "nothing left to book: a plain row")
+        let gone = Router.remainingSlotWindow(
+            begin: range.0, end: range.1, in: [], now: Self.at(7, 9, 0), timeZone: Self.seoul)
+        #expect(gone == nil, "booked or closed: not in the agenda")
     }
 }

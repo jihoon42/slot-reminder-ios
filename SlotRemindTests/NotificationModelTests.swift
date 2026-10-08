@@ -25,6 +25,7 @@ struct NotificationModelTests {
         #expect(page.items.map(\.status) == [.pending, .sent, .failed])
         #expect(page.items.map(\.evaluationID) == [7201, nil, 7199])
         #expect(page.items.map(\.slotWindowBegin) == [nil, Date(timeIntervalSince1970: 1_791_336_600), nil])
+        #expect(page.items.map(\.slotWindowEnd) == [nil, Date(timeIntervalSince1970: 1_791_340_200), nil])
         #expect(page.items[1].sentAt != nil && page.items[0].sentAt == nil)
         #expect(try Self.page("notifications-page2").nextOffset == nil)
         #expect(try Self.page("notifications-empty").items.isEmpty)
@@ -55,6 +56,9 @@ struct NotificationModelTests {
             try item(["window_begin": 1_791_336_600]).slotWindowBegin == nil, "a number is not how the server writes it"
         )
         #expect(try item(["window_begin": "yesterday"]).slotWindowBegin == nil)
+        let both = try item(["window_begin": "2026-10-07T01:30:00Z", "window_end": "2026-10-07T02:30:00Z"])
+        #expect(both.slotWindowEnd == Date(timeIntervalSince1970: 1_791_340_200))
+        #expect(try item(["window_begin": "2026-10-07T01:30:00Z"]).slotWindowEnd == nil, "an older payload")
     }
 
     static let symbolCases: [(kind: NotificationItem.Kind, symbol: String)] = [
