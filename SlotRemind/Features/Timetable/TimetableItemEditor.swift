@@ -86,13 +86,13 @@ struct TimetableItemEditor: View {
                 }
             }
             .confirmationDialog(
-                Text("Delete this class?", comment: "Class editor: asked before a class is deleted"),
+                Text("Delete this weekly event?", comment: "Class editor: asked before a weekly event is deleted"),
                 isPresented: $isConfirmingDelete, titleVisibility: .visible
             ) {
                 Button(role: .destructive, action: delete) {
                     Text(
-                        "Delete class",
-                        comment: "Class editor: the button that deletes the class, and its confirmation")
+                        "Delete weekly event",
+                        comment: "Class editor: the button that deletes the weekly event, and its confirmation")
                 }
             }
         }
@@ -105,9 +105,9 @@ struct TimetableItemEditor: View {
 
     private var title: Text {
         if item == nil {
-            Text("New class", comment: "Class editor: title of the sheet that adds a class")
+            Text("New weekly event", comment: "Class editor: title of the sheet that adds a weekly event")
         } else {
-            Text("Edit class", comment: "Class editor: title of the sheet that changes a class")
+            Text("Edit weekly event", comment: "Class editor: title of the sheet that changes a weekly event")
         }
     }
 
@@ -269,8 +269,8 @@ struct TimetableItemForm: View {
                 Section {
                     Button(role: .destructive, action: onDelete) {
                         Text(
-                            "Delete class",
-                            comment: "Class editor: the button that deletes the class, and its confirmation")
+                            "Delete weekly event",
+                            comment: "Class editor: the button that deletes the weekly event, and its confirmation")
                     }
                 }
             }

@@ -17,7 +17,7 @@ enum FeedText {
             case .slots:
                 String(localized: "Open slots", comment: "Feed source: the user's open, unbooked slot windows")
             case .timetable:
-                String(localized: "Classes", comment: "Feed source: the classes of the user's timetables")
+                String(localized: "Weekly events", comment: "Feed source: the weekly events of the user's timetables")
             case .personal:
                 String(localized: "Events", comment: "Feed source: the user's personal events")
             }

@@ -109,7 +109,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["timetable.item.1"].waitForExistence(timeout: 10),
             "the set's classes are not listed")
-        app.buttons["Add class"].firstMatch.tap()
+        app.buttons["Add weekly event"].firstMatch.tap()
         let title = app.textFields["timetable.item.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the class editor did not open")
         title.tap()
@@ -122,7 +122,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Rust workshop"].waitForExistence(timeout: 5), "the saved class is not listed")
 
         tabBar.buttons["Week"].tap()
-        let newClass = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Class, Rust workshop, Saturday'"))
+        let newClass = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Weekly event, Rust workshop, Saturday'"))
             .firstMatch
         XCTAssertTrue(newClass.waitForExistence(timeout: 10), "the grid does not show the class that was just saved")
 

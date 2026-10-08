@@ -126,59 +126,6 @@
         }
       }
     },
-    "%lld classes will be deleted too." : {
-      "comment" : "Timetable sheet, delete confirmation: how many classes the timetable has",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld class will be deleted too."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld classes will be deleted too."
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld cours sera aussi supprimé."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld cours seront aussi supprimés."
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "수업 %lld개도 함께 지워집니다."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld conflicts" : {
       "comment" : "Detail sheet summary: how many classes and events the evaluation or slot overlaps",
       "localizations" : {
@@ -285,6 +232,59 @@
         }
       }
     },
+    "%lld weekly events will be deleted too." : {
+      "comment" : "Timetable sheet, delete confirmation: how many weekly events the timetable has",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weekly event will be deleted too."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weekly events will be deleted too."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld événement hebdomadaire sera aussi supprimé."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld événements hebdomadaires seront aussi supprimés."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "반복 일정 %lld개도 함께 지워집니다."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "+%lld" : {
       "comment" : "Week grid, all-day strip: how many more all-day events the day has",
       "localizations" : {
@@ -370,23 +370,6 @@
         }
       }
     },
-    "A class has 1 to 14 times." : {
-      "comment" : "Class editor, under the times: there are none, or more than the server takes",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un cours compte de 1 à 14 horaires."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수업의 시간은 1개에서 14개까지예요."
-          }
-        }
-      }
-    },
     "A feed puts your evaluations and open slots into the Calendar app." : {
       "comment" : "Feeds, empty state: what a feed is for",
       "localizations" : {
@@ -400,6 +383,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "피드는 평가와 열린 슬롯을 캘린더 앱에 넣어 줘요."
+          }
+        }
+      }
+    },
+    "A weekly event has 1 to 14 times." : {
+      "comment" : "Class editor, under the times: there are none, or more than the server takes",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un événement hebdomadaire compte de 1 à 14 horaires."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 일정의 시간은 1개에서 14개까지예요."
           }
         }
       }
@@ -472,40 +472,6 @@
         }
       }
     },
-    "Add class" : {
-      "comment" : "Timetable screen: the button that adds a class to it",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter un cours"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수업 추가"
-          }
-        }
-      }
-    },
-    "Add class to %@" : {
-      "comment" : "Long-press dialog on the grid: opens the class editor for this timetable",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter un cours à %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 수업 추가"
-          }
-        }
-      }
-    },
     "Add event" : {
       "comment" : "Long-press dialog on the grid: opens the event editor",
       "localizations" : {
@@ -536,6 +502,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간 추가"
+          }
+        }
+      }
+    },
+    "Add to %@" : {
+      "comment" : "Long-press dialog on the grid: opens the weekly event editor for this timetable",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 추가"
+          }
+        }
+      }
+    },
+    "Add weekly event" : {
+      "comment" : "Timetable screen: the button that adds a weekly event to it",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un événement hebdomadaire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 일정 추가"
           }
         }
       }
@@ -812,40 +812,6 @@
         }
       }
     },
-    "Class, %@" : {
-      "comment" : "VoiceOver, grid block: a class and its title",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cours, %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수업, %@"
-          }
-        }
-      }
-    },
-    "Classes" : {
-      "comment" : "Feed source: the classes of the user's timetables",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cours"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수업"
-          }
-        }
-      }
-    },
     "Close" : {
       "comment" : "Feed URL screen: confirm closing; the URL is gone then",
       "localizations" : {
@@ -966,19 +932,19 @@
         }
       }
     },
-    "Conflict with a class or event" : {
-      "comment" : "Settings toggle: notify when an evaluation or slot overlaps a class or event",
+    "Conflict with an event" : {
+      "comment" : "Settings toggle: notify when an evaluation or slot overlaps a weekly or personal event",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conflit avec un cours ou un événement"
+            "value" : "Conflit avec un événement"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "수업·일정과 충돌"
+            "value" : "일정과 겹침"
           }
         }
       }
@@ -1306,23 +1272,6 @@
         }
       }
     },
-    "Delete class" : {
-      "comment" : "Class editor: the button that deletes the class, and its confirmation",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer le cours"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수업 삭제"
-          }
-        }
-      }
-    },
     "Delete event" : {
       "comment" : "Event editor: the button that deletes the event, and its confirmation",
       "localizations" : {
@@ -1336,23 +1285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일정 삭제"
-          }
-        }
-      }
-    },
-    "Delete this class?" : {
-      "comment" : "Class editor: asked before a class is deleted",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer ce cours ?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 수업을 삭제할까요?"
           }
         }
       }
@@ -1391,6 +1323,23 @@
         }
       }
     },
+    "Delete this weekly event?" : {
+      "comment" : "Class editor: asked before a weekly event is deleted",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cet événement hebdomadaire ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 반복 일정을 삭제할까요?"
+          }
+        }
+      }
+    },
     "Delete timetable" : {
       "comment" : "Timetable sheet: the button that deletes the timetable, and its confirmation",
       "localizations" : {
@@ -1404,6 +1353,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간표 삭제"
+          }
+        }
+      }
+    },
+    "Delete weekly event" : {
+      "comment" : "Class editor: the button that deletes the weekly event, and its confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l'événement hebdomadaire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 일정 삭제"
           }
         }
       }
@@ -1510,23 +1476,6 @@
         }
       }
     },
-    "Edit class" : {
-      "comment" : "Class editor: title of the sheet that changes a class",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le cours"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수업 편집"
-          }
-        }
-      }
-    },
     "Edit event" : {
       "comment" : "Event editor: title of the sheet that changes an event",
       "localizations" : {
@@ -1540,6 +1489,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일정 편집"
+          }
+        }
+      }
+    },
+    "Edit weekly event" : {
+      "comment" : "Class editor: title of the sheet that changes a weekly event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier l'événement hebdomadaire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 일정 편집"
           }
         }
       }
@@ -2224,23 +2190,6 @@
         }
       }
     },
-    "New class" : {
-      "comment" : "Class editor: title of the sheet that adds a class",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveau cours"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 수업"
-          }
-        }
-      }
-    },
     "New evaluation booked" : {
       "comment" : "Settings toggle: notify when an evaluation is booked",
       "localizations" : {
@@ -2292,6 +2241,23 @@
         }
       }
     },
+    "New weekly event" : {
+      "comment" : "Class editor: title of the sheet that adds a weekly event",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvel événement hebdomadaire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 반복 일정"
+          }
+        }
+      }
+    },
     "Next week" : {
       "comment" : "Week toolbar: show the week after",
       "localizations" : {
@@ -2322,23 +2288,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "캘린더 피드가 없어요"
-          }
-        }
-      }
-    },
-    "No classes yet" : {
-      "comment" : "Timetable screen: the timetable has no classes",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun cours pour l'instant"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 수업이 없어요"
           }
         }
       }
@@ -2390,6 +2339,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 시간표가 없어요"
+          }
+        }
+      }
+    },
+    "No weekly events yet" : {
+      "comment" : "Timetable screen: the timetable has no weekly events",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun événement hebdomadaire pour l'instant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 반복 일정이 없어요"
           }
         }
       }
@@ -4077,6 +4043,40 @@
         }
       }
     },
+    "Weekly event, %@" : {
+      "comment" : "VoiceOver, grid block: a weekly event (timetable item) and its title",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Événement hebdomadaire, %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 일정, %@"
+          }
+        }
+      }
+    },
+    "Weekly events" : {
+      "comment" : "Feed source: the weekly events of the user's timetables",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Événements hebdomadaires"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 일정"
+          }
+        }
+      }
+    },
     "Yesterday" : {
       "comment" : "Notification history section header",
       "localizations" : {
@@ -4247,19 +4247,19 @@
         }
       }
     },
-    "Your weekly classes, quiet hours and daily summary will follow %@ time." : {
+    "Your weekly events, quiet hours and daily summary will follow %@ time." : {
       "comment" : "Time zone dialog message: what changing the server's time zone moves (IANA name)",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos cours hebdomadaires, vos heures calmes et votre résumé quotidien suivront l'heure de %@."
+            "value" : "Vos événements hebdomadaires, vos heures calmes et votre résumé quotidien suivront l'heure de %@."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "주간 수업, 조용한 시간, 일일 요약이 %@ 시간을 따르게 돼요."
+            "value" : "반복 일정, 조용한 시간, 일일 요약이 %@ 시간을 따르게 돼요."
           }
         }
       }

@@ -232,8 +232,9 @@ struct WeekGrid: View {
                             onMenuChoice(.addClass(timetable))
                         } label: {
                             Text(
-                                "Add class to \(timetable.name)",
-                                comment: "Long-press dialog on the grid: opens the class editor for this timetable")
+                                "Add to \(timetable.name)",
+                                comment:
+                                    "Long-press dialog on the grid: opens the weekly event editor for this timetable")
                         }
                     }
                 }

@@ -67,7 +67,7 @@ struct FeedModelTests {
         let feeds = try Fixtures.decode([Components.Schemas.Feed].self, from: "feeds").map(
             Feed.init)
         #expect(FeedText.includes(feeds[0], locale: en) == "Evaluations, Open slots")
-        #expect(FeedText.includes(feeds[1], locale: en) == "Evaluations, Classes, Events")
+        #expect(FeedText.includes(feeds[1], locale: en) == "Evaluations, Weekly events, Events")
         let nothing = Feed(
             id: 1, createdAt: feeds[0].createdAt, lastFetchedAt: nil, includesEvaluations: false, includesSlots: false,
             includesTimetable: false, includesPersonal: false)

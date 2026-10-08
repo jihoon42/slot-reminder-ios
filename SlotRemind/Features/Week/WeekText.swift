@@ -103,7 +103,8 @@ enum WeekText {
         switch item {
         case .classOccurrence(let occurrence):
             what = String(
-                localized: "Class, \(occurrence.title)", comment: "VoiceOver, grid block: a class and its title")
+                localized: "Weekly event, \(occurrence.title)",
+                comment: "VoiceOver, grid block: a weekly event (timetable item) and its title")
         case .event(let event):
             what = String(
                 localized: "Event, \(event.title)", comment: "VoiceOver, grid block: a personal event and its title")

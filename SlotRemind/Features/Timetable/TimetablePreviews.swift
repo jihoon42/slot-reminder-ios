@@ -58,7 +58,7 @@
         var body: some View {
             NavigationStack {
                 TimetableItemForm(draft: $draft, errors: errors, isEditing: isEditing)
-                    .navigationTitle(Text(verbatim: isEditing ? "Edit class" : "New class"))
+                    .navigationTitle(Text(verbatim: isEditing ? "Edit weekly event" : "New weekly event"))
                     .navigationBarTitleDisplayMode(.inline)
             }
         }
