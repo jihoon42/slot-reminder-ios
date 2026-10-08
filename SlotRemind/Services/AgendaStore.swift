@@ -8,12 +8,13 @@ import os
 /// loaded in one `getAgenda` call for last week, this week and the two after, shown from the disk cache first.
 ///
 /// Every refresh (launch, foreground, pull) asks the server for a 42 sync before reading the agenda (§5.2):
-/// `requestSync`, then 1.5 s for it to run when the server says it moved, then `getAgenda`. Demo accounts have no
-/// sync. A sync requested less than a minute ago is not repeated — the server would ignore it — and
-/// `getSyncStatus` is read instead, so a paused sync is still noticed. Moving to another week in the grid only
-/// reads that week's agenda; signing in to 42 again reads the status and the agenda, and a change of the server's
-/// zone, of a timetable or of an event reads the agenda again without the cache. 401s never reach this class: the middleware
-/// signs the session out and the call is simply abandoned.
+/// `requestSync`, and when the server says it moved the sync forward, `getSyncStatus` every two seconds until its
+/// `last_success_at` has passed the one the request answered with — the worker has been through — or twenty
+/// seconds are up; then `getAgenda`. Demo accounts have no sync. A sync requested less than a minute ago is not
+/// repeated — the server would ignore it — and `getSyncStatus` is read instead, so a paused sync is still noticed.
+/// Moving to another week in the grid only reads that week's agenda; signing in to 42 again reads the status and
+/// the agenda, and a change of the server's zone, of a timetable or of an event reads the agenda again without the
+/// cache. 401s never reach this class: the middleware signs the session out and the call is simply abandoned.
 @MainActor
 @Observable
 final class AgendaStore {
@@ -47,8 +48,11 @@ final class AgendaStore {
     nonisolated static let weeksAfter = 2
     /// How long a `requestSync` keeps the next refresh from requesting again.
     nonisolated static let syncRequestInterval: TimeInterval = 60
-    /// How long a requested sync is given before the agenda is read (architecture.md §5.2: a 10 s scheduler tick).
-    nonisolated static let syncSettleDelay: Duration = .milliseconds(1500)
+    /// How often the status is read while a requested sync runs, and how many reads at most (20 s): the worker takes
+    /// the request at its next tick (architecture.md §5.2: 3 s in production, 10 s by default) and a sync takes a
+    /// few seconds more, so an agenda read on a fixed delay mostly came back with the data from before it.
+    nonisolated static let syncPollInterval: Duration = .seconds(2)
+    nonisolated static let syncPollAttempts = 10
 
     /// Loaded weeks by Monday 00:00 in `timeZone`. Items that cross a week boundary are in both weeks.
     private(set) var weeks: [Date: Agenda] = [:]
@@ -78,7 +82,7 @@ final class AgendaStore {
     /// - Parameters:
     ///   - now: the clock; tests pin it.
     ///   - timeZone: the display zone, read at every refresh; `TimeZone.current` in the app.
-    ///   - sleep: how to wait for a requested sync; tests make it instant.
+    ///   - sleep: how to wait between the status reads of a requested sync; tests make it instant.
     init(
         client: Client,
         cache: AgendaCache,
@@ -269,7 +273,7 @@ final class AgendaStore {
                     "sync requested=\(status.requested, privacy: .public) trigger=\(String(describing: trigger), privacy: .public)"
                 )
                 if status.requested {
-                    await sleep(Self.syncSettleDelay)
+                    guard await waitForSync(after: status.lastSuccessAt, generation: generation) else { return false }
                 }
             case .conflict(let conflict):
                 let failure = APIFailure(try conflict.body.json)
@@ -297,19 +301,63 @@ final class AgendaStore {
     /// `getSyncStatus`: whether the sync is paused. Returns false when the session expired and nothing more should
     /// be done.
     private func readSyncStatus(generation: Int) async -> Bool {
+        if case .abandoned = await readStatus(generation: generation) { return false }
+        return true
+    }
+
+    /// A requested sync is running: `getSyncStatus` every `syncPollInterval` until its `last_success_at` is past
+    /// `previous` — the one the request answered with, from before the worker took it — or `syncPollAttempts`
+    /// reads have gone by; the agenda is read after either. A paused status ends the wait at once (the banner says
+    /// so), and so does a status that cannot be read: the agenda call then says what the server is up to. Returns
+    /// false when the session expired and nothing more should be done.
+    private func waitForSync(after previous: Date?, generation: Int) async -> Bool {
+        for attempt in 1...Self.syncPollAttempts {
+            await sleep(Self.syncPollInterval)
+            guard self.generation == generation else { return false }
+            switch await readStatus(generation: generation) {
+            case .status(let status):
+                if status.pausedReason != nil {
+                    Self.logger.notice("sync paused while waiting (read \(attempt, privacy: .public))")
+                    return true
+                }
+                if let latest = status.lastSuccessAt, previous.map({ latest > $0 }) ?? true {
+                    Self.logger.notice("sync finished (read \(attempt, privacy: .public))")
+                    return true
+                }
+            case .unavailable:
+                return true
+            case .abandoned:
+                return false
+            }
+        }
+        Self.logger.notice("sync still running after \(Self.syncPollAttempts, privacy: .public) status reads")
+        return true
+    }
+
+    private enum StatusRead {
+        case status(SyncStatus)
+        /// The demo 404, a transport failure, anything else: the agenda call decides the state.
+        case unavailable
+        /// The session expired, or the store was reset meanwhile: nothing more should be done.
+        case abandoned
+    }
+
+    /// One `getSyncStatus`, applied to the state when it answers.
+    private func readStatus(generation: Int) async -> StatusRead {
         do {
             switch try await client.getSyncStatus(.init()) {
             case .ok(let ok):
                 let status = SyncStatus(try ok.body.json)
-                guard self.generation == generation else { return false }
+                guard self.generation == generation else { return .abandoned }
                 apply(status)
+                return .status(status)
             case .unauthorized, .undocumented:
-                break  // the demo 404 and anything else: the agenda call decides the state
+                return self.generation == generation ? .unavailable : .abandoned
             }
         } catch {
-            if APIFailure(thrown: error) == .sessionExpired { return false }
+            if APIFailure(thrown: error) == .sessionExpired { return .abandoned }
+            return self.generation == generation ? .unavailable : .abandoned
         }
-        return self.generation == generation
     }
 
     /// A status from either sync call: paused when it says so, otherwise no longer paused.

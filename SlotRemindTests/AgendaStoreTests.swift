@@ -6,7 +6,9 @@ import os
 
 @testable import SlotRemind
 
-/// The refresh flow of docs/app-ios.md §5.2 and §6 against a scripted server and a temporary cache folder.
+/// The refresh flow of docs/app-ios.md §5.2 and §6 against a scripted server and a temporary cache folder. A sync the
+/// server moves forward (`sync-requested`) is waited for with status reads; one it ran a moment ago
+/// (`sync-not-requested`) is not, so most tests use that one.
 /// "Now" is Wednesday 2026-10-07 12:00 KST; the four weeks around it start on 09-28, 10-05, 10-12 and 10-19.
 @MainActor
 @Suite("AgendaStore")
@@ -98,16 +100,17 @@ struct AgendaStoreTests {
 
     // MARK: - Loading
 
-    @Test("a refresh requests a sync, waits for it, loads four weeks in one call and splits them")
+    @Test("a refresh requests a sync, waits for it to finish, loads four weeks in one call and splits them")
     func refreshLoadsFourWeeks() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "sync-completed"),
+            .json(status: 200, fixture: "agenda"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .foreground)
 
-        #expect(await harness.paths() == ["POST /me/sync", "GET /me/agenda"])
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/sync", "GET /me/agenda"])
         #expect(await harness.transport.recorded.first?.authorization == "Bearer fixture-session-token")
-        let query = try await harness.query(1)
+        let query = try await harness.query(2)
         #expect(query == ["from": "2026-09-27T15:00:00Z", "to": "2026-10-25T15:00:00Z"])
 
         #expect(harness.store.weeks.keys.sorted() == Self.mondays)
@@ -122,7 +125,7 @@ struct AgendaStoreTests {
         #expect(harness.store.allItems.count == 14)
 
         #expect(harness.store.lastRefresh == .requested(true))
-        #expect(harness.slept.withLock { $0 } == [.milliseconds(1500)])
+        #expect(harness.slept.withLock { $0 } == [.seconds(2)], "one status read, two seconds after the request")
         #expect(harness.store.syncState == .synced(lastSyncAt: Self.fixtureLastSync))
         #expect(harness.store.timeZoneMismatch == nil)
         #expect(!harness.store.isLoading)
@@ -140,6 +143,75 @@ struct AgendaStoreTests {
         #expect(harness.store.weeks.count == 4)
     }
 
+    @Test("while a requested sync runs the status is read every two seconds, until last_success_at moves on")
+    func waitsUntilTheSyncFinished() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "sync-not-requested"),
+            .json(status: 200, fixture: "sync-completed"), .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .pullToRefresh)
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/sync", "GET /me/sync", "GET /me/agenda"])
+        #expect(harness.slept.withLock { $0 } == [.seconds(2), .seconds(2)])
+        #expect(harness.store.lastRefresh == .requested(true))
+        #expect(harness.store.syncState == .synced(lastSyncAt: Self.fixtureLastSync), "the agenda's own time")
+        #expect(harness.store.weeks.count == 4)
+        #expect(!harness.store.isLoading)
+    }
+
+    @Test("a first sync, with no last_success_at before it, is finished by the first status that has one")
+    func waitsForTheFirstSync() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested-first"), .json(status: 200, fixture: "sync-completed"),
+            .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/sync", "GET /me/agenda"])
+        #expect(harness.store.syncState == .synced(lastSyncAt: Self.fixtureLastSync))
+    }
+
+    @Test("after ten reads without a change the agenda is read anyway, and the status line keeps the server's time")
+    func givesUpWaitingAfterTwentySeconds() async throws {
+        let harness = try Harness(
+            responses: [.json(status: 202, fixture: "sync-requested")]
+                + Array(repeating: .json(status: 200, fixture: "sync-not-requested"), count: 10)
+                + [.json(status: 200, fixture: "agenda")])
+        await harness.store.refresh(user: Self.user, trigger: .pullToRefresh)
+        let paths = await harness.paths()
+        #expect(paths.count == 12)
+        #expect(paths.last == "GET /me/agenda")
+        #expect(paths.dropFirst().dropLast().allSatisfy { $0 == "GET /me/sync" })
+        #expect(harness.slept.withLock { $0 } == Array(repeating: .seconds(2), count: 10))
+        #expect(harness.store.lastRefresh == .requested(true))
+        #expect(harness.store.syncState == .synced(lastSyncAt: Self.fixtureLastSync))
+        #expect(harness.store.weeks.count == 4)
+    }
+
+    @Test("a status that says the sync is paused ends the wait at once: the banner, then the agenda")
+    func pausedWhileWaiting() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "sync-not-requested"),
+            .json(status: 200, fixture: "sync-paused"), .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .foreground)
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/sync", "GET /me/sync", "GET /me/agenda"])
+        #expect(harness.slept.withLock { $0 }.count == 2, "no third read")
+        #expect(harness.store.syncState == .paused(lastSyncAt: Self.fixtureLastSync))
+        #expect(harness.store.lastRefresh == .requested(true))
+        #expect(harness.store.weeks.count == 4)
+    }
+
+    @Test("a status that cannot be read ends the wait too: the agenda call says what the server is up to")
+    func statusUnreachableWhileWaiting() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-requested"), .networkFailure, .json(status: 200, fixture: "agenda"),
+        ])
+        await harness.store.refresh(user: Self.user, trigger: .pullToRefresh)
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/sync", "GET /me/agenda"])
+        #expect(harness.slept.withLock { $0 }.count == 1)
+        #expect(harness.store.syncState == .synced(lastSyncAt: Self.fixtureLastSync))
+        #expect(harness.store.weeks.count == 4)
+    }
+
     @Test("a demo account loads the agenda without touching the sync")
     func demoSkipsSync() async throws {
         let harness = try Harness(responses: [.json(status: 200, fixture: "agenda-empty")])
@@ -154,12 +226,14 @@ struct AgendaStoreTests {
     @Test("a second refresh within a minute reads the status instead of requesting again; a pull always requests")
     func syncRequestThrottle() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "sync-completed"),
+            .json(status: 200, fixture: "agenda"),
             .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
+        #expect(harness.store.lastRefresh == .requested(false))
         harness.advanceClock(by: 30)
         await harness.store.refresh(user: Self.user, trigger: .foreground)
         #expect(harness.store.lastRefresh == .notRequested)
@@ -171,7 +245,7 @@ struct AgendaStoreTests {
         #expect(
             await harness.paths() == [
                 "POST /me/sync", "GET /me/agenda", "GET /me/sync", "GET /me/agenda",
-                "POST /me/sync", "GET /me/agenda", "POST /me/sync", "GET /me/agenda",
+                "POST /me/sync", "GET /me/sync", "GET /me/agenda", "POST /me/sync", "GET /me/agenda",
             ]
         )
     }
@@ -193,9 +267,9 @@ struct AgendaStoreTests {
     @Test("getSyncStatus reporting token_invalid pauses too, and a later successful request clears it")
     func pausedFromStatus() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "sync-paused"), .json(status: 200, fixture: "agenda"),
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
         await harness.store.refresh(user: Self.user, trigger: .foreground)
@@ -207,7 +281,7 @@ struct AgendaStoreTests {
     @Test("a network failure keeps the loaded weeks and reports offline with the last sync time")
     func offlineKeepsCache() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .networkFailure, .networkFailure,
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -222,7 +296,7 @@ struct AgendaStoreTests {
     @Test("a cold start shows the cached weeks even when the server is unreachable")
     func coldStartFromCache() async throws {
         let first = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
         ])
         await first.store.refresh(user: Self.user, trigger: .launch)
 
@@ -240,7 +314,7 @@ struct AgendaStoreTests {
     @Test("the agenda is cached per week and read back as the same instants")
     func cacheRoundTrip() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
         let cached = try #require(
@@ -301,7 +375,7 @@ struct AgendaStoreTests {
     @Test("reset forgets the weeks and deletes the user's files")
     func reset() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
         #expect(FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
@@ -316,7 +390,7 @@ struct AgendaStoreTests {
     @Test("another week can be loaded on its own (3b: swiping to it)")
     func loadExtraWeek() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda-empty"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -330,7 +404,7 @@ struct AgendaStoreTests {
     @Test("moving to another week reads only that week's agenda and leaves the sync alone")
     func navigationSkipsSync() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "agenda-empty"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -342,15 +416,15 @@ struct AgendaStoreTests {
         #expect(query == ["from": "2026-10-25T15:00:00Z", "to": "2026-11-01T15:00:00Z"])
         #expect(harness.store.weeks.count == 5)
         #expect(harness.store.weeks[Self.rangeEnd]?.items.isEmpty == true)
-        #expect(harness.store.lastRefresh == .requested(true), "still what the last sync request did")
-        #expect(harness.slept.withLock { $0 } == [.milliseconds(1500)], "nothing new to wait for")
+        #expect(harness.store.lastRefresh == .requested(false), "still what the last sync request did")
+        #expect(harness.slept.withLock { $0 }.isEmpty, "nothing to wait for")
         #expect(!harness.store.isLoading)
     }
 
     @Test("a week that cannot be loaded while moving is reported as offline; the others stay")
     func navigationOffline() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .networkFailure,
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -393,7 +467,7 @@ struct AgendaStoreTests {
     @Test("when the server's zone changes every week on hand is read again from the server, not from the cache")
     func reloadAfterZoneChange() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "agenda-empty"), .json(status: 200, fixture: "agenda-empty"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -412,13 +486,13 @@ struct AgendaStoreTests {
         let cached = try #require(
             await harness.cache.load(userID: Self.user.id, weekStart: Self.mondays[1], timeZone: Self.seoul))
         #expect(cached.items.isEmpty, "the cache holds the new answer")
-        #expect(harness.store.lastRefresh == .requested(true), "still what the last sync request did")
+        #expect(harness.store.lastRefresh == .requested(false), "still what the last sync request did")
     }
 
     @Test("when that reload fails the weeks stay, the state is offline and nothing cached before the change is left")
     func reloadAfterZoneChangeOffline() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .networkFailure,
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -433,7 +507,7 @@ struct AgendaStoreTests {
     @Test("a timetable or event change reads every week on hand again from the server, without the cache or the sync")
     func reloadAfterScheduleChange() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 200, fixture: "agenda-empty"), .json(status: 200, fixture: "agenda-empty"),
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
@@ -465,7 +539,7 @@ struct AgendaStoreTests {
             timeZoneIdentifier: "Asia/Seoul", locale: .en, isDemo: false, createdAt: Self.fixedNow
         )
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
             .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda-empty"),
         ])
         await harness.store.sessionUserChanged(from: nil, to: Self.user)
@@ -488,7 +562,7 @@ struct AgendaStoreTests {
     @Test("a login loads the agenda, the same user with a new profile changes nothing, a logout forgets it")
     func sessionUserChanges() async throws {
         let harness = try Harness(responses: [
-            .json(status: 202, fixture: "sync-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
         ])
         await harness.store.sessionUserChanged(from: nil, to: Self.user)
         #expect(harness.store.weeks.count == 4)
