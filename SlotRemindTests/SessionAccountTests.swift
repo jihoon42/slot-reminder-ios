@@ -20,16 +20,19 @@ struct SessionAccountTests {
 
     // MARK: - Deleting the account
 
-    @Test("DELETE /me, then the session and the profile are gone and the app is at the login screen")
+    @Test(
+        "the install's device goes, then DELETE /me, then the session and the profile; the app is at the login screen")
     func deleteAccount() async throws {
-        let harness = try await Self.signedIn(responses: [.status(204)])
+        let harness = try await Self.signedIn(responses: [.status(204), .status(204)])
         #expect(await harness.store.deleteAccount() == nil)
         #expect(harness.store.state == .signedOut(nil))
         #expect(await harness.vault.token == nil)
         #expect(harness.profiles.load() == nil)
-        let recorded = await harness.transport.recorded
-        #expect(recorded.map { "\($0.method.rawValue) \($0.path ?? "")" } == ["DELETE /me"])
-        #expect(recorded.first?.authorization == "Bearer \(SessionStoreTests.fixtureToken)")
+        #expect(
+            await harness.requests() == [
+                "DELETE /me/devices/\(harness.store.installID) · \(SessionStoreTests.fixtureToken)",
+                "DELETE /me · \(SessionStoreTests.fixtureToken)",
+            ])
     }
 
     nonisolated static let deletionFailureCases: [(FakeTransport.Scripted, APIFailure)] = [
@@ -38,19 +41,31 @@ struct SessionAccountTests {
         (.status(503), .serviceUnavailable),
     ]
 
-    @Test("a deletion that fails changes nothing and says why", arguments: deletionFailureCases)
+    @Test(
+        "a deletion that fails changes nothing, registers the device again and says why",
+        arguments: deletionFailureCases)
     func deletionFails(response: FakeTransport.Scripted, expected: APIFailure) async throws {
-        let harness = try await Self.signedIn(responses: [response])
+        let harness = try await Self.signedIn(responses: [
+            .status(204), response, .json(status: 200, fixture: "device"),
+        ])
         #expect(await harness.store.deleteAccount() == expected)
         #expect(harness.store.state == .signedIn(SessionStoreTests.cachedUser))
         #expect(await harness.vault.token == SessionStoreTests.fixtureToken)
+        #expect(
+            await harness.requests().map { String($0.split(separator: " · ")[0]) } == [
+                "DELETE /me/devices/\(harness.store.installID)", "DELETE /me",
+                "PUT /me/devices/\(harness.store.installID)",
+            ])
     }
 
     @Test("a 401 on the deletion signs out through the middleware, as everywhere")
     func deletionUnauthorized() async throws {
-        let harness = try await Self.signedIn(responses: [.json(status: 401, fixture: "error-unauthorized")])
+        let harness = try await Self.signedIn(responses: [
+            .status(204), .json(status: 401, fixture: "error-unauthorized"),
+        ])
         #expect(await harness.store.deleteAccount() == .sessionExpired)
         #expect(await eventually { harness.store.state == .signedOut(.expired) })
+        #expect(await harness.transport.recorded.count == 2, "signed out: the device is not registered again")
     }
 
     @Test("signed out, there is nothing to delete")

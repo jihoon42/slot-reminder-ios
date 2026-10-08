@@ -8,35 +8,47 @@ import Observation
 /// The token itself lives in `SessionVault` (Keychain); this class only knows whether there is one.
 /// A 401 on any authenticated call reaches `sessionExpired()` through the vault's `expirations` stream,
 /// so no screen looks at 401 responses.
+///
+/// The server's record of this install (`PushRegistrar`, §5.3) is removed before a logout or the account's
+/// deletion, and a session that is replaced by signing in to 42 again is revoked with its own token (§12-7).
 @MainActor
 @Observable
 final class SessionStore {
     private(set) var state: SessionState
 
-    /// Stable per-install id for `registerDevice` (step 6).
+    /// Stable per-install id for `registerDevice`.
     var installID: String { vault.installID }
 
     @ObservationIgnored private let vault: SessionVault
     @ObservationIgnored private let client: Client
     @ObservationIgnored private let profiles: UserProfileCache
     @ObservationIgnored private let loginURL: URL
+    @ObservationIgnored private let pushRegistrar: PushRegistrar?
+    @ObservationIgnored private let sessionClient: @Sendable (String) -> Client
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var expiryWatcher: Task<Void, Never>?
 
     /// - Parameters:
     ///   - loginURL: `LoginLink.start(baseURL:)` — the page the in-app browser opens.
+    ///   - pushRegistrar: the server's record of this install, removed before a logout; nil where there is none.
+    ///   - sessionClient: a client that speaks with the given session token and whose 401 ends nothing — what a
+    ///     session being replaced is revoked with.
     ///   - now: the clock, replaceable in tests.
     init(
         vault: SessionVault,
         client: Client,
         profiles: UserProfileCache,
         loginURL: URL,
+        pushRegistrar: PushRegistrar? = nil,
+        sessionClient: @escaping @Sendable (String) -> Client,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.vault = vault
         self.client = client
         self.profiles = profiles
         self.loginURL = loginURL
+        self.pushRegistrar = pushRegistrar
+        self.sessionClient = sessionClient
         self.now = now
         switch vault.restored {
         case .none:
@@ -155,8 +167,9 @@ final class SessionStore {
     /// starts over, as after a logout and a login. A closed browser or a failure changes nothing: the session from
     /// before is still in use.
     ///
-    /// The session that was replaced is left to run out on the server (§12): revoking it takes a `logout` sent
-    /// with the old token, and a 401 on that call would sign the app out through the middleware.
+    /// The session that is replaced is revoked with its own token once the new one is in hand (§12-7), through a
+    /// client whose 401 ends nothing; when another account takes over, the install's device record — the first
+    /// user's until the second registers — goes first. Both best effort.
     func logInAgainWith42(browser: (URL) async throws -> URL) async -> ReloginOutcome {
         guard case .signedIn(let previous) = state else { return .cancelled }
         let callback: URL
@@ -173,13 +186,27 @@ final class SessionStore {
         case .failure(let error): return .failed(error)
         }
         do {
-            let user = try await adopt(try await exchange(code: code))
-            return user.id == previous.id ? .renewed(user) : .switchedAccount(user)
+            let session = try await exchange(code: code)
+            let switched = session.user.id != previous.id
+            await revokeCurrentSession(unregisteringDevice: switched)
+            let user = try await adopt(session)
+            return switched ? .switchedAccount(user) : .renewed(user)
         } catch let error as LoginError {
             return .failed(error)
         } catch {
             return .failed(.api(APIFailure(thrown: error)))
         }
+    }
+
+    /// `logout` with the token in use, sent by a client of its own so that a 401 on it means nothing to the
+    /// session store; before it, when asked, `unregisterDevice` with the same token (docs/app-ios.md §5.1).
+    private func revokeCurrentSession(unregisteringDevice: Bool) async {
+        guard let token = await vault.token else { return }
+        let client = sessionClient(token)
+        if unregisteringDevice {
+            _ = await PushRegistrar.unregister(installID: vault.installID, client: client)
+        }
+        _ = try? await client.logout(.init())
     }
 
     /// `PATCH /me` with a time zone (docs/app-ios.md §2): the server then expands the timetable and times the
@@ -231,22 +258,31 @@ final class SessionStore {
     }
 
     /// `DELETE /me` (docs/app-ios.md §4): the account and everything it owns on the server — settings, timetables,
-    /// events, feeds, devices; nothing on 42. Then, as after a logout, the session and the profile go and the app is
-    /// at the login screen; `RootView` sees the user change and the other stores forget their data. A failure
-    /// leaves everything as it is and is returned.
+    /// events, feeds, devices; nothing on 42. This install's device record goes first (§5.3), so that no push is
+    /// on its way while the account disappears. Then, as after a logout, the session and the profile go and the
+    /// app is at the login screen; `RootView` sees the user change and the other stores forget their data. A
+    /// failure leaves everything as it is — the device is registered again — and is returned.
     func deleteAccount() async -> APIFailure? {
         guard case .signedIn = state else { return .unauthorized }
+        _ = await pushRegistrar?.unregister()
+        let failure: APIFailure?
         do {
             switch try await client.deleteMe(.init()) {
             case .noContent:
-                break
+                failure = nil
             case .unauthorized:
-                return .unauthorized  // unreachable with a token: the middleware throws instead
+                failure = .unauthorized  // unreachable with a token: the middleware throws instead
             case .undocumented(let status, _):
-                return APIFailure.unexpected(status: status)
+                failure = APIFailure.unexpected(status: status)
             }
         } catch {
-            return APIFailure(thrown: error)
+            failure = APIFailure(thrown: error)
+        }
+        if let failure {
+            if failure != .sessionExpired {
+                await pushRegistrar?.sessionStarted()
+            }
+            return failure
         }
         try? await vault.clear()
         profiles.save(nil)
@@ -289,8 +325,10 @@ final class SessionStore {
         }
     }
 
-    /// `POST /auth/logout` (best effort), then forget the session locally whatever the server said.
+    /// `unregisterDevice` and `POST /auth/logout` (both best effort), then forget the session locally whatever the
+    /// server said.
     func logOut() async {
+        _ = await pushRegistrar?.unregister()
         _ = try? await client.logout(.init())
         try? await vault.clear()
         profiles.save(nil)

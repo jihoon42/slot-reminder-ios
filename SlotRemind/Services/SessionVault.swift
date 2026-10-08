@@ -79,8 +79,11 @@ actor SessionVault {
         try secrets.delete(Self.sessionKey)
     }
 
-    /// `AuthMiddleware`'s 401 handler: forget the token, then wake the store.
-    func markExpired() {
+    /// `AuthMiddleware`'s 401 handler: forget the token, then wake the store. A 401 on a request that carried
+    /// another token — the session it belonged to was replaced by signing in to 42 again, and revoked — says
+    /// nothing about the session in use and is ignored.
+    func markExpired(token: String) {
+        guard credentials?.token == token else { return }
         credentials = nil
         try? secrets.delete(Self.sessionKey)
         continuation.yield()

@@ -26,7 +26,7 @@ struct RouterTests {
                 serverURL: try #require(URL(string: "https://api.example.com/v1")),
                 configuration: APIClientFactory.configuration,
                 transport: transport,
-                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})]
+                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })]
             )
             let now = AgendaStoreTests.fixedNow
             let zone = AgendaStoreTests.seoul
@@ -161,6 +161,58 @@ struct RouterTests {
         #expect(
             Router.slotWindow(overlapping: Self.at(7, 10, 30), Self.at(7, 11, 0), in: [.slotWindow(earlier)]) == nil)
         #expect(Router.slotWindow(overlapping: Self.at(7, 9, 0), Self.at(7, 9, 30), in: [.slotWindow(earlier)]) == nil)
+    }
+
+    @Test("a route resolves to what the Week tab shows: an item, a time, a week, a login, or nothing")
+    func resolve() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 200, fixture: "agenda"), .json(status: 200, fixture: "evaluations"), .networkFailure,
+        ])
+        await harness.agenda.load(
+            weekStarts: [AgendaStoreTests.mondays[1]], user: AgendaStoreTests.user, trigger: .navigation)
+        let evaluation = try #require(
+            harness.agenda.allItems.compactMap { item -> Evaluation? in
+                if case .evaluation(let evaluation) = item { return evaluation }
+                return nil
+            }.first)
+        #expect(
+            await harness.router.resolve(.evaluation(id: evaluation.id), around: Self.anchor)
+                == .item(.evaluation(evaluation)), "from the agenda on hand")
+        let fetched = await harness.router.resolve(.evaluation(id: 7199), around: Self.anchor)
+        guard case .item(.evaluation(let cancelled)) = fetched else {
+            Issue.record("expected the server's cancelled evaluation, got \(fetched)")
+            return
+        }
+        #expect(cancelled.id == 7199 && cancelled.status == .cancelled)
+        #expect(await harness.router.resolve(.evaluation(id: 1), around: Self.anchor) == .failed(.network))
+
+        // The window under way at the pinned noon resolves to what remains of it; the one that is over, to its time.
+        let windows = harness.agenda.allItems.compactMap { item -> SlotWindow? in
+            if case .slotWindow(let window) = item { return window }
+            return nil
+        }
+        let underWay = try #require(windows.first { $0.beginAt == Date(timeIntervalSince1970: 1_791_340_200) })
+        let over = try #require(windows.first { $0.beginAt == Date(timeIntervalSince1970: 1_791_266_400) })
+        let remaining = try #require(underWay.remaining(after: AgendaStoreTests.fixedNow, in: AgendaStoreTests.seoul))
+        #expect(
+            await harness.router.resolve(.slotWindow(begin: underWay.beginAt, end: underWay.endAt), around: Self.anchor)
+                == .item(.slotWindow(remaining)))
+        #expect(
+            await harness.router.resolve(.slotWindow(begin: over.beginAt, end: over.endAt), around: Self.anchor)
+                == .time(over.beginAt))
+        let day = LocalDate(year: 2026, month: 10, day: 13)
+        #expect(
+            await harness.router.resolve(.day(day), around: Self.anchor)
+                == .week(day.startOfDay(in: AgendaStoreTests.seoul)))
+        #expect(await harness.router.resolve(.login, around: Self.anchor) == .login)
+        #expect(await harness.router.resolve(.week, around: Self.anchor) == .weekTab)
+        #expect(await harness.requests().count == 3, "the agenda, one evaluation lookup, one failed lookup")
+    }
+
+    @Test("an evaluation the server does not have resolves to not found")
+    func resolveNotFound() async throws {
+        let harness = try Harness(responses: [.json(status: 200, fixture: "evaluations")])
+        #expect(await harness.router.resolve(.evaluation(id: 1), around: Self.anchor) == .notFound)
     }
 
     @Test("what the router hands out is what remains of the window: cut at the quarter hour, nil once it is over")

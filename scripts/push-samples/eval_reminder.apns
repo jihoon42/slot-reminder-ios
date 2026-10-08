@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Evaluation in 15 minutes",
+      "body": "Philosophers · you evaluate student2's group."
+    },
+    "sound": "default",
+    "thread-id": "eval_reminder"
+  },
+  "notification_id": 9000,
+  "kind": "eval_reminder",
+  "evaluation_id": 7201
+}

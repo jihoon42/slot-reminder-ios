@@ -4,12 +4,13 @@ import OpenAPIRuntime
 import SwiftUI
 
 /// Wires the live services together: the server from `API_BASE_URL`, the Keychain, `UserDefaults`, the agenda
-/// cache in Application Support. Under `-uiTesting` (Debug only) everything is in memory or in a throwaway
-/// folder and `UITestTransport` plays the server.
+/// cache in Application Support, APNs and the notification permission. Under `-uiTesting` (Debug only) everything
+/// is in memory or in a throwaway folder, `UITestTransport` plays the server and the permission and the token are
+/// faked, so that no system dialog comes up.
 @MainActor
 enum AppDependencies {
     /// What the screens read from the environment: the stores, which talk to the same `Client`, the router that
-    /// resolves deep links, and the banners the user put away, which outlive a logout.
+    /// resolves deep links, the push coordinator, and the banners the user put away, which outlive a logout.
     struct Stores {
         let session: SessionStore
         let agenda: AgendaStore
@@ -19,6 +20,7 @@ enum AppDependencies {
         let feeds: FeedStore
         let notifications: NotificationHistoryStore
         let router: Router
+        let push: PushCoordinator
         let banners: BannerDismissals
     }
 
@@ -34,16 +36,24 @@ enum AppDependencies {
         let client = APIClientFactory.make(
             baseURL: baseURL,
             token: { await vault.token },
-            onUnauthorized: { await vault.markExpired() }
+            onUnauthorized: { await vault.markExpired(token: $0) }
         )
+        let registrar = PushRegistrar(client: client, installID: vault.installID)
         let session = SessionStore(
             vault: vault,
             client: client,
             profiles: UserProfileCache(defaults: .standard),
-            loginURL: LoginLink.start(baseURL: baseURL)
+            loginURL: LoginLink.start(baseURL: baseURL),
+            pushRegistrar: registrar,
+            sessionClient: { token in
+                APIClientFactory.make(baseURL: baseURL, token: { token }, onUnauthorized: { _ in })
+            }
         )
         let agenda = AgendaStore(client: client, cache: try AgendaCache.inApplicationSupport())
-        return Stores(session: session, agenda: agenda, client: client)
+        let push = PushCoordinator(
+            registrar: registrar, permissions: SystemNotificationPermissions(), defaults: .standard,
+            remoteRegistration: { UIApplication.shared.registerForRemoteNotifications() })
+        return Stores(session: session, agenda: agenda, client: client, push: push)
     }
 
     #if DEBUG
@@ -64,24 +74,52 @@ enum AppDependencies {
                 profiles.save(User(transport.student))
             }
             let vault = SessionVault(secrets: secrets)
-            let client = Client(
-                serverURL: baseURL,
-                configuration: APIClientFactory.configuration,
-                transport: transport,
-                middlewares: [
-                    AuthMiddleware(token: { await vault.token }, onUnauthorized: { await vault.markExpired() })
-                ]
-            )
+            // The app's client signs out on a 401; the one a replaced session is revoked with does not.
+            let makeClient: @Sendable (_ token: @escaping AuthMiddleware.TokenProvider, _ signsOut: Bool) -> Client = {
+                token, signsOut in
+                Client(
+                    serverURL: baseURL,
+                    configuration: APIClientFactory.configuration,
+                    transport: transport,
+                    middlewares: [
+                        AuthMiddleware(
+                            token: token,
+                            onUnauthorized: { token in
+                                if signsOut {
+                                    await vault.markExpired(token: token)
+                                }
+                            })
+                    ]
+                )
+            }
+            let client = makeClient({ await vault.token }, true)
+            let registrar = PushRegistrar(client: client, installID: vault.installID)
             let session = SessionStore(
                 vault: vault,
                 client: client,
                 profiles: profiles,
-                loginURL: LoginLink.start(baseURL: baseURL)
+                loginURL: LoginLink.start(baseURL: baseURL),
+                pushRegistrar: registrar,
+                sessionClient: { token in makeClient({ token }, false) }
             )
             let cacheRoot = FileManager.default.temporaryDirectory.appending(
                 path: "agenda-uitesting-\(UUID().uuidString)")
             let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot))
-            return Stores(session: session, agenda: agenda, client: client)
+            // The permission is faked — the system's dialog cannot be answered from a test — and so is APNs: the
+            // token comes at once, so the fake server sees a registration with a token and its gateway.
+            // The offer to turn notifications on is made only when asked for, so that screenshots are not covered.
+            defaults.set(!options.showsPushPrompt, forKey: PushCoordinator.askedKey)
+            let push = PushCoordinator(
+                registrar: registrar, permissions: FakeNotificationPermissions(), defaults: defaults,
+                remoteRegistration: { [weak registrar] in
+                    guard let registrar else { return }
+                    Task { await registrar.tokenReceived(UITestTransport.pushToken) }
+                })
+            // `-uiTestOpenPush <kind>`: as if a notification of that kind had started the app.
+            if let kind = options.openPush, let notice = transport.pushNotice(kind: kind) {
+                push.opened(notice)
+            }
+            return Stores(session: session, agenda: agenda, client: client, push: push)
         }
 
         /// For previews that only need a session.
@@ -92,14 +130,15 @@ enum AppDependencies {
 }
 
 extension AppDependencies.Stores {
-    /// The stores that need nothing but the client and the agenda, built around a session and an agenda store.
+    /// The stores that need nothing but the client and the agenda, built around a session, an agenda store and
+    /// the push coordinator.
     @MainActor
-    init(session: SessionStore, agenda: AgendaStore, client: Client) {
+    init(session: SessionStore, agenda: AgendaStore, client: Client, push: PushCoordinator) {
         self.init(
             session: session, agenda: agenda, timetables: TimetableStore(client: client, agenda: agenda),
             events: EventStore(client: client, agenda: agenda), settings: SettingsStore(client: client),
             feeds: FeedStore(client: client), notifications: NotificationHistoryStore(client: client),
-            router: Router(client: client, agenda: agenda), banners: BannerDismissals())
+            router: Router(client: client, agenda: agenda), push: push, banners: BannerDismissals())
     }
 }
 
@@ -114,6 +153,7 @@ extension View {
             .environment(stores.feeds)
             .environment(stores.notifications)
             .environment(stores.router)
+            .environment(stores.push)
             .environment(stores.banners)
     }
 }

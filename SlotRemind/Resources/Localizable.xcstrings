@@ -574,6 +574,23 @@
         }
       }
     },
+    "Allowed" : {
+      "comment" : "Settings, notification permission: this iPhone shows the app's notifications",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisées"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용됨"
+          }
+        }
+      }
+    },
     "Amber" : {
       "comment" : "Color name for VoiceOver: a pale yellow",
       "localizations" : {
@@ -2190,6 +2207,23 @@
         }
       }
     },
+    "New bookings and cancellations" : {
+      "comment" : "Permission sheet, second line: notices when an evaluation is booked or cancelled",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelles réservations et annulations"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 예약과 취소"
+          }
+        }
+      }
+    },
     "New evaluation booked" : {
       "comment" : "Settings toggle: notify when an evaluation is booked",
       "localizations" : {
@@ -2377,6 +2411,23 @@
         }
       }
     },
+    "Not now" : {
+      "comment" : "Permission sheet: close it without asking the system",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에"
+          }
+        }
+      }
+    },
     "Not read by a calendar yet" : {
       "comment" : "Feed row: no calendar app has fetched the feed so far",
       "localizations" : {
@@ -2480,7 +2531,7 @@
       }
     },
     "Notifications" : {
-      "comment" : "Settings section: which kinds of notification are sent\nWeek toolbar and screen title: the notification history",
+      "comment" : "Permission sheet title: what the notifications are about\nSettings section: which kinds of notification are sent\nWeek toolbar and screen title: the notification history",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -2492,6 +2543,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "알림"
+          }
+        }
+      }
+    },
+    "Notifications are off for this app in the iPhone Settings. Reminders still appear in the notification history." : {
+      "comment" : "Settings footer when the notification permission was denied",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notifications de cette app sont désactivées dans les Réglages de l'iPhone. Les rappels restent listés dans l'historique."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱의 알림이 iPhone 설정에서 꺼져 있어요. 리마인더는 알림 이력에는 계속 남아요."
           }
         }
       }
@@ -2598,6 +2666,23 @@
         }
       }
     },
+    "On this iPhone" : {
+      "comment" : "Settings row: the notification permission on this device",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur cet iPhone"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서"
+          }
+        }
+      }
+    },
     "Open project on Intra" : {
       "comment" : "Evaluation detail: opens the project's page on the 42 intra in the browser",
       "localizations" : {
@@ -2679,6 +2764,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "열린 슬롯은 약속이 아니라 빈 시간으로 표시돼요. 피드는 지난 30일과 앞으로 90일을 담아요."
+          }
+        }
+      }
+    },
+    "Open slots nobody has booked yet" : {
+      "comment" : "Permission sheet, third line: reminders of an open, unbooked slot",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créneaux ouverts que personne n'a encore réservés"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무도 예약하지 않은 열린 슬롯"
           }
         }
       }
@@ -2849,6 +2951,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "리마인더와 평가 변경 사항이 여기에 쌓여요."
+          }
+        }
+      }
+    },
+    "Reminders before your evaluations" : {
+      "comment" : "Permission sheet, first line: what evaluation reminders are",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des rappels avant vos évaluations"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평가 전 리마인더"
           }
         }
       }
@@ -3954,6 +4073,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 시도"
+          }
+        }
+      }
+    },
+    "Turn on in Settings" : {
+      "comment" : "Settings button: open the iPhone's notification settings for the app",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer dans Réglages"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 켜기"
+          }
+        }
+      }
+    },
+    "Turn on notifications" : {
+      "comment" : "Permission sheet and Settings button: ask the system",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림 켜기"
           }
         }
       }

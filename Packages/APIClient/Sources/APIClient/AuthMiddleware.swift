@@ -3,8 +3,10 @@ import HTTPTypes
 import OpenAPIRuntime
 
 /// Attaches the session's bearer token to every request and turns a 401 into one signal for the
-/// session store (docs/app-ios.md §5.1): the handler runs, then `SessionExpiredError` is thrown so no
-/// screen has to look at 401 responses itself.
+/// session store (docs/app-ios.md §5.1): the handler runs with the token the request carried, then
+/// `SessionExpiredError` is thrown so no screen has to look at 401 responses itself. The handler gets the token
+/// so that a 401 on a request sent with a session that has since been replaced — signing in to 42 again revokes
+/// the old one — can be told from the current session expiring.
 ///
 /// A 401 on a call made *without* a token (`exchangeLoginCode`, `demoLogin` with a bad code) is not an
 /// expired session; it is returned to the caller as the documented response. The operations the spec marks
@@ -18,8 +20,9 @@ public struct AuthMiddleware: ClientMiddleware {
 
     /// Returns the current session token, or nil when signed out. Called on every request.
     public typealias TokenProvider = @Sendable () async -> String?
-    /// Runs once per 401 that arrived on an authenticated request, before the error is thrown.
-    public typealias UnauthorizedHandler = @Sendable () async -> Void
+    /// Runs once per 401 that arrived on an authenticated request, with the token that request was sent with,
+    /// before the error is thrown.
+    public typealias UnauthorizedHandler = @Sendable (_ token: String) async -> Void
 
     private let token: TokenProvider
     private let onUnauthorized: UnauthorizedHandler
@@ -45,8 +48,8 @@ public struct AuthMiddleware: ClientMiddleware {
 
         let (response, responseBody) = try await next(request, body, baseURL)
 
-        if response.status == .unauthorized, token != nil {
-            await onUnauthorized()
+        if response.status == .unauthorized, let token {
+            await onUnauthorized(token)
             throw SessionExpiredError()
         }
         return (response, responseBody)

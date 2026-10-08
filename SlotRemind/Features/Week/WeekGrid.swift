@@ -14,8 +14,12 @@ struct WeekGrid: View {
     /// Whether the week of `layout` has been read, from the cache or the server: the first scroll position is
     /// applied again when it has (`WeekFirstScroll`).
     var isLoaded = true
-    /// Changes when the grid should scroll to its first position again (the Today button).
+    /// Changes when the grid should scroll again: to `scrollMinute` when it is set, else to its first position
+    /// (the Today button).
     var scrollTrigger = 0
+    /// Where `scrollTrigger` scrolls to when it is not the first position: the time a notification named
+    /// (docs/app-ios.md §5.3), in minutes after midnight.
+    var scrollMinute: Int?
     /// The edge the next week's content comes in from when `layout.weekStart` changes inside an animation.
     var entersFrom: Edge = .trailing
     var onSelect: (AgendaItem) -> Void = { _ in }
@@ -37,6 +41,7 @@ struct WeekGrid: View {
     @State private var firstScroll = WeekFirstScroll()
 
     private static let firstScrollTarget = "week.firstScroll"
+    private static let requestedScrollTarget = "week.requestedScroll"
 
     var body: some View {
         GeometryReader { proxy in
@@ -124,7 +129,11 @@ struct WeekGrid: View {
             ScrollView(.vertical) {
                 ZStack(alignment: .topLeading) {
                     WeekGridLines(metrics: metrics, locale: locale, hairline: 1 / max(displayScale, 1))
-                    scrollTarget(at: metrics.scrollOffset(forMinute: firstMinute))
+                    scrollTarget(at: metrics.scrollOffset(forMinute: firstMinute), id: Self.firstScrollTarget)
+                    if let scrollMinute {
+                        scrollTarget(
+                            at: metrics.scrollOffset(forMinute: scrollMinute), id: Self.requestedScrollTarget)
+                    }
                     pressLayer(metrics: metrics)
                     blocks(metrics: metrics)
                     if let today, let nowMinute, metrics.showsNowLine(atMinute: nowMinute) {
@@ -149,17 +158,19 @@ struct WeekGrid: View {
             }
             .onChange(of: scrollTrigger) {
                 withAnimation {
-                    reader.scrollTo(Self.firstScrollTarget, anchor: .top)
+                    reader.scrollTo(
+                        scrollMinute == nil ? Self.firstScrollTarget : Self.requestedScrollTarget, anchor: .top)
                 }
             }
         }
     }
 
-    /// An invisible line at the first scroll position (design.md §5.6) for `ScrollViewReader` to aim at.
-    private func scrollTarget(at offset: CGFloat) -> some View {
+    /// An invisible line at a scroll position — the first one (design.md §5.6), or a requested time — for
+    /// `ScrollViewReader` to aim at.
+    private func scrollTarget(at offset: CGFloat, id: String) -> some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: offset)
-            Color.clear.frame(height: 1).id(Self.firstScrollTarget)
+            Color.clear.frame(height: 1).id(id)
             Spacer(minLength: 0)
         }
         .frame(width: 1)

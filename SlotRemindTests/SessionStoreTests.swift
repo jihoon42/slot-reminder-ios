@@ -38,6 +38,8 @@ struct SessionStoreTests {
         let vault: SessionVault
         let secrets: InMemorySecretStore
         let profiles: UserProfileCache
+        /// The install's record on the server, which the store removes before a logout.
+        let registrar: PushRegistrar
         private let clock: OSAllocatedUnfairLock<Date>
         private let suite: String
 
@@ -62,16 +64,34 @@ struct SessionStoreTests {
                 configuration: APIClientFactory.configuration,
                 transport: transport,
                 middlewares: [
-                    AuthMiddleware(token: { await vault.token }, onUnauthorized: { await vault.markExpired() })
+                    AuthMiddleware(token: { await vault.token }, onUnauthorized: { await vault.markExpired(token: $0) })
                 ]
             )
+            registrar = PushRegistrar(
+                client: client, installID: vault.installID, describeDevice: { PushRegistrarTests.description },
+                now: { clock.withLock { $0 } })
+            let transport = transport
             store = SessionStore(
                 vault: vault,
                 client: client,
                 profiles: profiles,
                 loginURL: LoginLink.start(baseURL: baseURL),
+                pushRegistrar: registrar,
+                // A replaced session is revoked by a client of its own: its 401 ends nothing.
+                sessionClient: { token in
+                    Client(
+                        serverURL: baseURL, configuration: APIClientFactory.configuration, transport: transport,
+                        middlewares: [AuthMiddleware(token: { token }, onUnauthorized: { _ in })])
+                },
                 now: { clock.withLock { $0 } }
             )
+        }
+
+        /// The requests so far, as "METHOD /path · Bearer <token>|none".
+        func requests() async -> [String] {
+            await transport.recorded.map {
+                "\($0.method.rawValue) \($0.path ?? "") · \($0.authorization.map { $0.replacingOccurrences(of: "Bearer ", with: "") } ?? "none")"
+            }
         }
 
         deinit {
@@ -317,9 +337,11 @@ struct SessionStoreTests {
         try Harness(responses: responses, secrets: try await seededSecrets(), cachedUser: cachedUser)
     }
 
-    @Test("signing in to 42 again with the same account replaces the token and nothing else")
+    @Test("signing in to 42 again with the same account replaces the token and revokes the session it replaced")
     func reloginSameAccount() async throws {
-        let harness = try await Self.signedIn(responses: [.json(status: 200, fixture: "session-renewed")])
+        let harness = try await Self.signedIn(responses: [
+            .json(status: 200, fixture: "session-renewed"), .status(204),
+        ])
         var opened: URL?
         let outcome = await harness.store.logInAgainWith42 { url in
             opened = url
@@ -334,16 +356,21 @@ struct SessionStoreTests {
         #expect(harness.profiles.load() == user)
 
         let recorded = await harness.transport.recorded
-        #expect(recorded.count == 1, "the session that was replaced is not revoked: no logout is sent")
-        #expect(recorded.first?.path == "/auth/exchange")
-        #expect(recorded.first?.authorization == nil, "the code is exchanged without the old session's token")
+        #expect(
+            await harness.requests() == [
+                "POST /auth/exchange · none", "POST /auth/logout · \(Self.fixtureToken)",
+            ], "the code goes without the old token; the old session is revoked with it; the device stays the user's")
         let body = try JSONDecoder().decode([String: String].self, from: try #require(recorded.first?.body))
         #expect(body == ["code": "second-code"])
     }
 
-    @Test("another account answering the second login becomes the session's user")
+    @Test(
+        "another account answering the second login becomes the session's user, after the first's device and session go"
+    )
     func reloginOtherAccount() async throws {
-        let harness = try await Self.signedIn(responses: [.json(status: 200, fixture: "session-other")])
+        let harness = try await Self.signedIn(responses: [
+            .json(status: 200, fixture: "session-other"), .status(204), .status(204),
+        ])
         let outcome = await harness.store.logInAgainWith42 { _ in try #require(Self.callback) }
 
         let user = try #require(harness.store.state.user)
@@ -352,6 +379,38 @@ struct SessionStoreTests {
         #expect(user.login == "student2")
         #expect(await harness.vault.token == "fixture-other-session-token")
         #expect(harness.profiles.load() == user)
+        #expect(
+            await harness.requests() == [
+                "POST /auth/exchange · none", "DELETE /me/devices/\(harness.store.installID) · \(Self.fixtureToken)",
+                "POST /auth/logout · \(Self.fixtureToken)",
+            ])
+    }
+
+    @Test(
+        "a revocation that is refused or unreachable does not touch the new session",
+        arguments: [FakeTransport.Scripted.json(status: 401, fixture: "error-unauthorized"), .networkFailure])
+    func reloginRevocationFails(response: FakeTransport.Scripted) async throws {
+        let harness = try await Self.signedIn(responses: [
+            .json(status: 200, fixture: "session-other"), response, response,
+        ])
+        let outcome = await harness.store.logInAgainWith42 { _ in try #require(Self.callback) }
+        let user = try #require(harness.store.state.user)
+        #expect(outcome == .switchedAccount(user) && user.id == 654_321)
+        #expect(await harness.vault.token == "fixture-other-session-token")
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(harness.store.state == .signedIn(user), "a 401 on the old token is not an expired session")
+    }
+
+    @Test("a 401 on a request that carried the replaced token is ignored, one on the token in use is not")
+    func expiredTokenMustBeTheCurrentOne() async throws {
+        let harness = try await Self.signedIn(responses: [])
+        await harness.vault.markExpired(token: "some-older-token")
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(harness.store.state == .signedIn(Self.cachedUser))
+        #expect(await harness.vault.token == Self.fixtureToken)
+        await harness.vault.markExpired(token: Self.fixtureToken)
+        #expect(await eventually { harness.store.state == .signedOut(.expired) })
+        #expect(await harness.vault.token == nil)
     }
 
     @Test("closing the browser while signing in again changes nothing")
@@ -474,10 +533,10 @@ struct SessionStoreTests {
 
     // MARK: - Logout
 
-    @Test("logging out revokes the session and forgets it locally")
+    @Test("logging out removes the install's device, revokes the session and forgets it locally")
     func logOut() async throws {
         let harness = try Harness(
-            responses: [.status(204)],
+            responses: [.status(204), .status(204)],
             secrets: try await Self.seededSecrets(),
             cachedUser: Self.cachedUser
         )
@@ -485,10 +544,11 @@ struct SessionStoreTests {
         #expect(harness.store.state == .signedOut(nil))
         #expect(await harness.vault.token == nil)
         #expect(harness.profiles.load() == nil)
-        let request = try #require(await harness.transport.recorded.first)
-        #expect(request.method == .post)
-        #expect(request.path == "/auth/logout")
-        #expect(request.authorization == "Bearer \(Self.fixtureToken)")
+        #expect(
+            await harness.requests() == [
+                "DELETE /me/devices/\(harness.store.installID) · \(Self.fixtureToken)",
+                "POST /auth/logout · \(Self.fixtureToken)",
+            ])
     }
 
     @Test(
@@ -500,7 +560,7 @@ struct SessionStoreTests {
     )
     func logOutDespiteFailure(response: FakeTransport.Scripted) async throws {
         let harness = try Harness(
-            responses: [response],
+            responses: [response, response],
             secrets: try await Self.seededSecrets(),
             cachedUser: Self.cachedUser
         )
@@ -508,5 +568,6 @@ struct SessionStoreTests {
         #expect(harness.store.state == .signedOut(nil))
         #expect(await harness.vault.token == nil)
         #expect(harness.profiles.load() == nil)
+        #expect(await harness.transport.recorded.count == 2, "the device removal that failed does not stop the logout")
     }
 }

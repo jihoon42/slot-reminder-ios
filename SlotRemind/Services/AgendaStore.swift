@@ -12,9 +12,10 @@ import os
 /// `last_success_at` has passed the one the request answered with — the worker has been through — or twenty
 /// seconds are up; then `getAgenda`. Demo accounts have no sync. A sync requested less than a minute ago is not
 /// repeated — the server would ignore it — and `getSyncStatus` is read instead, so a paused sync is still noticed.
-/// Moving to another week in the grid only reads that week's agenda; signing in to 42 again reads the status and
-/// the agenda, and a change of the server's zone, of a timetable or of an event reads the agenda again without the
-/// cache. 401s never reach this class: the middleware signs the session out and the call is simply abandoned.
+/// Moving to another week in the grid only reads that week's agenda, and so does a push about the agenda; signing
+/// in to 42 again reads the status and the agenda, and a change of the server's zone, of a timetable or of an
+/// event reads the agenda again without the cache. 401s never reach this class: the middleware signs the session
+/// out and the call is simply abandoned.
 @MainActor
 @Observable
 final class AgendaStore {
@@ -37,6 +38,9 @@ final class AgendaStore {
         /// items now, and the 42 items other conflicts. As after a change of zone, the cache goes and the agenda
         /// is read again.
         case scheduleChanged
+        /// A notification about the agenda arrived while the app was in front (docs/app-ios.md §5.3): the agenda
+        /// is read again and the sync is left alone — the server ran one to plan the notification.
+        case push
 
         /// Whether what was cached before is no longer what the server would answer.
         var discardsCache: Bool {
@@ -103,6 +107,15 @@ final class AgendaStore {
     /// Monday 00:00 of the week containing `now`, in the current display zone.
     var currentWeekStart: Date {
         TimeRules.weekStart(containing: now(), in: timeZone)
+    }
+
+    /// Whether the first load of this session is over: something is on hand (from the cache or the server), or
+    /// the refresh ended empty-handed — the status line says why. What waits for the first agenda waits for this
+    /// (docs/app-ios.md §5.3): a tapped notification, and the one offer to turn notifications on. The sync request
+    /// answers before the agenda is read, so `lastRefresh` alone is too early; and the weeks of one load go into
+    /// `weeks` together, so that what is on hand is never half of them.
+    var isFirstLoadOver: Bool {
+        !weeks.isEmpty || (!isLoading && lastRefresh != nil)
     }
 
     /// Every loaded item once, weeks in order and the server's order inside a week.
@@ -223,9 +236,15 @@ final class AgendaStore {
             try? await cache.removeAll(userID: user.id)
             guard self.generation == generation else { return }
         }
+        // The cached weeks go in together once they are all read: nothing sees half of them (`isFirstLoadOver`).
+        var restored: [Date: Components.Schemas.Agenda] = [:]
         for start in weekStarts where weeks[start] == nil {
             guard let cached = await cache.load(userID: user.id, weekStart: start, timeZone: zone) else { continue }
             guard self.generation == generation else { return }
+            restored[start] = cached
+        }
+        for start in restored.keys.sorted() {
+            guard let cached = restored[start] else { continue }
             weeks[start] = Agenda(cached)
             if syncState == .unknown {
                 syncState = .synced(lastSyncAt: cached.last_sync_at)
@@ -241,7 +260,7 @@ final class AgendaStore {
             case .relogin:
                 lastRefresh = .notRequested
                 guard await readSyncStatus(generation: generation) else { return }
-            case .navigation, .serverZoneChanged, .scheduleChanged:
+            case .navigation, .serverZoneChanged, .scheduleChanged, .push:
                 break
             }
         }
@@ -379,9 +398,12 @@ final class AgendaStore {
             case .ok(let ok):
                 let schema = try ok.body.json
                 guard self.generation == generation else { return false }
-                for start in run {
-                    let slice = Self.slice(schema, to: TimeRules.weekRange(start: start, in: zone))
+                // All the weeks of the answer at once, then the cache: nothing sees half of them.
+                let slices = run.map { ($0, Self.slice(schema, to: TimeRules.weekRange(start: $0, in: zone))) }
+                for (start, slice) in slices {
                     weeks[start] = Agenda(slice)
+                }
+                for (start, slice) in slices {
                     try? await cache.save(slice, userID: user.id, weekStart: start, timeZone: zone)
                     guard self.generation == generation else { return false }
                 }

@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Evaluation overlaps an event",
+      "body": "Philosophers overlaps Operating systems on Monday."
+    },
+    "sound": "default",
+    "thread-id": "conflict"
+  },
+  "notification_id": 9005,
+  "kind": "conflict",
+  "evaluation_id": 7201
+}

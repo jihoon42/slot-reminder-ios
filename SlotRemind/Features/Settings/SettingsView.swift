@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
     @Environment(SettingsStore.self) private var settings
+    @Environment(PushCoordinator.self) private var push
 
     @State private var zoneSwitch = SettingsProgress()
     @State private var deletion = SettingsProgress()
@@ -21,10 +22,12 @@ struct SettingsView: View {
                 loadState: settings.loadState,
                 saveFailure: settings.saveFailure,
                 deviceZoneIdentifier: TimeZone.current.identifier,
+                pushPermission: push.permission,
                 zoneSwitch: zoneSwitch,
                 deletion: deletion,
                 onChange: { section, change in settings.update(section, change) },
                 onRetryLoad: { Task { await settings.load() } },
+                onTurnOnNotifications: { Task { await push.requestPermission() } },
                 onSwitchTimeZone: switchTimeZone,
                 onLogOut: { Task { await session.logOut() } },
                 onDeleteAccount: { isConfirmingDeletion = true }
@@ -92,10 +95,14 @@ struct SettingsContent: View {
     let loadState: SettingsStore.LoadState
     var saveFailure: SettingsStore.SaveFailure?
     let deviceZoneIdentifier: String
+    /// Whether this iPhone shows the app's notifications (docs/app-ios.md §5.3); nil until read.
+    var pushPermission: PushPermission?
     var zoneSwitch = SettingsProgress()
     var deletion = SettingsProgress()
     var onChange: (SettingsStore.Section, (inout NotificationSettings) -> Void) -> Void = { _, _ in }
     var onRetryLoad: () -> Void = {}
+    /// "Turn on notifications": the system asks.
+    var onTurnOnNotifications: () -> Void = {}
     var onSwitchTimeZone: () -> Void = {}
     var onLogOut: () -> Void = {}
     var onDeleteAccount: () -> Void = {}
@@ -107,7 +114,8 @@ struct SettingsContent: View {
             if let settings {
                 NotificationSettingsSections(
                     settings: settings, saveFailure: saveFailure, serverZoneIdentifier: user?.timeZoneIdentifier,
-                    deviceZoneIdentifier: deviceZoneIdentifier, onChange: onChange)
+                    deviceZoneIdentifier: deviceZoneIdentifier, pushPermission: pushPermission, onChange: onChange,
+                    onTurnOnNotifications: onTurnOnNotifications)
             } else {
                 loadingSection
             }
@@ -138,9 +146,11 @@ struct SettingsContent: View {
         }
     }
 
-    /// Where the notification sections go while they are not there: a spinner, or what went wrong and a retry.
+    /// Where the notification sections go while they are not there: the permission, then a spinner, or what went
+    /// wrong and a retry.
     @ViewBuilder private var loadingSection: some View {
         Section {
+            PushPermissionRows(permission: pushPermission, onTurnOn: onTurnOnNotifications)
             switch loadState {
             case .idle, .loading, .loaded:
                 HStack {
@@ -317,7 +327,10 @@ struct NotificationSettingsSections: View {
     /// The zone the digest and the quiet hours are counted in; a note says so when it is not the device's.
     let serverZoneIdentifier: String?
     let deviceZoneIdentifier: String
+    /// Whether this iPhone shows the app's notifications: the first rows of the notification section (§5.3).
+    var pushPermission: PushPermission?
     var onChange: (SettingsStore.Section, (inout NotificationSettings) -> Void) -> Void = { _, _ in }
+    var onTurnOnNotifications: () -> Void = {}
 
     @Environment(\.locale) private var locale
     /// The quiet hours would start and end at the same minute: the server refuses that, so the picker is not
@@ -375,6 +388,7 @@ struct NotificationSettingsSections: View {
             }
         }
         Section {
+            PushPermissionRows(permission: pushPermission, onTurnOn: onTurnOnNotifications)
             Toggle(isOn: binding(.kinds, \.notifyEvaluationCreated)) {
                 Text("New evaluation booked", comment: "Settings toggle: notify when an evaluation is booked")
             }
@@ -392,7 +406,14 @@ struct NotificationSettingsSections: View {
         } header: {
             Text("Notifications", comment: "Settings section: which kinds of notification are sent")
         } footer: {
-            failureLine(for: [.kinds])
+            VStack(alignment: .leading, spacing: 4) {
+                if pushPermission == .denied {
+                    Text(
+                        "Notifications are off for this app in the iPhone Settings. Reminders still appear in the notification history.",
+                        comment: "Settings footer when the notification permission was denied")
+                }
+                failureLine(for: [.kinds])
+            }
         }
         Section {
             Toggle(isOn: digestOn) {

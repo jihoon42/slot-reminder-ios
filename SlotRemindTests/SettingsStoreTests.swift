@@ -22,7 +22,7 @@ struct SettingsStoreTests {
                 serverURL: try #require(URL(string: "https://api.example.com/v1")),
                 configuration: APIClientFactory.configuration,
                 transport: transport,
-                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})]
+                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })]
             )
             store = SettingsStore(client: client, saveDelay: saveDelay)
         }
@@ -166,7 +166,7 @@ struct SettingsStoreTests {
         let client = Client(
             serverURL: try #require(URL(string: "https://api.example.com/v1")),
             configuration: APIClientFactory.configuration, transport: gate,
-            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: {})])
+            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })])
         let store = SettingsStore(client: client, saveDelay: .milliseconds(10))
         await gate.open()
         await store.load()

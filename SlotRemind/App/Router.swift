@@ -9,10 +9,28 @@ import OpenAPIRuntime
 /// announces is ahead of it, and 42 books at most a few weeks out). Cancelled evaluations are asked for too: the
 /// notification of a cancellation should open the evaluation it is about, which the agenda no longer has. A slot
 /// reminder names its window by the range it had when the reminder was planned; the window overlapping that range
-/// is opened from the agenda on hand only, as what remains of it now (`SlotWindow.remaining`).
+/// is opened from the agenda on hand only, as what remains of it now (`SlotWindow.remaining`). `resolve` is the
+/// one path for both: a route (`PushRoute`) in, what to show out.
 @MainActor
 @Observable
 final class Router {
+    /// What a route leads to (docs/app-ios.md §5.3).
+    enum Resolution: Equatable, Sendable {
+        /// The item's detail sheet, in its week.
+        case item(AgendaItem)
+        /// The evaluation is not on the server any more (or never was in the month after the notification).
+        case notFound
+        case failed(APIFailure)
+        /// A window the agenda no longer has, or nothing of which can be booked: the week of `date`, scrolled to it.
+        case time(Date)
+        /// The week with `date` in it, at the first scroll position.
+        case week(Date)
+        /// Sign in to 42 again, as from the paused-sync banner.
+        case login
+        /// Nothing beyond the Week tab.
+        case weekTab
+    }
+
     /// How far around the notification's time the server is asked, when the agenda does not have the evaluation.
     nonisolated static let lookBehind: TimeInterval = 24 * 3600
     nonisolated static let lookAhead: TimeInterval = 30 * 24 * 3600
@@ -33,6 +51,31 @@ final class Router {
         self.agenda = agenda
         self.now = now
         self.timeZone = timeZone
+    }
+
+    /// Where a route leads: the one path a tapped push and a tapped history row take (docs/app-ios.md §4, §5.3).
+    /// `anchor` is when the notification was due — now for a push, `scheduled_for` for a row — and bounds the
+    /// server lookup of an evaluation.
+    func resolve(_ route: PushRoute, around anchor: Date) async -> Resolution {
+        switch route {
+        case .evaluation(let id):
+            switch await evaluation(id: id, around: anchor) {
+            case .success(let evaluation): return .item(.evaluation(evaluation))
+            case .failure(.notFound): return .notFound
+            case .failure(let failure): return .failed(failure)
+            }
+        case .slotWindow(let begin, let end):
+            if let window = slotWindow(begin: begin, end: end) {
+                return .item(.slotWindow(window))
+            }
+            return .time(begin)
+        case .day(let day):
+            return .week(day.startOfDay(in: timeZone()))
+        case .login:
+            return .login
+        case .week:
+            return .weekTab
+        }
     }
 
     /// The evaluation a notification is about. `.notFound` when the server has no such evaluation in the window.

@@ -35,6 +35,13 @@ struct WeekSelection: Equatable, Sendable {
         pinned = nil
     }
 
+    /// The week with `date` in it (a tapped notification, docs/app-ios.md §5.3): pinned, unless it is the current
+    /// week, which is followed.
+    mutating func show(weekContaining date: Date, current: Date, timeZone: TimeZone) {
+        let target = TimeRules.weekStart(containing: date, in: timeZone)
+        pinned = target == current ? nil : target
+    }
+
     func todayAction(current: Date) -> TodayAction {
         showsCurrentWeek(current: current) ? .scrollToNow : .showCurrentWeek
     }

@@ -5,11 +5,16 @@ import SwiftUI
 /// arrows, a sideways swipe or "Today". The four weeks around today are kept loaded by `RootView`'s refresh; a week
 /// further away is read when the user gets to it, without asking for a 42 sync. The title is the week's range.
 /// Over the grid sit the status line and, when the sync is paused or the time zones differ, a banner whose buttons
-/// act through the stores: signing in to 42 again, or moving the server to the device's zone.
+/// act through the stores: signing in to 42 again, or moving the server to the device's zone. A tapped notification
+/// is taken here (docs/app-ios.md §5.3): once the session and the first agenda are in, its route goes through
+/// `Router.resolve` — the week moves, a detail sheet opens, the grid scrolls to a time, or the 42 login is done
+/// again.
 struct WeekView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
     @Environment(TimetableStore.self) private var timetables
+    @Environment(Router.self) private var router
+    @Environment(PushCoordinator.self) private var push
     @Environment(BannerDismissals.self) private var banners
     @Environment(\.locale) private var locale
     @Environment(\.webAuthenticationSession) private var browser
@@ -17,6 +22,10 @@ struct WeekView: View {
     @State private var selection = WeekSelection()
     @State private var entersFrom: Edge = .trailing
     @State private var scrollTrigger = 0
+    /// The time the grid scrolls to on the next trigger; nil for the first position.
+    @State private var scrollMinute: Int?
+    /// Why a notification's evaluation could not be opened; shown in an alert.
+    @State private var routeFailure: APIFailure?
     /// The block or all-day chip that was tapped: its detail sheet is up.
     @State private var selectedItem: AgendaItem?
     @State private var bannerProgress = WeekBannerProgress()
@@ -49,6 +58,7 @@ struct WeekView: View {
                     status: status,
                     bannerProgress: bannerProgress,
                     scrollTrigger: scrollTrigger,
+                    scrollMinute: scrollMinute,
                     entersFrom: entersFrom,
                     onSelect: { selectedItem = $0 },
                     onRefresh: { await refresh(showing: weekStart) },
@@ -105,6 +115,73 @@ struct WeekView: View {
             if timetables.loadState == .idle {
                 await timetables.load()
             }
+        }
+        // A tapped notification: taken as soon as there is a session and a first agenda to look in.
+        .onChange(of: push.pendingRoute, initial: true) {
+            takePendingRoute()
+        }
+        .onChange(of: canTakeRoute) {
+            takePendingRoute()
+        }
+        .alert(
+            Text(verbatim: routeFailure.map(NotificationText.lookupMessage) ?? ""), isPresented: isShowingRouteFailure
+        ) {}
+    }
+
+    // MARK: - A tapped notification
+
+    /// The session is in and the first agenda load is over — something on hand, or the attempt ended.
+    private var canTakeRoute: Bool {
+        session.state.user != nil && agenda.isFirstLoadOver
+    }
+
+    private var isShowingRouteFailure: Binding<Bool> {
+        Binding {
+            routeFailure != nil
+        } set: { isPresented in
+            if !isPresented {
+                routeFailure = nil
+            }
+        }
+    }
+
+    private func takePendingRoute() {
+        guard canTakeRoute, push.pendingRoute != nil, let route = push.takePendingRoute() else { return }
+        Task {
+            let zone = agenda.timeZone
+            let now = Date()
+            switch await router.resolve(route, around: now) {
+            case .item(let item):
+                show(weekContaining: item.startsAt, zone: zone, now: now)
+                selectedItem = item
+            case .time(let date):
+                show(weekContaining: date, zone: zone, now: now)
+                scrollMinute = TimeRules.wallClockMinutes(date, in: zone)
+                scrollTrigger += 1
+            case .week(let date):
+                show(weekContaining: date, zone: zone, now: now)
+                scrollMinute = nil
+                scrollTrigger += 1
+            case .login:
+                signInAgain()
+            case .notFound:
+                routeFailure = .notFound
+            case .failed(let failure):
+                routeFailure = failure
+            case .weekTab:
+                break
+            }
+        }
+    }
+
+    /// The week with `date` in it comes in from the side it lies on; nothing moves when it is the week on screen.
+    private func show(weekContaining date: Date, zone: TimeZone, now: Date) {
+        let current = TimeRules.weekStart(containing: now, in: zone)
+        let shown = selection.weekStart(current: current)
+        let target = TimeRules.weekStart(containing: date, in: zone)
+        guard target != shown else { return }
+        slide(from: target > shown ? .trailing : .leading) {
+            selection.show(weekContaining: date, current: current, timeZone: zone)
         }
     }
 
@@ -179,6 +256,7 @@ struct WeekView: View {
                 selection.showCurrentWeek()
             }
         case .scrollToNow:
+            scrollMinute = nil
             scrollTrigger += 1
         }
     }
@@ -337,6 +415,7 @@ struct WeekContent: View {
     var status = WeekStatus(line: .blank, banner: nil)
     var bannerProgress = WeekBannerProgress()
     var scrollTrigger = 0
+    var scrollMinute: Int?
     var entersFrom: Edge = .trailing
     var onSelect: (AgendaItem) -> Void = { _ in }
     var onRefresh: (@Sendable () async -> Void)?
@@ -358,6 +437,7 @@ struct WeekContent: View {
                 now: now,
                 isLoaded: isLoaded,
                 scrollTrigger: scrollTrigger,
+                scrollMinute: scrollMinute,
                 entersFrom: entersFrom,
                 onSelect: onSelect,
                 onRefresh: onRefresh,

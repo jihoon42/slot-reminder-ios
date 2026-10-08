@@ -119,6 +119,13 @@
             weekNumber(of: weekStart) * 10 + ordinal
         }
 
+        /// Tuesday's open slot window of the week, three to four hours past the origin: what the `-uiTesting`
+        /// server's slot reminder points at.
+        static func tuesdayWindow(weekStart: Date, originHour: Int, timeZone: TimeZone) -> (begin: Date, end: Date) {
+            let pattern = Pattern(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
+            return (pattern.at(1, 180), pattern.at(1, 240))
+        }
+
         /// The moment previews are drawn at: Wednesday 2026-10-07, 10:20 in `timeZone` — inside the pattern when it
         /// hangs on the default origin of 09:00.
         static func previewNow(in timeZone: TimeZone) -> Date {

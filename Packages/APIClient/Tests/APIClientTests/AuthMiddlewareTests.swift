@@ -5,13 +5,15 @@ import Testing
 
 @testable import APIClient
 
-/// Records what the middleware forwards to the transport and how often it reported a 401.
+/// Records what the middleware forwards to the transport and how often, with which token, it reported a 401.
 actor Recorder {
     var forwarded: HTTPRequest?
-    var unauthorizedCalls = 0
+    var unauthorizedTokens: [String] = []
+
+    var unauthorizedCalls: Int { unauthorizedTokens.count }
 
     func forward(_ request: HTTPRequest) { forwarded = request }
-    func unauthorized() { unauthorizedCalls += 1 }
+    func unauthorized(token: String) { unauthorizedTokens.append(token) }
 }
 
 /// One row of the table: the token the store holds, the status the server answers, and what must follow.
@@ -46,7 +48,7 @@ struct AuthMiddlewareTests {
         let recorder = Recorder()
         let middleware = AuthMiddleware(
             token: { testCase.token },
-            onUnauthorized: { await recorder.unauthorized() }
+            onUnauthorized: { await recorder.unauthorized(token: $0) }
         )
         let request = HTTPRequest(method: .get, scheme: nil, authority: nil, path: "/me")
         let status = testCase.status
@@ -71,6 +73,7 @@ struct AuthMiddlewareTests {
 
         if testCase.expectsSignOut {
             #expect(await recorder.unauthorizedCalls == 1)
+            #expect(await recorder.unauthorizedTokens == [testCase.token ?? ""], "the handler is told which token")
             #expect(throws: SessionExpiredError.self) { try outcome.get() }
         } else {
             #expect(await recorder.unauthorizedCalls == 0)
@@ -87,7 +90,7 @@ struct AuthMiddlewareTests {
         let recorder = Recorder()
         let middleware = AuthMiddleware(
             token: { "session-token" },
-            onUnauthorized: { await recorder.unauthorized() }
+            onUnauthorized: { await recorder.unauthorized(token: $0) }
         )
         let request = HTTPRequest(method: .post, scheme: nil, authority: nil, path: "/auth/exchange")
 

@@ -2,8 +2,8 @@
     import SwiftUI
 
     /// The Settings tab in the states of docs/design.md §6, each light and dark: loaded, loading, failed to load, a
-    /// save refused, a save lost offline, another time zone on the server, and the reminder picker. The user is the
-    /// sample student; "now" is fixed.
+    /// save refused, a save lost offline, another time zone on the server, the notification permission in its three
+    /// states, and the reminder picker. The user is the sample student; "now" is fixed.
     private enum SettingsSample {
         static let user = User(SampleAgenda.student(timeZoneIdentifier: TimeZone.current.identifier))
         /// The server schedules in Paris: the time zone section offers the switch, the digest and quiet hours
@@ -24,6 +24,7 @@
         var loadState = SettingsStore.LoadState.loaded
         var saveFailure: SettingsStore.SaveFailure?
         var user = SettingsSample.user
+        var pushPermission: PushPermission? = .authorized
         var zoneSwitch = SettingsProgress()
         var deletion = SettingsProgress()
 
@@ -31,7 +32,8 @@
             NavigationStack {
                 SettingsContent(
                     user: user, settings: settings, loadState: loadState, saveFailure: saveFailure,
-                    deviceZoneIdentifier: TimeZone.current.identifier, zoneSwitch: zoneSwitch, deletion: deletion
+                    deviceZoneIdentifier: TimeZone.current.identifier, pushPermission: pushPermission,
+                    zoneSwitch: zoneSwitch, deletion: deletion
                 )
                 .navigationTitle(Text("Settings", comment: "Tab title: notification and account settings"))
             }
@@ -87,6 +89,22 @@
 
     #Preview("Settings · deletion failed") {
         SettingsPreview(deletion: SettingsProgress(message: APIFailure.network.message))
+    }
+
+    #Preview("Settings · notifications allowed") {
+        SettingsPreview(pushPermission: .authorized)
+    }
+
+    #Preview("Settings · notifications off on the iPhone") {
+        SettingsPreview(pushPermission: .denied)
+    }
+
+    #Preview("Settings · notifications off on the iPhone · dark") {
+        SettingsPreview(pushPermission: .denied).preferredColorScheme(.dark)
+    }
+
+    #Preview("Settings · notifications not asked yet") {
+        SettingsPreview(pushPermission: .notDetermined)
     }
 
     #Preview("Reminders · picker") {

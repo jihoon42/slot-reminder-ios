@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Evaluation cancelled",
+      "body": "Philosophers on Monday was cancelled by the other team."
+    },
+    "sound": "default",
+    "thread-id": "eval_cancelled"
+  },
+  "notification_id": 9002,
+  "kind": "eval_cancelled",
+  "evaluation_id": 7199
+}

@@ -14,7 +14,8 @@ public enum APIClientFactory {
     /// - Parameters:
     ///   - baseURL: `API_BASE_URL` from Info.plist, e.g. `https://api.slotremind.com/v1`.
     ///   - token: the session store's current token (nil when signed out).
-    ///   - onUnauthorized: what to do when an authenticated call comes back 401 (sign out).
+    ///   - onUnauthorized: what to do when an authenticated call comes back 401 (sign out, when the token it
+    ///     carried is still the session's).
     ///   - session: the `URLSession` to send with; tests pass their own.
     public static func make(
         baseURL: URL,

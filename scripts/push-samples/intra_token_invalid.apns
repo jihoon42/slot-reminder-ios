@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Your 42 login expired",
+      "body": "Sign in again to keep your evaluations and slots in sync."
+    },
+    "sound": "default",
+    "thread-id": "intra_token_invalid"
+  },
+  "notification_id": 9007,
+  "kind": "intra_token_invalid",
+  "action": "login"
+}

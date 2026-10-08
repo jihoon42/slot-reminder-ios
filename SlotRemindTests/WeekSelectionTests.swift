@@ -24,6 +24,19 @@ struct WeekSelectionTests {
         #expect(selection.showsCurrentWeek(current: Self.monday(10, 5)))
     }
 
+    @Test("a tapped notification shows the week with its day in it, following today when it is this week")
+    func showingWeekContaining() {
+        let current = Self.monday(10, 5)
+        var selection = WeekSelection()
+        selection.show(weekContaining: Self.monday(10, 15), current: current, timeZone: Self.seoul)
+        #expect(selection.weekStart(current: current) == Self.monday(10, 12))
+        #expect(selection.pinned == Self.monday(10, 12))
+        selection.show(weekContaining: Self.monday(10, 4), current: current, timeZone: Self.seoul)
+        #expect(selection.weekStart(current: current) == Self.monday(9, 28), "a Sunday belongs to the week before")
+        selection.show(weekContaining: Self.monday(10, 7), current: current, timeZone: Self.seoul)
+        #expect(selection.pinned == nil, "this week: followed, not pinned")
+    }
+
     @Test("moving goes by whole weeks, and coming back to this week follows today again")
     func moving() {
         let current = Self.monday(10, 5)

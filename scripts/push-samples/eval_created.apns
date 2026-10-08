@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "New evaluation booked",
+      "body": "minishell · student3 evaluates your group on Thursday."
+    },
+    "sound": "default",
+    "thread-id": "eval_created"
+  },
+  "notification_id": 9001,
+  "kind": "eval_created",
+  "evaluation_id": 7202
+}
