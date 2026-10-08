@@ -88,13 +88,15 @@ struct WeekTextTests {
     // MARK: - Axis and header
 
     @Test(
-        "hours on the axis follow the locale's clock, without AM or PM",
+        "hours on the axis follow the locale's clock, without AM or PM; midnight and the day's end are 12 or 00",
         arguments: [
             ("en_US", 8, "8"), ("en_US", 12, "12"), ("en_US", 14, "2"), ("en_US", 0, "12"), ("en_US", 24, "12"),
-            ("fr_FR", 8, "08"), ("fr_FR", 14, "14"), ("fr_FR", 24, "00"), ("ko_KR", 9, "9"), ("ko_KR", 14, "2"),
-            ("en_GB", 14, "14"),
+            ("fr_FR", 8, "08"), ("fr_FR", 14, "14"), ("fr_FR", 0, "00"), ("fr_FR", 24, "00"),
+            ("ko_KR", 9, "9"), ("ko_KR", 14, "2"), ("ko_KR", 0, "12"), ("ko_KR", 24, "12"),
+            ("en_GB", 14, "14"), ("en_GB", 0, "00"),
             // The 24-Hour Time switch, as a locale carries it.
-            ("en_US@hours=h23", 14, "14"), ("ko_KR@hours=h23", 9, "09"),
+            ("en_US@hours=h23", 14, "14"), ("en_US@hours=h23", 0, "00"), ("en_US@hours=h23", 24, "00"),
+            ("ko_KR@hours=h23", 9, "09"), ("ko_KR@hours=h23", 0, "00"),
         ]
     )
     func hourLabel(locale: String, hour: Int, expected: String) {

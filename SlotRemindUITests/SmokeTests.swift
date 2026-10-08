@@ -37,7 +37,11 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(evaluation.waitForExistence(timeout: 10), "the week grid does not show the evaluation block")
         XCTAssertTrue(evaluation.label.hasPrefix("Evaluation, Philosophers, Evaluator, Monday"), evaluation.label)
         XCTAssertTrue(evaluation.label.hasSuffix("conflict"), evaluation.label)
-        XCTAssertTrue(evaluation.isHittable, "the evaluation block is not on the first screen of the grid")
+        // The grid opens an hour before now and the fake server's pattern hangs on a daytime hour (docs/app-ios.md
+        // §9): early and late in the day the blocks start off screen.
+        let grid = app.scrollViews.firstMatch
+        scrollGrid(grid, to: evaluation)
+        XCTAssertTrue(evaluation.isHittable, "the evaluation block could not be scrolled into view")
         let slotWindow = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Open slot'")).firstMatch
         XCTAssertTrue(slotWindow.exists, "the week grid does not show a slot window")
 
@@ -70,7 +74,6 @@ final class SmokeTests: XCTestCase {
         // A swipe over the grid's columns moves the week and is not taken for a long press: neither the placeholder
         // nor the dialog comes up (4b's SwiftUI gesture fired the moment the finger landed; the UIKit recognizer
         // waits the half second and fails as soon as the finger moves).
-        let grid = app.scrollViews.firstMatch
         let placeholder = app.descendants(matching: .any)["week.placeholder"]
         let addEvent = app.buttons["Add event"]
         grid.swipeRight()
@@ -80,6 +83,7 @@ final class SmokeTests: XCTestCase {
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
         XCTAssertTrue(evaluation.waitForExistence(timeout: 5), "this week's blocks did not return")
+        scrollGrid(grid, to: evaluation)
         // A tap on an empty spot — Sunday at the evaluation's hour, free in every week of the fake server — does
         // nothing either: no placeholder, no dialog, no sheet.
         let sundayX = grid.frame.minX + 34 + 6.5 * (grid.frame.width - 34) / 7
@@ -131,6 +135,7 @@ final class SmokeTests: XCTestCase {
         app.buttons["Next week"].tap()
         let nextEvaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
         XCTAssertTrue(nextEvaluation.waitForExistence(timeout: 10), "the next week did not load")
+        scrollGrid(grid, to: nextEvaluation)
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: sundayX, dy: nextEvaluation.frame.midY))
             .press(forDuration: 0.8)
@@ -229,6 +234,20 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(logOut.waitForExistence(timeout: 5), "the account section has no Log out")
         logOut.tap()
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not return")
+    }
+
+    /// Drags the grid until `block` is on screen. The grid opens an hour before now (design.md §5.6) while the
+    /// fake server's pattern hangs on a daytime hour, so at night the blocks start above the first screen and in
+    /// the small hours below it. A short press first, so that the grid's long press does not take the drag.
+    @MainActor
+    private func scrollGrid(_ grid: XCUIElement, to block: XCUIElement) {
+        for _ in 0..<12 where !block.isHittable {
+            let above = block.frame.midY < grid.frame.midY
+            let from = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.3 : 0.7))
+            let to = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.7 : 0.3))
+            from.press(forDuration: 0.05, thenDragTo: to)
+            usleep(500_000)
+        }
     }
 
     /// Keeps a screenshot in the result bundle once `element` has stopped moving and what is in it has finished

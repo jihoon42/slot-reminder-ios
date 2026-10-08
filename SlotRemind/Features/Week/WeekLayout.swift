@@ -6,9 +6,15 @@ import Foundation
 /// Vertical unit: wall-clock minutes after local midnight, 1 minute = 1 point. On the 25-hour day a DST transition
 /// makes (Europe/Paris, Sunday 2026-10-25) the hour 02:00–03:00 passes twice and maps onto the same minutes, so
 /// items inside that hour can overlap; every other time of that day is exact. Apple Calendar draws the same way.
+///
+/// The time axis is always the whole day, 00:00–24:00 (design.md §5.6): a 42 cluster is open around the clock,
+/// so there is no daytime range to grow from.
 struct WeekLayout: Equatable, Sendable {
-    static let defaultAxisStart = 8 * 60
-    static let defaultAxisEnd = 22 * 60
+    /// Minutes after midnight the time axis begins at.
+    static let axisStart = 0
+    /// Minutes after midnight the axis ends at.
+    static let axisEnd = TimeRules.minutesPerDay
+    static let axisHeight = axisEnd - axisStart
 
     struct Block: Identifiable, Equatable, Sendable {
         /// `<item id>#<day index>`: an item cut at midnight gives one block per column.
@@ -54,12 +60,7 @@ struct WeekLayout: Equatable, Sendable {
     let weekStart: Date
     let timeZone: TimeZone
     let days: [Day]
-    /// Minutes after midnight the time axis begins at: 08:00 unless an item starts earlier (then its full hour).
-    let axisStart: Int
-    /// Minutes after midnight the axis ends at: 22:00 unless an item ends later (then its full hour, at most 24:00).
-    let axisEnd: Int
 
-    var axisHeight: Int { axisEnd - axisStart }
     var hasAllDayItems: Bool { days.contains { !$0.allDay.isEmpty } }
 
     /// - Parameters:
@@ -77,8 +78,6 @@ struct WeekLayout: Equatable, Sendable {
 
         var segments = Array(repeating: [Segment](), count: 7)
         var allDay = Array(repeating: [AgendaItem](), count: 7)
-        var axisStart = Self.defaultAxisStart
-        var axisEnd = Self.defaultAxisEnd
 
         for item in items where item.endsAt > item.startsAt && item.startsAt < weekEnd && item.endsAt > weekStart {
             for day in 0..<7 {
@@ -103,13 +102,9 @@ struct WeekLayout: Equatable, Sendable {
                         isContinuation: item.startsAt < dayStart
                     )
                 )
-                axisStart = min(axisStart, yStart / 60 * 60)
-                axisEnd = max(axisEnd, min(TimeRules.minutesPerDay, (yEnd + 59) / 60 * 60))
             }
         }
 
-        self.axisStart = axisStart
-        self.axisEnd = axisEnd
         days = (0..<7).map { day in
             Day(
                 index: day,

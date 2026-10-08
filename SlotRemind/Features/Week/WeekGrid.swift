@@ -40,7 +40,7 @@ struct WeekGrid: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let metrics = WeekGridMetrics(width: proxy.size.width, layout: layout)
+            let metrics = WeekGridMetrics(width: proxy.size.width)
             let today = WeekGridMetrics.todayIndex(in: layout, now: now)
             VStack(spacing: 0) {
                 header(metrics: metrics, today: today)
@@ -151,10 +151,6 @@ struct WeekGrid: View {
                 withAnimation {
                     reader.scrollTo(Self.firstScrollTarget, anchor: .top)
                 }
-            }
-            // A longer axis moves every minute down the content: start over rather than show another time.
-            .onChange(of: layout.axisStart) {
-                reader.scrollTo(Self.firstScrollTarget, anchor: .top)
             }
         }
     }
