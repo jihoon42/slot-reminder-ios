@@ -2,8 +2,8 @@
     import SwiftUI
 
     /// The notification history in the states of docs/design.md §6, each light and dark: the list with its day
-    /// sections, empty, loading, failed, loading its next page, and that page failed. The rows are
-    /// `SampleNotifications` as of the Week previews' fixed "now".
+    /// sections, empty, loading, failed, loading its next page, and that page failed — and the one-time sheet that
+    /// offers to turn notifications on. The rows are `SampleNotifications` as of the Week previews' fixed "now".
     private enum NotificationSample {
         static let now = SampleAgenda.previewNow(in: .current)
 
@@ -72,5 +72,20 @@
 
     #Preview("Notifications · next page failed") {
         HistoryPreview(loadMoreFailure: .network)
+    }
+
+    #Preview("Push permission · sheet") {
+        Color.clear
+            .sheet(isPresented: .constant(true)) {
+                PushPermissionSheet()
+            }
+    }
+
+    #Preview("Push permission · sheet · dark") {
+        Color.clear
+            .sheet(isPresented: .constant(true)) {
+                PushPermissionSheet()
+            }
+            .preferredColorScheme(.dark)
     }
 #endif
