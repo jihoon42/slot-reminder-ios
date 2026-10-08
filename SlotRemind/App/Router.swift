@@ -8,7 +8,8 @@ import OpenAPIRuntime
 /// agenda on hand first and then on the server, in the month after the notification was due (the evaluation it
 /// announces is ahead of it, and 42 books at most a few weeks out). Cancelled evaluations are asked for too: the
 /// notification of a cancellation should open the evaluation it is about, which the agenda no longer has. A slot
-/// reminder names its window by its start; that window is opened from the agenda on hand only.
+/// reminder names its window by the range it had when the reminder was planned; the window overlapping that range
+/// is opened from the agenda on hand only, as what remains of it now (`SlotWindow.remaining`).
 @MainActor
 @Observable
 final class Router {
@@ -18,10 +19,20 @@ final class Router {
 
     @ObservationIgnored private let client: Client
     @ObservationIgnored private let agenda: AgendaStore
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let timeZone: @Sendable () -> TimeZone
 
-    init(client: Client, agenda: AgendaStore) {
+    /// - Parameters:
+    ///   - now: the clock, for what remains of a slot window; tests pin it.
+    ///   - timeZone: the display zone, where the quarter hours of the cut are; `TimeZone.current` in the app.
+    init(
+        client: Client, agenda: AgendaStore, now: @escaping @Sendable () -> Date = { Date() },
+        timeZone: @escaping @Sendable () -> TimeZone = { .current }
+    ) {
         self.client = client
         self.agenda = agenda
+        self.now = now
+        self.timeZone = timeZone
     }
 
     /// The evaluation a notification is about. `.notFound` when the server has no such evaluation in the window.
@@ -50,21 +61,33 @@ final class Router {
         }
     }
 
-    /// The open slot window beginning at `begin` in the agenda on hand, if it is there — the window a slot reminder
-    /// is about. Nothing is asked of the server: a window that is gone was booked or closed, and there is nothing
-    /// to show for it.
-    func slotWindow(begin: Date) -> SlotWindow? {
-        Self.slotWindow(begin: begin, in: agenda.allItems)
+    /// What remains now of the open slot window a slot reminder is about — the one in the agenda on hand that
+    /// overlaps the reminder's `[begin, end)`. nil when the agenda has no such window (it was booked or closed) or
+    /// nothing of it can still be booked. Nothing is asked of the server.
+    func slotWindow(begin: Date, end: Date?) -> SlotWindow? {
+        Self.remainingSlotWindow(begin: begin, end: end, in: agenda.allItems, now: now(), timeZone: timeZone())
     }
 
-    /// The slot window beginning at `begin` among agenda items, if it is there.
-    nonisolated static func slotWindow(begin: Date, in items: [AgendaItem]) -> SlotWindow? {
+    /// `slotWindow(overlapping:_:in:)` cut to what remains of it at `now` (`SlotWindow.remaining`).
+    nonisolated static func remainingSlotWindow(
+        begin: Date, end: Date?, in items: [AgendaItem], now: Date, timeZone: TimeZone
+    ) -> SlotWindow? {
+        slotWindow(overlapping: begin, end, in: items)?.remaining(after: now, in: timeZone)
+    }
+
+    /// The slot window among `items` that overlaps `[begin, end)` — the range a reminder carries — and starts
+    /// first when several do. A window is matched by overlap, not by its start: the agenda's copy may begin later
+    /// than the reminder's (a chunk that has begun is cut away, or the intra shortened it) or have been merged with
+    /// a neighbour. Without `end` the range is the reminder's first chunk.
+    nonisolated static func slotWindow(overlapping begin: Date, _ end: Date?, in items: [AgendaItem]) -> SlotWindow? {
+        let end = end ?? begin.addingTimeInterval(TimeInterval(SlotWindow.chunkSeconds))
+        var found: SlotWindow?
         for item in items {
-            if case .slotWindow(let window) = item, window.beginAt == begin {
-                return window
-            }
+            guard case .slotWindow(let window) = item, window.beginAt < end, window.endAt > begin else { continue }
+            if let earlier = found, earlier.beginAt <= window.beginAt { continue }
+            found = window
         }
-        return nil
+        return found
     }
 
     /// The evaluation with `id` among agenda items, if it is there.

@@ -39,9 +39,11 @@ struct NotificationItem: Equatable, Hashable, Sendable, Identifiable {
     let createdAt: Date
     /// `data.evaluation_id`: the evaluation the notification is about, when it is about one.
     let evaluationID: Int64?
-    /// `data.window_begin`: when the open slot window a slot reminder is about begins — what identifies a window
-    /// (`slot_window:<begin>` in the agenda, data-model.md §6).
+    /// `data.window_begin` and `data.window_end`: the open slot window a slot reminder is about, as it was when the
+    /// reminder was planned. The agenda's window is found by overlap with this range (`Router.slotWindow`): its
+    /// begin may have moved since — a chunk that has begun is not shown (docs/app-ios.md §4), or the intra changed it.
     let slotWindowBegin: Date?
+    let slotWindowEnd: Date?
 }
 
 /// One page of `listNotifications`, newest first.
@@ -66,6 +68,7 @@ extension NotificationItem {
         let data = schema.data?.additionalProperties.value ?? [:]
         evaluationID = JSONValues.integer(data["evaluation_id"] ?? nil).map(Int64.init)
         slotWindowBegin = JSONValues.date(data["window_begin"] ?? nil)
+        slotWindowEnd = JSONValues.date(data["window_end"] ?? nil)
     }
 }
 
