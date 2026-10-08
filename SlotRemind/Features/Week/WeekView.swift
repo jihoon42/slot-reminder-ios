@@ -35,7 +35,8 @@ struct WeekView: View {
                 let current = TimeRules.weekStart(containing: context.date, in: zone)
                 let weekStart = selection.weekStart(current: current)
                 let week = agenda.weeks[weekStart]
-                let layout = WeekLayout(items: week?.items ?? [], weekStart: weekStart, timeZone: zone)
+                let layout = WeekLayout(
+                    items: week?.items ?? [], weekStart: weekStart, timeZone: zone, now: context.date)
                 let title = WeekText.title(weekStart: weekStart, timeZone: zone, now: context.date, locale: locale)
                 let status = WeekStatus.make(
                     syncState: agenda.syncState, isLoading: agenda.isLoading, mismatch: agenda.timeZoneMismatch,

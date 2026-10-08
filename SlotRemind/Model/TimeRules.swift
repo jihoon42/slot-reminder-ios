@@ -54,6 +54,23 @@ enum TimeRules {
         return (components.hour ?? 0) * 60 + (components.minute ?? 0)
     }
 
+    /// The quarter hour at or after `date`, on the wall clock of `timeZone`: 10:07 → 10:15, 10:15:00 → 10:15,
+    /// 10:15:01 → 10:30. 42 opens slots in quarter hours, and every zone's offset is a multiple of fifteen minutes
+    /// (Kathmandu's +05:45 included), so this is also the next slot boundary. Across a DST transition the wall
+    /// clock may repeat or skip an hour; the result is still the instant a few minutes ahead.
+    static func quarterHourCeiling(_ date: Date, in timeZone: TimeZone) -> Date {
+        let components = calendar(in: timeZone).dateComponents([.minute, .second, .nanosecond], from: date)
+        let minute = components.minute ?? 0
+        let second = components.second ?? 0
+        let nanosecond = components.nanosecond ?? 0
+        let past = minute % 15
+        if past == 0, second == 0, nanosecond == 0 {
+            return date
+        }
+        let ahead = TimeInterval((15 - past) * 60 - second) - TimeInterval(nanosecond) / 1_000_000_000
+        return date.addingTimeInterval(ahead)
+    }
+
     /// `wallClockMinutes` rounded up when `date` has seconds, so an end time never lands before it should.
     static func wallClockMinutesRoundedUp(_ date: Date, in timeZone: TimeZone) -> Int {
         let components = calendar(in: timeZone).dateComponents([.hour, .minute, .second], from: date)

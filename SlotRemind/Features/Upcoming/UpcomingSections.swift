@@ -11,7 +11,8 @@ struct UpcomingSection: Identifiable, Equatable, Sendable {
 
 /// The Upcoming tab's content (docs/app-ios.md §4): evaluations, slot windows and personal events from now through
 /// the next 14 days, grouped by local day. Classes are routine and stay in the week view; cancelled evaluations and
-/// anything already over are left out; something under way sits under today.
+/// anything already over are left out; something under way sits under today — a slot window as the part of it
+/// that can still be booked (`AgendaItem.remaining`), and not at all once that is nothing.
 enum UpcomingSections {
     static let horizonDays = 14
 
@@ -21,6 +22,7 @@ enum UpcomingSections {
 
         var seen = Set<String>()
         var byDay: [Date: [AgendaItem]] = [:]
+        let items = AgendaItem.remaining(items, after: now, in: timeZone)
         for item in items where seen.insert(item.id).inserted && includes(item, now: now, horizon: horizon) {
             let day = max(TimeRules.startOfDay(item.startsAt, in: timeZone), today)
             byDay[day, default: []].append(item)

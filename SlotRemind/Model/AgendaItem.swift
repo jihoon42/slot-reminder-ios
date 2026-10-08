@@ -172,6 +172,32 @@ struct SlotWindow: Equatable, Hashable, Sendable {
     let endAt: Date
     let chunkCount: Int
     let conflicts: [ConflictRef]
+
+    /// What can still be booked at `now` (docs/app-ios.md §4): a chunk that has begun cannot be, as on the
+    /// intra, so the window starts at the quarter hour at or after `now` on the wall clock of `timeZone` (the
+    /// cut), loses the chunks before it and the conflicts that end by it, and is nil once it ends by the cut. A
+    /// window in the future is returned as it is. The result changes only when the cut does, every quarter hour.
+    func remaining(after now: Date, in timeZone: TimeZone) -> SlotWindow? {
+        let cut = TimeRules.quarterHourCeiling(now, in: timeZone)
+        guard endAt > cut else { return nil }
+        guard beginAt < cut else { return self }
+        let consumed = Int(cut.timeIntervalSince(beginAt) / TimeInterval(Self.chunkSeconds))
+        return SlotWindow(
+            beginAt: cut, endAt: endAt, chunkCount: max(chunkCount - consumed, 1),
+            conflicts: conflicts.filter { $0.endsAt > cut })
+    }
+}
+
+extension AgendaItem {
+    /// `items` as they can still be acted on at `now`: every slot window cut to its remaining part
+    /// (`SlotWindow.remaining`), and gone once nothing remains; evaluations, weekly events and personal events are
+    /// kept whole, past or not — they are history, not something to book.
+    static func remaining(_ items: [AgendaItem], after now: Date, in timeZone: TimeZone) -> [AgendaItem] {
+        items.compactMap { item in
+            guard case .slotWindow(let window) = item else { return item }
+            return window.remaining(after: now, in: timeZone).map(AgendaItem.slotWindow)
+        }
+    }
 }
 
 /// A class or personal event the server found overlapping an evaluation or slot window.

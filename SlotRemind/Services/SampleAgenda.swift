@@ -7,9 +7,9 @@
     /// so what it holds is what the server could send; logins are invented.
     ///
     /// Every week has the same pattern, so there is always something upcoming and any week the grid moves to has
-    /// content. The pattern hangs on an origin hour rather than fixed times of day: the server picks the hour the
-    /// grid first scrolls to (`originHour(now:timeZone:)`), so whenever the app is started the whole pattern is on
-    /// the first screen — screenshots and the smoke test do not depend on the time of day.
+    /// content. The pattern hangs on an origin hour rather than fixed times of day: the server picks the hour after
+    /// the current one (`originHour(now:timeZone:)`), so whenever the app is started the pattern is about an hour
+    /// ahead — on the first screen in the daytime, and with its slot windows still whole (docs/app-ios.md §9).
     ///
     /// The classes are not part of the pattern: they are the occurrences of timetable sets (`SampleTimetables`, or
     /// the sets the `-uiTesting` server holds after the Timetable tab changed them). The events are the pattern's
@@ -37,24 +37,23 @@
             case pastMidnight
         }
 
-        /// The hours the pattern may start at: its last item ends 4 h 15 min later, by 20:00 at the latest.
-        static let originHours = 8...15
-        /// The hours the pattern follows the clock in: the grid opens an hour before now (design.md §5.6), so in
-        /// the daytime the pattern lands on its first screen. At night the pattern goes to the morning — the first
-        /// screen is the evening then, and the smoke test scrolls to it (docs/app-ios.md §9).
-        static let daytimeHours = 8..<22
+        /// The hours the pattern may hang on: its last item ends 4 h 15 min later, by 23:15 at the latest.
+        static let originHours = 8...19
 
         /// The logins of the two accounts the `-uiTesting` server knows: the reviewer's demo account and a regular
         /// student. Invented, like every login in the pattern.
         static let demoLogin = "demo"
         static let studentLogin = "student1"
 
-        /// The hour to hang the pattern on: the current hour kept within `originHours` while it is daytime, 08:00
-        /// otherwise.
+        /// The hour to hang the pattern on: the hour after the current one, kept within `originHours`. An hour
+        /// ahead because an open slot window loses the part that has begun (docs/app-ios.md §4): the pattern's
+        /// windows start half an hour or more past the origin, so for half an hour after launch none of them is
+        /// cut and the smoke test and the screenshots see whole windows. From 20:00 the origin stays at 19 — the
+        /// pattern has to end before midnight — and today's windows can be cut; the windows of the days before
+        /// today are gone whatever the hour, which is why the smoke test looks at next week's.
         static func originHour(now: Date, timeZone: TimeZone) -> Int {
             let hour = TimeRules.wallClockMinutes(now, in: timeZone) / 60
-            guard daytimeHours.contains(hour) else { return originHours.lowerBound }
-            return min(max(hour, originHours.lowerBound), originHours.upperBound)
+            return min(max(hour + 1, originHours.lowerBound), originHours.upperBound)
         }
 
         /// `getAgenda` for `[from, to)`: the pattern of every week the range touches, cut to the range, in the

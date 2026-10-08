@@ -66,9 +66,13 @@ struct WeekLayout: Equatable, Sendable {
     /// - Parameters:
     ///   - items: any agenda items; those outside the week are ignored, so a cached agenda can be passed whole.
     ///   - weekStart: a Monday 00:00 in `timeZone` (`TimeRules.weekStart`).
-    init(items: [AgendaItem], weekStart: Date, timeZone: TimeZone) {
+    ///   - now: when given, slot windows lose the part that has begun by the quarter hour at or after it
+    ///     (`AgendaItem.remaining`, docs/app-ios.md §4); the layout then changes only every quarter hour. nil
+    ///     draws every window whole.
+    init(items: [AgendaItem], weekStart: Date, timeZone: TimeZone, now: Date? = nil) {
         self.weekStart = weekStart
         self.timeZone = timeZone
+        let items = now.map { AgendaItem.remaining(items, after: $0, in: timeZone) } ?? items
 
         var boundaries = [weekStart]
         for _ in 0..<7 {
