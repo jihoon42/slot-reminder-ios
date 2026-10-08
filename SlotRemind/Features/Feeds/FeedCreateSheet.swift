@@ -128,7 +128,7 @@ struct FeedCreateForm: View {
                 }
                 .accessibilityIdentifier("feed.includeSlots")
                 Toggle(isOn: $input.includeTimetable) {
-                    Text("Classes", comment: "Feed source: the classes of the user's timetables")
+                    Text("Weekly events", comment: "Feed source: the weekly events of the user's timetables")
                 }
                 .accessibilityIdentifier("feed.includeTimetable")
                 Toggle(isOn: $input.includePersonal) {

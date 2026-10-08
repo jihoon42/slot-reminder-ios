@@ -168,7 +168,7 @@ struct WeekTextTests {
             ClassOccurrence(
                 itemID: 1, timetableID: 1, title: "Operating systems", color: nil, location: "B101",
                 startsAt: Self.at(5, 9), endsAt: Self.at(5, 10, 30)))
-        #expect(label(lesson) == "Class, Operating systems, Monday, 9:00 – 10:30 AM")
+        #expect(label(lesson) == "Weekly event, Operating systems, Monday, 9:00 – 10:30 AM")
 
         let evaluating = Self.evaluation(
             role: .corrector, project: "Philosophers", start: Self.at(5, 9, 30), end: Self.at(5, 10),

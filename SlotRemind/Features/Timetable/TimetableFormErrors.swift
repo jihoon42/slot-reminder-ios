@@ -51,7 +51,7 @@ enum FormIssue: Equatable, Hashable, Sendable {
                 comment: "Class editor, under the colors: the server refused the color")
         case .cellCount:
             String(
-                localized: "A class has 1 to 14 times.",
+                localized: "A weekly event has 1 to 14 times.",
                 comment: "Class editor, under the times: there are none, or more than the server takes")
         case .endNotAfterStart:
             String(

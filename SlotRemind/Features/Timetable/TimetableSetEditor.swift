@@ -65,8 +65,8 @@ struct TimetableSetEditor: View {
             } message: {
                 if let count = timetable?.items.count, count > 0 {
                     Text(
-                        "\(count) classes will be deleted too.",
-                        comment: "Timetable sheet, delete confirmation: how many classes the timetable has")
+                        "\(count) weekly events will be deleted too.",
+                        comment: "Timetable sheet, delete confirmation: how many weekly events the timetable has")
                 }
             }
         }

@@ -55,7 +55,9 @@ struct TimetableSetView: View {
                         editing = .new
                     } label: {
                         Label {
-                            Text("Add class", comment: "Timetable screen: the button that adds a class to it")
+                            Text(
+                                "Add weekly event",
+                                comment: "Timetable screen: the button that adds a weekly event to it")
                         } icon: {
                             Image(systemName: "plus")
                         }
@@ -107,13 +109,13 @@ struct TimetableSetContent: View {
             if timetable.items.isEmpty {
                 ContentUnavailableView {
                     Label {
-                        Text("No classes yet", comment: "Timetable screen: the timetable has no classes")
+                        Text("No weekly events yet", comment: "Timetable screen: the timetable has no weekly events")
                     } icon: {
                         Image(systemName: "book")
                     }
                 } actions: {
                     Button(action: onAdd) {
-                        Text("Add class", comment: "Timetable screen: the button that adds a class to it")
+                        Text("Add weekly event", comment: "Timetable screen: the button that adds a weekly event to it")
                     }
                 }
             }

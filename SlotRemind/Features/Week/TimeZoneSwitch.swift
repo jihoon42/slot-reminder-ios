@@ -28,7 +28,7 @@ extension View {
             }
         } message: {
             Text(
-                "Your weekly classes, quiet hours and daily summary will follow \(device) time.",
+                "Your weekly events, quiet hours and daily summary will follow \(device) time.",
                 comment: "Time zone dialog message: what changing the server's time zone moves (IANA name)")
         }
     }

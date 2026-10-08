@@ -385,8 +385,8 @@ struct NotificationSettingsSections: View {
             .accessibilityIdentifier("settings.notifyEvaluationCancelled")
             Toggle(isOn: binding(.kinds, \.notifyConflict)) {
                 Text(
-                    "Conflict with a class or event",
-                    comment: "Settings toggle: notify when an evaluation or slot overlaps a class or event")
+                    "Conflict with an event",
+                    comment: "Settings toggle: notify when an evaluation or slot overlaps a weekly or personal event")
             }
             .accessibilityIdentifier("settings.notifyConflict")
         } header: {

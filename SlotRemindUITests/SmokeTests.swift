@@ -67,20 +67,27 @@ final class SmokeTests: XCTestCase {
             blocks.firstMatch.waitForExistence(timeout: 10), "the next week was not loaded into the grid")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
-        // A sideways drag on the weekday header, where no long press can start: XCTest's `swipeRight()` holds
-        // the touch long enough on a slow runner that the grid's columns take it for a long press (CI, iOS 26.2).
-        let monday = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Monday, '"))
-            .firstMatch
-        XCTAssertTrue(monday.waitForExistence(timeout: 5), "no weekday header")
-        let headerY = monday.frame.midY
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: headerY))
-            .press(
-                forDuration: 0.05,
-                thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: headerY)))
+        // A swipe over the grid's columns moves the week and is not taken for a long press: neither the placeholder
+        // nor the dialog comes up (4b's SwiftUI gesture fired the moment the finger landed; the UIKit recognizer
+        // waits the half second and fails as soon as the finger moves).
+        let grid = app.scrollViews.firstMatch
+        let placeholder = app.descendants(matching: .any)["week.placeholder"]
+        let addEvent = app.buttons["Add event"]
+        grid.swipeRight()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "a swipe did not move")
+        XCTAssertFalse(placeholder.exists, "a swipe over the grid put up the long-press placeholder")
+        XCTAssertFalse(addEvent.exists, "a swipe over the grid opened the long-press dialog")
         app.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars[thisWeek].waitForExistence(timeout: 5), "Today did not come back")
         XCTAssertTrue(evaluation.waitForExistence(timeout: 5), "this week's blocks did not return")
+        // A tap on an empty spot — Sunday at the evaluation's hour, free in every week of the fake server — does
+        // nothing either: no placeholder, no dialog, no sheet.
+        let sundayX = grid.frame.minX + 34 + 6.5 * (grid.frame.width - 34) / 7
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: sundayX, dy: evaluation.frame.midY)).tap()
+        sleep(1)
+        XCTAssertFalse(placeholder.exists, "a tap on an empty spot put up the long-press placeholder")
+        XCTAssertFalse(addEvent.exists, "a tap on an empty spot opened the long-press dialog")
+        XCTAssertFalse(summary.exists, "a tap on an empty spot opened a detail sheet")
 
         tabBar.buttons["Upcoming"].tap()
         XCTAssertTrue(
@@ -102,7 +109,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["timetable.item.1"].waitForExistence(timeout: 10),
             "the set's classes are not listed")
-        app.buttons["Add class"].firstMatch.tap()
+        app.buttons["Add weekly event"].firstMatch.tap()
         let title = app.textFields["timetable.item.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the class editor did not open")
         title.tap()
@@ -115,7 +122,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Rust workshop"].waitForExistence(timeout: 5), "the saved class is not listed")
 
         tabBar.buttons["Week"].tap()
-        let newClass = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Class, Rust workshop, Saturday'"))
+        let newClass = blocks.matching(NSPredicate(format: "label BEGINSWITH 'Weekly event, Rust workshop, Saturday'"))
             .firstMatch
         XCTAssertTrue(newClass.waitForExistence(timeout: 10), "the grid does not show the class that was just saved")
 
@@ -124,12 +131,9 @@ final class SmokeTests: XCTestCase {
         app.buttons["Next week"].tap()
         let nextEvaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
         XCTAssertTrue(nextEvaluation.waitForExistence(timeout: 10), "the next week did not load")
-        let grid = app.scrollViews.firstMatch
-        let sundayX = grid.frame.minX + 34 + 6.5 * (grid.frame.width - 34) / 7
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: sundayX, dy: nextEvaluation.frame.midY))
             .press(forDuration: 0.8)
-        let addEvent = app.buttons["Add event"]
         XCTAssertTrue(addEvent.waitForExistence(timeout: 5), "the long press did not open the dialog")
         addEvent.tap()
         let eventTitle = app.textFields["event.title"]
