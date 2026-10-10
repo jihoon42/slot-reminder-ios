@@ -126,7 +126,7 @@ struct TimetableFormErrorsTests {
 
     @Test(
         "what is not about a field is a line over the form, in the app's words",
-        arguments: [APIFailure.notFound, .network, .serverError, .unexpectedResponse(status: 503), .rateLimited]
+        arguments: [APIFailure.notFound, .network, .serverError, .serviceUnavailable, .rateLimited]
     )
     func generalFailures(failure: APIFailure) {
         let draft = Self.draft

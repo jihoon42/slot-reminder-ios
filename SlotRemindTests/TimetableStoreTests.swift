@@ -289,6 +289,7 @@ struct TimetableStoreTests {
         arguments: [
             (FakeTransport.Scripted.networkFailure, APIFailure.network),
             (.status(500), .unexpectedResponse(status: 500)),
+            (.status(503), .serviceUnavailable),
         ]
     )
     func otherFailures(response: FakeTransport.Scripted, expected: APIFailure) async throws {
@@ -361,11 +362,14 @@ struct TimetableStoreTests {
 /// after a reset.
 actor GatedTransport: ClientTransport {
     private let inner: FakeTransport
+    /// Which requests wait at the gate; the others go straight through.
+    private let gating: @Sendable (HTTPRequest) -> Bool
     private var waiting: [CheckedContinuation<Void, Never>] = []
     var isOpen = false
 
-    init(_ inner: FakeTransport) {
+    init(_ inner: FakeTransport, gating: @escaping @Sendable (HTTPRequest) -> Bool = { _ in true }) {
         self.inner = inner
+        self.gating = gating
     }
 
     /// Lets every request through, the ones waiting and the ones to come.
@@ -377,10 +381,15 @@ actor GatedTransport: ClientTransport {
         waiting = []
     }
 
+    /// The requests that went through, as "METHOD /path".
+    func recorded() async -> [String] {
+        await inner.recorded.map { "\($0.method.rawValue) \($0.path?.split(separator: "?").first ?? "")" }
+    }
+
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        if !isOpen {
+        if !isOpen, gating(request) {
             await withCheckedContinuation { waiting.append($0) }
         }
         return try await inner.send(request, body: body, baseURL: baseURL, operationID: operationID)

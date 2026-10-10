@@ -5,9 +5,10 @@ import SwiftUI
 /// device's (§8), refresh the agenda (§5.2) and tell the server where this install stands for push (§5.3); a login
 /// that completes loads the agenda and registers the install, a logout forgets the agenda, the timetables, the
 /// settings, the feeds, the history and a running event write, and another account taking the session over is
-/// both — with the tabs started over for the new user; `slotreminder://auth` links finish a login. Leaving for the
-/// background sends a settings change that is still waiting. A notification that arrives in the foreground
-/// refreshes the history and, when it is about the agenda, the agenda.
+/// both — with the tabs started over for the new user; a `slotreminder://auth` link finishes a login while this
+/// app's own login browser is up (§5.1), and is ignored at any other time. Leaving for the background sends a
+/// settings change that is still waiting. A notification that arrives in the foreground refreshes the history and,
+/// when it is about the agenda, the agenda.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -73,6 +74,8 @@ struct RootView: View {
                 Task { await agenda.refresh(user: user, trigger: .push) }
             }
         }
+        // This app's own round trip only while its login browser is up (§5.1): any other such link carries
+        // somebody else's code and would sign this device in to their account.
         .onOpenURL { url in
             Task { await session.completeLogin(callback: url) }
         }

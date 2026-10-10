@@ -139,12 +139,15 @@ final class AgendaStore {
     }
 
     /// Any Mondays (the week the user moved to in the grid, with `.navigation`), cache first, then one `getAgenda`
-    /// per run of consecutive weeks. Refreshes run one after another, never interleaved.
+    /// per run of consecutive weeks. Refreshes run one after another, never interleaved. A load that queued up
+    /// behind another keeps the `generation` it was called with: when a `reset()` has passed by the time its turn
+    /// comes, the person it was for is gone and it does nothing.
     func load(weekStarts: [Date], user: User, trigger: Trigger) async {
+        let generation = generation
         let previous = inFlight
         let task = Task { [weak self] in
             await previous?.value
-            await self?.perform(weekStarts: weekStarts.sorted(), user: user, trigger: trigger)
+            await self?.perform(weekStarts: weekStarts.sorted(), user: user, trigger: trigger, generation: generation)
         }
         inFlight = task
         await task.value
@@ -211,8 +214,8 @@ final class AgendaStore {
 
     // MARK: - One refresh
 
-    private func perform(weekStarts: [Date], user: User, trigger: Trigger) async {
-        let generation = generation
+    private func perform(weekStarts: [Date], user: User, trigger: Trigger, generation: Int) async {
+        guard self.generation == generation else { return }
         let zone = currentTimeZone()
         if zone != timeZone || userID != user.id {
             // The keys changed meaning (or the person did): start over.
@@ -305,7 +308,7 @@ final class AgendaStore {
                 lastRefresh = .failed(.unauthorized)
             case .undocumented(let status, _):
                 guard self.generation == generation else { return false }
-                lastRefresh = .failed(.unexpectedResponse(status: status))
+                lastRefresh = .failed(APIFailure.unexpected(status: status))
             }
         } catch {
             let failure = APIFailure(thrown: error)
@@ -424,7 +427,7 @@ final class AgendaStore {
                 break  // unreachable with a token: the middleware throws instead
             case .undocumented(let status, _):
                 guard self.generation == generation else { return false }
-                markOffline(.unexpectedResponse(status: status))
+                markOffline(APIFailure.unexpected(status: status))
             }
         } catch {
             let failure = APIFailure(thrown: error)

@@ -33,6 +33,26 @@ enum Fixtures {
     }
 }
 
+/// Holds whoever waits on it until it is opened: for a test that keeps a browser up while something else happens.
+actor Latch {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func open() {
+        isOpen = true
+        for continuation in waiting {
+            continuation.resume()
+        }
+        waiting = []
+    }
+
+    func wait() async {
+        if !isOpen {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+    }
+}
+
 /// Polls `condition` until it holds or `timeout` passes, for state that arrives through a stream.
 @MainActor
 func eventually(timeout: Duration = .seconds(2), _ condition: () -> Bool) async -> Bool {

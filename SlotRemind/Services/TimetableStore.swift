@@ -59,7 +59,7 @@ final class TimetableStore {
             case .unauthorized:
                 outcome = .failure(.unauthorized)  // unreachable with a token: the middleware throws instead
             case .undocumented(let status, _):
-                outcome = .failure(.unexpectedResponse(status: status))
+                outcome = .failure(APIFailure.unexpected(status: status))
             }
         } catch {
             outcome = .failure(APIFailure(thrown: error))
@@ -104,7 +104,7 @@ final class TimetableStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         } apply: { set in
             self.upsert(set)
@@ -125,7 +125,7 @@ final class TimetableStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         } apply: { set in
             self.upsert(set)
@@ -144,7 +144,7 @@ final class TimetableStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         } apply: { id in
             self.sets.removeAll { $0.id == id }
@@ -181,7 +181,7 @@ final class TimetableStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         } apply: { id in
             self.updateItems(of: timetableID) { items in
@@ -207,7 +207,7 @@ final class TimetableStore {
         case .unauthorized:
             return .failure(.unauthorized)
         case .undocumented(let status, _):
-            return .failure(.unexpectedResponse(status: status))
+            return .failure(APIFailure.unexpected(status: status))
         }
     }
 
@@ -227,7 +227,7 @@ final class TimetableStore {
         case .unauthorized:
             return .failure(.unauthorized)
         case .undocumented(let status, _):
-            return .failure(.unexpectedResponse(status: status))
+            return .failure(APIFailure.unexpected(status: status))
         }
     }
 
