@@ -169,6 +169,7 @@ struct EventStoreTests {
     nonisolated static let otherFailureCases: [(FakeTransport.Scripted, APIFailure)] = [
         (.networkFailure, .network),
         (.status(500), .unexpectedResponse(status: 500)),
+        (.status(503), .serviceUnavailable),
     ]
 
     @Test("no network and a 5xx come back as such, with nothing read again", arguments: otherFailureCases)

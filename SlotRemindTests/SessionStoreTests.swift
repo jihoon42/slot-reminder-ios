@@ -187,7 +187,7 @@ struct SessionStoreTests {
             (FakeTransport.Scripted.json(status: 401, fixture: "error-unauthorized"), LoginError.loginCodeRejected),
             (.json(status: 400, fixture: "error-validation"), .loginCodeRejected),
             (.networkFailure, .api(.network)),
-            (.status(503), .api(.unexpectedResponse(status: 503))),
+            (.status(503), .api(.serviceUnavailable)),
         ]
     )
     func exchangeFails(response: FakeTransport.Scripted, expected: LoginError) async throws {
@@ -258,11 +258,14 @@ struct SessionStoreTests {
         #expect(harness.store.state.user?.login == "student")
     }
 
-    @Test("a relaunch without a cached profile gives up when the server is unreachable")
-    func relaunchWithoutProfileOffline() async throws {
-        let harness = try Harness(responses: [.networkFailure], secrets: try await Self.seededSecrets())
+    @Test(
+        "a relaunch without a cached profile gives up when the server is unreachable or cannot answer",
+        arguments: [(FakeTransport.Scripted.networkFailure, APIFailure.network), (.status(503), .serviceUnavailable)]
+    )
+    func relaunchWithoutProfileOffline(response: FakeTransport.Scripted, expected: APIFailure) async throws {
+        let harness = try Harness(responses: [response], secrets: try await Self.seededSecrets())
         await harness.store.refresh()
-        #expect(harness.store.state == .signedOut(.loginFailed(.api(.network))))
+        #expect(harness.store.state == .signedOut(.loginFailed(.api(expected))))
         #expect(await harness.vault.token == nil)
     }
 
@@ -458,7 +461,7 @@ struct SessionStoreTests {
             (FakeTransport.Scripted.json(status: 401, fixture: "error-unauthorized"), LoginError.loginCodeRejected),
             (.json(status: 400, fixture: "error-validation"), .loginCodeRejected),
             (.networkFailure, .api(.network)),
-            (.status(503), .api(.unexpectedResponse(status: 503))),
+            (.status(503), .api(.serviceUnavailable)),
         ]
     )
     func reloginExchangeFails(response: FakeTransport.Scripted, expected: LoginError) async throws {
@@ -513,6 +516,7 @@ struct SessionStoreTests {
             (FakeTransport.Scripted.json(status: 400, fixture: "error-timezone"), APIFailure.validation(refusedZone)),
             (.networkFailure, .network),
             (.status(500), .unexpectedResponse(status: 500)),
+            (.status(503), .serviceUnavailable),
         ]
     )
     func updateTimeZoneFails(response: FakeTransport.Scripted, expected: APIFailure) async throws {

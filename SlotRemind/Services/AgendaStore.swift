@@ -305,7 +305,7 @@ final class AgendaStore {
                 lastRefresh = .failed(.unauthorized)
             case .undocumented(let status, _):
                 guard self.generation == generation else { return false }
-                lastRefresh = .failed(.unexpectedResponse(status: status))
+                lastRefresh = .failed(APIFailure.unexpected(status: status))
             }
         } catch {
             let failure = APIFailure(thrown: error)
@@ -424,7 +424,7 @@ final class AgendaStore {
                 break  // unreachable with a token: the middleware throws instead
             case .undocumented(let status, _):
                 guard self.generation == generation else { return false }
-                markOffline(.unexpectedResponse(status: status))
+                markOffline(APIFailure.unexpected(status: status))
             }
         } catch {
             let failure = APIFailure(thrown: error)

@@ -35,7 +35,7 @@ final class EventStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         }
     }
@@ -54,7 +54,7 @@ final class EventStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         }
     }
@@ -71,7 +71,7 @@ final class EventStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         }
         switch result {

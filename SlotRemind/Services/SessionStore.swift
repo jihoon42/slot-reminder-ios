@@ -114,7 +114,7 @@ final class SessionStore {
         case .unauthorized, .badRequest:
             throw LoginError.loginCodeRejected
         case .undocumented(let status, _):
-            throw LoginError.api(.unexpectedResponse(status: status))
+            throw LoginError.api(APIFailure.unexpected(status: status))
         }
     }
 
@@ -130,7 +130,7 @@ final class SessionStore {
             case .notFound:
                 throw LoginError.api(.demoDisabled)
             case .undocumented(let status, _):
-                throw LoginError.api(.unexpectedResponse(status: status))
+                throw LoginError.api(APIFailure.unexpected(status: status))
             }
         }
     }
@@ -227,7 +227,7 @@ final class SessionStore {
             case .unauthorized:
                 return .failure(.unauthorized)
             case .undocumented(let status, _):
-                return .failure(.unexpectedResponse(status: status))
+                return .failure(APIFailure.unexpected(status: status))
             }
         } catch {
             return .failure(APIFailure(thrown: error))
@@ -313,7 +313,7 @@ final class SessionStore {
                 try? await vault.clear()
                 sessionExpired()
             case .undocumented(let status, _):
-                await giveUpWithoutProfile(.unexpectedResponse(status: status))
+                await giveUpWithoutProfile(APIFailure.unexpected(status: status))
             }
         } catch {
             let failure = APIFailure(thrown: error)

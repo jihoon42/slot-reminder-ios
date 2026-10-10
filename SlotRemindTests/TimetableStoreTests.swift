@@ -289,6 +289,7 @@ struct TimetableStoreTests {
         arguments: [
             (FakeTransport.Scripted.networkFailure, APIFailure.network),
             (.status(500), .unexpectedResponse(status: 500)),
+            (.status(503), .serviceUnavailable),
         ]
     )
     func otherFailures(response: FakeTransport.Scripted, expected: APIFailure) async throws {

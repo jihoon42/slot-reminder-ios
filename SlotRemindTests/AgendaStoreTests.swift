@@ -293,6 +293,18 @@ struct AgendaStoreTests {
         #expect(!harness.store.isLoading)
     }
 
+    @Test(
+        "a 503 is the server saying it cannot: the refresh says so, and the agenda it could not give is offline")
+    func serviceUnavailable() async throws {
+        let harness = try Harness(responses: [.status(503), .status(503)])
+        await harness.store.refresh(user: Self.user, trigger: .foreground)
+        #expect(await harness.paths() == ["POST /me/sync", "GET /me/agenda"], "the agenda is still asked for")
+        #expect(harness.store.lastRefresh == .failed(.serviceUnavailable))
+        #expect(harness.store.syncState == .offline(lastSyncAt: nil))
+        #expect(harness.store.weeks.isEmpty)
+        #expect(!harness.store.isLoading)
+    }
+
     @Test("a cold start shows the cached weeks even when the server is unreachable")
     func coldStartFromCache() async throws {
         let first = try Harness(responses: [
