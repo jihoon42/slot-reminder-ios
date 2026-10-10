@@ -1,6 +1,7 @@
 import APIClient
 import AuthenticationServices
 import Foundation
+import HTTPTypes
 import OpenAPIRuntime
 import Testing
 import os
@@ -40,13 +41,16 @@ struct SessionStoreTests {
         let profiles: UserProfileCache
         /// The install's record on the server, which the store removes before a logout.
         let registrar: PushRegistrar
+        /// Holds the requests `gating` names until the test opens it; nil when nothing is gated.
+        let gate: GatedTransport?
         private let clock: OSAllocatedUnfairLock<Date>
         private let suite: String
 
         init(
             responses: [FakeTransport.Scripted],
             secrets: InMemorySecretStore = InMemorySecretStore(),
-            cachedUser: User? = nil
+            cachedUser: User? = nil,
+            gating: (@Sendable (HTTPRequest) -> Bool)? = nil
         ) throws {
             suite = "SessionStoreTests.\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suite))
@@ -55,14 +59,18 @@ struct SessionStoreTests {
             self.secrets = secrets
             let clock = OSAllocatedUnfairLock(initialState: SessionStoreTests.fixedNow)
             self.clock = clock
-            transport = FakeTransport(responses)
+            let fake = FakeTransport(responses)
+            transport = fake
+            let gate = gating.map { GatedTransport(fake, gating: $0) }
+            self.gate = gate
+            let clientTransport: any ClientTransport = gate.map { $0 as any ClientTransport } ?? fake
             let vault = SessionVault(secrets: secrets, now: SessionStoreTests.fixedNow)
             self.vault = vault
             let baseURL = try #require(URL(string: "https://api.example.com/v1"))
             client = Client(
                 serverURL: baseURL,
                 configuration: APIClientFactory.configuration,
-                transport: transport,
+                transport: clientTransport,
                 middlewares: [
                     AuthMiddleware(token: { await vault.token }, onUnauthorized: { await vault.markExpired(token: $0) })
                 ]
@@ -70,7 +78,6 @@ struct SessionStoreTests {
             registrar = PushRegistrar(
                 client: client, installID: vault.installID, describeDevice: { PushRegistrarTests.description },
                 now: { clock.withLock { $0 } })
-            let transport = transport
             store = SessionStore(
                 vault: vault,
                 client: client,
@@ -80,7 +87,7 @@ struct SessionStoreTests {
                 // A replaced session is revoked by a client of its own: its 401 ends nothing.
                 sessionClient: { token in
                     Client(
-                        serverURL: baseURL, configuration: APIClientFactory.configuration, transport: transport,
+                        serverURL: baseURL, configuration: APIClientFactory.configuration, transport: clientTransport,
                         middlewares: [AuthMiddleware(token: { token }, onUnauthorized: { _ in })])
                 },
                 now: { clock.withLock { $0 } }
@@ -330,14 +337,56 @@ struct SessionStoreTests {
         #expect(await harness.vault.token == nil)
     }
 
+    @Test("a getMe that answers after a logout is nobody's: the app stays signed out")
+    func lateRefreshAfterLogout() async throws {
+        // GET /me waits at the gate; the logout's own two requests go straight through and answer first.
+        let harness = try await Self.signedIn(
+            responses: [.status(204), .status(204), .json(status: 200, fixture: "me")],
+            gating: { $0.method == .get && $0.path == "/me" })
+        let refreshing = Task { await harness.store.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        await harness.store.logOut()
+        #expect(harness.store.state == .signedOut(nil))
+        await harness.gate?.open()
+        await refreshing.value
+        #expect(harness.store.state == .signedOut(nil), "the profile that came back late is nobody's")
+        #expect(harness.profiles.load() == nil)
+        #expect(await harness.vault.token == nil)
+        #expect(
+            await harness.requests().map { String($0.split(separator: " · ")[0]) } == [
+                "DELETE /me/devices/\(harness.store.installID)", "POST /auth/logout", "GET /me",
+            ])
+    }
+
+    @Test("a getMe that answers after another account signed in is the first user's: it is dropped")
+    func lateRefreshAfterAccountSwitch() async throws {
+        let harness = try await Self.signedIn(
+            responses: [
+                .json(status: 200, fixture: "session-other"), .status(204), .status(204),
+                .json(status: 200, fixture: "me"),
+            ],
+            gating: { $0.method == .get && $0.path == "/me" })
+        let refreshing = Task { await harness.store.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        let outcome = await harness.store.logInAgainWith42 { _ in try #require(Self.callback) }
+        let other = try #require(harness.store.state.user)
+        #expect(outcome == .switchedAccount(other) && other.id == 654_321)
+        await harness.gate?.open()
+        await refreshing.value
+        #expect(harness.store.state == .signedIn(other), "the first user's profile does not come back")
+        #expect(harness.profiles.load() == other)
+    }
+
     // MARK: - Signing in again
 
     static let renewedToken = "fixture-renewed-session-token"
     static let callback = URL(string: "slotreminder://auth?code=second-code")
 
     /// A store with a session in use, as the paused-sync banner finds it.
-    static func signedIn(responses: [FakeTransport.Scripted]) async throws -> Harness {
-        try Harness(responses: responses, secrets: try await seededSecrets(), cachedUser: cachedUser)
+    static func signedIn(
+        responses: [FakeTransport.Scripted], gating: (@Sendable (HTTPRequest) -> Bool)? = nil
+    ) async throws -> Harness {
+        try Harness(responses: responses, secrets: try await seededSecrets(), cachedUser: cachedUser, gating: gating)
     }
 
     @Test("signing in to 42 again with the same account replaces the token and revokes the session it replaced")

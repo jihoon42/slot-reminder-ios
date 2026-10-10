@@ -293,6 +293,9 @@ final class SessionStore {
     // MARK: - Session upkeep
 
     /// Launch and every return to the foreground: drop an expired session, otherwise refresh the profile with `getMe`.
+    /// The answer is applied only while the session is still the one the call began with (`isStillCurrent`): a
+    /// foreground refresh can cross a logout or another account signing in, and the profile that comes back late
+    /// must not cover the new state.
     func refresh() async {
         if case .signedOut = state { return }
         guard let expiresAt = await vault.expiresAt else {
@@ -303,10 +306,12 @@ final class SessionStore {
             sessionExpired()
             return
         }
+        let started = state.user
         do {
             switch try await client.getMe(.init()) {
             case .ok(let ok):
                 let user = User(try ok.body.json)
+                guard isStillCurrent(started, answered: user) else { return }
                 profiles.save(user)
                 state = .signedIn(user)
             case .unauthorized:
@@ -333,6 +338,14 @@ final class SessionStore {
         try? await vault.clear()
         profiles.save(nil)
         state = .signedOut(nil)
+    }
+
+    /// Whether the session is still the one a call began with for `started` — nil while a restored session was
+    /// fetching its profile: nobody signed out since, the same user is in (or still none), and the server's answer
+    /// is that user's. `updateTimeZone` and `syncLocale` keep the same rule inline.
+    private func isStillCurrent(_ started: User?, answered: User) -> Bool {
+        if case .signedOut = state { return false }
+        return state.user?.id == started?.id && started.map { $0.id == answered.id } ?? true
     }
 
     /// A restored session without a cached profile (reinstall: Keychain kept, defaults gone) has nothing
