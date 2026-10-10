@@ -27,6 +27,10 @@ final class SessionStore {
     @ObservationIgnored private let sessionClient: @Sendable (String) -> Client
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var expiryWatcher: Task<Void, Never>?
+    /// Set while `logInWith42` has the in-app browser up: the only time a `slotreminder://auth` link that reaches
+    /// `onOpenURL` can be this app's own round trip (docs/app-ios.md §5.1). Taken by whichever ends the round trip
+    /// first — the browser's return, or the link.
+    @ObservationIgnored private var isAwaitingCallback = false
 
     /// - Parameters:
     ///   - loginURL: `LoginLink.start(baseURL:)` — the page the in-app browser opens.
@@ -72,25 +76,44 @@ final class SessionStore {
 
     /// The 42 round trip: open `/auth/login?platform=ios` in the in-app browser, get `slotreminder://auth?code=…`
     /// back, exchange the code. `browser` is `WebAuthenticationSession.authenticate` in the app and a stub in tests.
+    /// While the browser is up the same link may instead reach `completeLogin` through `onOpenURL` and end the
+    /// round trip; whatever the browser comes back with after that — the link again, or a cancellation — is about a
+    /// login that is already decided and changes nothing.
     func logInWith42(browser: (URL) async throws -> URL) async {
         guard case .signedOut = state else { return }
         state = .authenticating
+        isAwaitingCallback = true
         let callback: URL
         do {
             callback = try await browser(loginURL)
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            state = .signedOut(nil)
-            return
         } catch {
-            state = .signedOut(.loginFailed(.browserFailed))
+            guard takeCallback() else { return }
+            if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
+                state = .signedOut(nil)
+            } else {
+                state = .signedOut(.loginFailed(.browserFailed))
+            }
             return
         }
-        await completeLogin(callback: callback)
+        guard takeCallback() else { return }
+        await finishLogin(callback: callback)
     }
 
-    /// `slotreminder://auth?code=…`, from the browser session or from `onOpenURL` (docs/app-ios.md §4).
+    /// `slotreminder://auth?code=…` from `onOpenURL` (docs/app-ios.md §4, §5.1): taken only while `logInWith42`
+    /// has the browser up — the one time such a link can be this app's own round trip. At any other time it is a
+    /// code somebody else obtained and sent along, which would sign this device in to their account: ignored.
     func completeLogin(callback url: URL) async {
-        if case .signedIn = state { return }
+        guard takeCallback() else { return }
+        await finishLogin(callback: url)
+    }
+
+    /// Whether the round trip is still waiting for its callback; after this it no longer is.
+    private func takeCallback() -> Bool {
+        defer { isAwaitingCallback = false }
+        return isAwaitingCallback
+    }
+
+    private func finishLogin(callback url: URL) async {
         switch LoginLink.parse(url) {
         case .success(let code):
             await logIn(code: code)

@@ -183,9 +183,62 @@ struct SessionStoreTests {
     )
     func callbackErrors(text: String, expected: LoginError) async throws {
         let harness = try Harness(responses: [])
-        await harness.store.completeLogin(callback: try #require(URL(string: text)))
+        await harness.store.logInWith42 { _ in try #require(URL(string: text)) }
         #expect(harness.store.state == .signedOut(.loginFailed(expected)))
         #expect(await harness.transport.recorded.isEmpty)
+    }
+
+    @Test(
+        "an auth link that arrives while no login is under way is somebody else's: it is ignored",
+        arguments: ["slotreminder://auth?code=somebody-elses-code", "slotreminder://auth?error=access_denied"])
+    func linkWithoutLogin(text: String) async throws {
+        let harness = try Harness(responses: [])
+        await harness.store.completeLogin(callback: try #require(URL(string: text)))
+        #expect(harness.store.state == .signedOut(nil), "no login, no message")
+        #expect(await harness.transport.recorded.isEmpty, "the code is not exchanged")
+        #expect(await harness.vault.token == nil)
+    }
+
+    static let linkCode = URL(string: "slotreminder://auth?code=one-time-code")
+
+    @Test("an auth link that arrives while the browser is up finishes the login; the browser's end changes nothing")
+    func linkWhileBrowserIsUp() async throws {
+        let harness = try Harness(responses: [.json(status: 200, fixture: "session")])
+        let browser = Latch()
+        let login = Task {
+            await harness.store.logInWith42 { _ in
+                await browser.wait()
+                throw ASWebAuthenticationSessionError(.canceledLogin)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(harness.store.state == .authenticating)
+        await harness.store.completeLogin(callback: try #require(Self.linkCode))
+        let user = try #require(harness.store.state.user)
+        #expect(user.login == "student")
+        await browser.open()
+        await login.value
+        #expect(harness.store.state == .signedIn(user), "the browser closing afterwards is not a cancelled login")
+        #expect(await harness.transport.recorded.count == 1, "one exchange")
+    }
+
+    @Test("when the link's exchange fails, the browser closing afterwards does not take the reason away")
+    func linkWhileBrowserIsUpFails() async throws {
+        let harness = try Harness(responses: [.status(503)])
+        let browser = Latch()
+        let login = Task {
+            await harness.store.logInWith42 { _ in
+                await browser.wait()
+                throw ASWebAuthenticationSessionError(.canceledLogin)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        await harness.store.completeLogin(callback: try #require(Self.linkCode))
+        #expect(harness.store.state == .signedOut(.loginFailed(.api(.serviceUnavailable))))
+        await browser.open()
+        await login.value
+        #expect(harness.store.state == .signedOut(.loginFailed(.api(.serviceUnavailable))))
+        #expect(await harness.transport.recorded.count == 1)
     }
 
     @Test(
