@@ -399,6 +399,38 @@ struct AgendaStoreTests {
         #expect(!FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
     }
 
+    @Test("a load that queued up before a reset does nothing when its turn comes: not even the cache files return")
+    func queuedLoadDroppedByReset() async throws {
+        // Only the sync request is answered; the agenda call the queued load would make has nothing to pop.
+        let gate = GatedTransport(FakeTransport([.json(status: 202, fixture: "sync-not-requested")]))
+        let client = Client(
+            serverURL: try #require(URL(string: "https://api.example.com/v1")),
+            configuration: APIClientFactory.configuration, transport: gate,
+            middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })])
+        let root = FileManager.default.temporaryDirectory.appending(path: "AgendaStoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = AgendaCache(root: root)
+        let now = Self.fixedNow
+        let zone = Self.seoul
+        let store = AgendaStore(client: client, cache: cache, now: { now }, timeZone: { zone }, sleep: { _ in })
+
+        let first = Task { await store.refresh(user: Self.user, trigger: .launch) }
+        let queued = Task { await store.load(weekStarts: [Self.rangeEnd], user: Self.user, trigger: .navigation) }
+        try await Task.sleep(for: .milliseconds(50))
+        await store.reset()
+        await gate.open()
+        await first.value
+        await queued.value
+
+        #expect(store.weeks.isEmpty, "nothing of the user who left is loaded")
+        #expect(store.syncState == .unknown)
+        #expect(store.lastRefresh == nil)
+        #expect(!store.isLoading)
+        #expect(!FileManager.default.fileExists(atPath: cache.userFolder(Self.user.id).path()))
+        let recorded = await gate.recorded()
+        #expect(recorded == ["POST /me/sync"], "the queued load asks for nothing")
+    }
+
     @Test("another week can be loaded on its own (3b: swiping to it)")
     func loadExtraWeek() async throws {
         let harness = try Harness(responses: [

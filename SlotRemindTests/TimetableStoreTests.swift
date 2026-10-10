@@ -381,6 +381,11 @@ actor GatedTransport: ClientTransport {
         waiting = []
     }
 
+    /// The requests that went through, as "METHOD /path".
+    func recorded() async -> [String] {
+        await inner.recorded.map { "\($0.method.rawValue) \($0.path?.split(separator: "?").first ?? "")" }
+    }
+
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
