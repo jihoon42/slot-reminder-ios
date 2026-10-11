@@ -42,6 +42,7 @@ ios/
   CLAUDE.md                     작업 규칙
   README.md                     세팅·명령
   docs/app-ios.md               이 문서
+  docs/release.md               출시 런북(2026-10-11): App Store Connect 입력값, 리뷰 노트, 제출 체크리스트, 출시 뒤로 미룬 것
   project.yml                   XcodeGen
   Makefile                      generate / build / test / spec / lint
   Config/                       Debug.xcconfig·Release.xcconfig(API_BASE_URL), Local.xcconfig(서명 팀, 커밋하지 않음)
@@ -60,7 +61,7 @@ ios/
       Notifications/            NotificationHistoryView(날짜 섹션 List, 끝에서 다음 페이지, 행 탭 → `PushRoute(item)` → `Router.resolve` → 상세 시트 + 값만 받는 NotificationHistoryContent·NotificationRow·NotificationDayHeader), NotificationSections(순수: 날짜 묶기), NotificationText(순수: 종류 심볼·상태 문구·시각·찾기 실패 문구), PushPermissionSheet(권한 설명 시트: 세 줄 + 알림 켜기/나중에, §5.3), NotificationPreviews(Debug, 권한 시트 포함)
     Services/                   AppConfiguration(Info.plist의 API_BASE_URL·버전), SecretStore(KeychainStore·InMemorySecretStore), SessionVault(토큰·install_id, 401 신호), SessionStore(상태 기계), UserProfileCache(UserDefaults의 프로필), AgendaStore(주별 아젠다·동기화 요청·상태, §6), AgendaCache(Application Support의 주별 JSON, actor), TimetableStore(세트 목록과 쓰기, 쓰기 뒤 아젠다 재로드, §6), EventStore(일정 쓰기만, 쓰기 뒤 아젠다 재로드, §6), BannerDismissals(시간대 배너에서 "Keep"을 누른 (기기, 서버) 쌍, 프로세스 수명), UITestTransport(-uiTesting 가짜 서버와 `UITestOptions`: 계정 둘과 시나리오, `-uiTestPushPrompt`·`-uiTestOpenPush <kind>`, 시간표·일정·기기 등록은 메모리, 가짜 푸시 페이로드 `pushNotice(kind:)`), SampleAgenda(Debug: 가짜 서버·Preview·테스트가 같이 쓰는 샘플 주, §9), SampleTimetables(Debug: 샘플 세트 셋과 칸 펼치기, `FakeTimetableServer`의 서버 규칙), FakeEventServer(Debug: 계정별 일정 메모리와 서버 규칙 — 종일 자정은 계정 시간대), SettingsStore(설정 로드·0.5초 묶음 PUT 전체 객체·실패 되돌림, §6), FeedStore(피드 목록·생성·폐기, §6), NotificationHistoryStore(이력 페이지네이션, §6), LocaleSync(순수 매핑; 호출은 `SessionStore.syncLocale`, §8), FakeSettingsServer(Debug: 계정별 설정 메모리와 서버 규칙 + `FakeFeedServer` 피드 메모리·URL 1회·20개 상한), SampleNotifications(Debug: 이력 45건 8종, 페이지), PushRegistrar(actor, §5.3: `registerDevice` — 로그인 직후·포그라운드마다·토큰·권한이 바뀔 때, 같은 보고는 1시간 안 생략 — 와 `unregisterDevice`; `DeviceReport`(순수: `DeviceInput` 만들기)·`DeviceDescription`·`PushEnvironment`; 로그에는 토큰 끝 4자만), NotificationPermissions(`PushPermission`과 `UNUserNotificationCenter` 어댑터 `SystemNotificationPermissions`, Debug 가짜 `FakeNotificationPermissions`)
     Model/                      User·ServerLocale, SessionState, APIFailure(§5.5), LoginError, LoginLink(로그인 URL·콜백 파싱), AgendaItem(ClassOccurrence·PersonalEvent·Evaluation·SlotWindow·ConflictRef), AgendaItemText(항목의 이름·심볼·역할 문구: 격자·목록·시트가 같이 쓴다), IntraLinks(순수: 인트라 프로젝트·슬롯 페이지 URL, 슬러그는 경로 조각 하나로 인코딩), Agenda·SyncStatus, AgendaState(SyncState·TimeZoneMismatch·RefreshOutcome), TimeRules(주 경계·현지 분), LocalDate(연·월·일, 스펙의 `date`), Timetable·TimetableItem·TimetableCell·CellTime과 입력 타입(TimetableInput·TimetableItemInput·TimetableCellInput), PersonalEventInput(일정 입력: `all_day` 명시, 빈 텍스트·색은 nil), NotificationSettings·QuietHours·LeadMinutes(설정과 서버 규칙: 리드 정규화·직접 입력 검증, 자정 넘김), NotificationItem·NotificationPage(이력 행 — `Notification`은 Foundation과 겹쳐 이 이름), Feed·FeedInput·FeedCreated·FeedLinks(피드와 https→webcal), JSONValues(`details`·`data`·푸시 `userInfo`의 정수·날짜 읽기), PushRoute·PushNotice(순수: 푸시 페이로드의 `kind`·`data` 또는 이력 행 → 경로, §5.3)
-    Resources/                  Localizable.xcstrings, Assets.xcassets(design.md §4.1의 colorset), DesignTokens(`enum Token`: 색 이름과 hex 해석은 여기에만)
+    Resources/                  Localizable.xcstrings, Assets.xcassets(design.md §4.1의 colorset, AppIcon 1024 한 장 — `scripts/make_icon.py`가 그린다), DesignTokens(`enum Token`: 색 이름과 hex 해석은 여기에만)
   SlotRemindTests/              Swift Testing
   SlotRemindUITests/            스모크 1개
   Packages/APIClient/
@@ -74,6 +75,7 @@ ios/
       APIClient.swift           baseURL·미들웨어·트랜스코더를 묶은 팩토리
   scripts/sync-spec.sh
   scripts/check-design.sh       design.md §8.2의 금지 패턴 검사(make lint)
+  scripts/make_icon.py          앱 아이콘(정면 입체 픽셀 T, release.md §0)을 그리는 Pillow 스크립트 — ../design/icon의 사본
   scripts/push-samples/*.apns   simctl push용 페이로드 8종(서버 Payload 모양, 가짜 id; §5.3)
   .github/workflows/ci.yml
 ```
