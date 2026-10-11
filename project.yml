@@ -28,7 +28,7 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 
 packages:
@@ -61,7 +61,10 @@ targets:
     info:
       path: SlotRemind/Info.plist
       properties:
-        CFBundleDisplayName: SlotRemind
+        # The name on the home screen and in system dialogs (docs/release.md §0). The product, the bundle id and
+        # the URL scheme keep the SlotRemind names.
+        CFBundleDisplayName: Telecadeta
+        CFBundleName: Telecadeta
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         API_BASE_URL: "$(API_BASE_URL)"

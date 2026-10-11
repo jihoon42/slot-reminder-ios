@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The Settings tab (docs/app-ios.md §4): the notification settings, saved as they are changed (`SettingsStore`),
 /// the language the server renders in, the two time zones, the way to the calendar feeds, the account — who is
-/// logged in, log out, delete the account — and the "About" section, which doubles as a check that
-/// Config/*.xcconfig reached Info.plist. A system `Form` throughout (design.md §3).
+/// logged in, log out, delete the account (on the shared demo account too: the server puts the sample data back,
+/// §12-10) — and the "About" section: the version, the server (a check that Config/*.xcconfig reached Info.plist)
+/// and the privacy policy and support pages (`SupportLinks`). A system `Form` throughout (design.md §3).
 struct SettingsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -256,28 +257,28 @@ struct SettingsContent: View {
                 Text("Log out", comment: "Settings button: revoke the session")
             }
             .disabled(deletion.isBusy)
-            if !user.isDemo {
-                Button(role: .destructive, action: onDeleteAccount) {
-                    HStack {
-                        Text(
-                            "Delete account",
-                            comment: "Settings: the red button that deletes the account, and its confirmation")
-                        if deletion.isBusy {
-                            Spacer()
-                            ProgressView()
-                        }
+            // On the demo account too (docs/app-ios.md §12-10): the server answers its deletion by putting the
+            // sample data back, and reviewers check the deletion path with that account.
+            Button(role: .destructive, action: onDeleteAccount) {
+                HStack {
+                    Text(
+                        "Delete account",
+                        comment: "Settings: the red button that deletes the account, and its confirmation")
+                    if deletion.isBusy {
+                        Spacer()
+                        ProgressView()
                     }
                 }
-                .disabled(deletion.isBusy)
-                .accessibilityIdentifier("settings.deleteAccount")
             }
+            .disabled(deletion.isBusy)
+            .accessibilityIdentifier("settings.deleteAccount")
         } header: {
             Text("Account", comment: "Settings section: who is logged in")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if user.isDemo {
                     Text(
-                        "Demo account for App Store review. Nothing here is synced with 42.",
+                        "Demo account for App Store review. Nothing here is synced with 42. Deleting the account puts the sample data back.",
                         comment: "Settings footer shown for the demo user"
                     )
                 }
@@ -304,6 +305,15 @@ struct SettingsContent: View {
             } label: {
                 Text("Server", comment: "Settings row: API server address")
             }
+            // The pages App Store Connect points at as well (docs/release.md §2); they open in the browser.
+            Link(destination: SupportLinks.privacyPolicy) {
+                Text("Privacy policy", comment: "Settings row: opens the privacy policy page in the browser")
+            }
+            .accessibilityIdentifier("settings.privacyPolicy")
+            Link(destination: SupportLinks.support) {
+                Text("Support", comment: "Settings row: opens the support page in the browser")
+            }
+            .accessibilityIdentifier("settings.support")
         } header: {
             Text("About", comment: "Settings section: version and server")
         }
