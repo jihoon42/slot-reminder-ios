@@ -198,3 +198,8 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 - [ ] 2026-10-08 · 주간(밤) · 첫 위치 "지금 − 1시간"이 22시 이후에는 축 끝에 걸려 스크롤이 더 못 내려가고, 현재 시각 선이 탭 바 바로 위에 놓이며 24시 끝 라벨은 탭 바 뒤에 숨는다(`screenshots/5b/week-first-screen.png`) · 축이 하루 전체가 되면서 생긴 것(§5.6); 위의 2026-10-06 배너 항목과 같은 "축 끝 + 탭 바" 문제라 폴리시 패스에서 아래 여백을 탭 바 높이만큼 둘지 같이 본다
 - [ ] 2026-10-09 · 주간 · 지난 영역(오늘 열의 현재 시각 선 위쪽과 지난 요일 열)에 인트라식 회색 배경을 깔지 — 후보 · 슬롯 창의 지난 부분을 지우면서 격자에서 "지난 시간"이 따로 구분되지 않게 됐다; 폴리시 패스에서 본다
 - [ ] 2026-10-09 · 알림 권한 시트 · `.medium` detent에서 제목·세 줄·버튼 둘이 위에 몰리고 아래 40%쯤이 빈다(`screenshots/6/push-permission.png`) · 시스템 detent 값 그대로 썼다; 폴리시 패스에서 `.height(…)`나 `.fraction` detent로 내용 높이에 맞출지 본다
+- [ ] 2026-10-11 · Android 주간(상태 줄, fr) · `DateUtils.getRelativeTimeSpanString`이 "Il y a 2 minutes"로 문장 첫 글자를 대문자로 주어 "Mis à jour Il y a 2 minutes"가 된다(en "Updated 2 minutes ago", ko "2분 전 갱신됨"은 괜찮다) · 포맷터의 출력 그대로 썼다(손 포맷 금지); 폴리시 패스에서 `RelativeDateTimeFormatter`(app-android.md §12-15)로 바꾸면서 같이 본다
+- [ ] 2026-10-11 · Android 탭 바(fr, 360dp) · "Emploi du temps"가 두 줄로 접혀 탭 바가 다른 언어보다 높다 · Material `NavigationBar`의 라벨 그대로(ko·en은 한 줄); 줄이려면 iOS처럼 짧은 탭 이름을 카탈로그에 두는 결정이 먼저다
+- [ ] 2026-10-11 · Android 주간·상세 · 배경이 Material 3 baseline의 `surface`(인디고 primary에서 나온 연보라 틴트 `#FEF7FF`)라 iOS의 흰 `systemBackground`보다 색이 돈다 · §4.1 "텍스트·배경·구분선은 시스템 시맨틱 색"을 따랐다(동적 색은 끔); 흰 배경이 필요하면 토큰 표에 배경 역할을 더하는 결정이 먼저다
+- [ ] 2026-10-11 · Android 상세 시트 · 반 높이에서 열려 요약과 행 둘셋만 보이고 충돌·링크는 끌어올려야 보인다(iOS의 2026-10-06 항목과 같은 문제) · `ModalBottomSheet`의 기본 detent 그대로; `skipPartiallyExpanded`로 바로 전체로 열지 폴리시 패스에서 본다
+- [ ] 2026-10-11 · Android 주간 배너 · "Sign in"·"Switch time zone"·"Keep"이 `TextButton`이라 글자가 문구의 왼쪽 끝보다 안쪽(버튼 패딩 12dp)에서 시작해 들여 쓴 듯 보인다 · app-android.md §4의 `TextButton` 결정 그대로; 음수 오프셋으로 맞출지 본다
