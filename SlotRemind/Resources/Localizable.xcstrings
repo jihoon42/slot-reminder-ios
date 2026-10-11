@@ -2887,6 +2887,23 @@
         }
       }
     },
+    "Privacy policy" : {
+      "comment" : "Settings row: opens the privacy policy page in the browser",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Politique de confidentialité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 처리방침"
+          }
+        }
+      }
+    },
     "Quiet hours" : {
       "comment" : "Settings toggle and section: a span of the day notifications are held back in",
       "localizations" : {
@@ -3325,6 +3342,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "캘린더에 구독"
+          }
+        }
+      }
+    },
+    "Support" : {
+      "comment" : "Settings row: opens the support page in the browser",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistance"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지원"
           }
         }
       }

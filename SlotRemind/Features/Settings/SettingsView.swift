@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The Settings tab (docs/app-ios.md §4): the notification settings, saved as they are changed (`SettingsStore`),
 /// the language the server renders in, the two time zones, the way to the calendar feeds, the account — who is
-/// logged in, log out, delete the account — and the "About" section, which doubles as a check that
-/// Config/*.xcconfig reached Info.plist. A system `Form` throughout (design.md §3).
+/// logged in, log out, delete the account — and the "About" section: the version, the server (a check that
+/// Config/*.xcconfig reached Info.plist) and the privacy policy and support pages (`SupportLinks`). A system `Form`
+/// throughout (design.md §3).
 struct SettingsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -304,6 +305,15 @@ struct SettingsContent: View {
             } label: {
                 Text("Server", comment: "Settings row: API server address")
             }
+            // The pages App Store Connect points at as well (docs/release.md §2); they open in the browser.
+            Link(destination: SupportLinks.privacyPolicy) {
+                Text("Privacy policy", comment: "Settings row: opens the privacy policy page in the browser")
+            }
+            .accessibilityIdentifier("settings.privacyPolicy")
+            Link(destination: SupportLinks.support) {
+                Text("Support", comment: "Settings row: opens the support page in the browser")
+            }
+            .accessibilityIdentifier("settings.support")
         } header: {
             Text("About", comment: "Settings section: version and server")
         }
