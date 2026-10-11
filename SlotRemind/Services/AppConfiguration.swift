@@ -17,7 +17,7 @@ enum AppConfiguration {
         }
     }
 
-    /// `MARKETING_VERSION`, e.g. "0.1.0".
+    /// `MARKETING_VERSION`, e.g. "1.0.0".
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }

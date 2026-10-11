@@ -33,7 +33,7 @@
 | 주 시작 | 항상 **월요일**(ISO) | 시간표 칸이 `weekday 1=월`이고 42 평가 리듬도 주 단위. 로케일 첫 요일을 따르지 않는다 |
 | 다국어 | String Catalog, 개발 언어 **en**, v1 출하 en·ko·fr | §8 |
 | 테스트 | Swift Testing + 가짜 `ClientTransport` + 실서버 응답 픽스처, XCUITest는 스모크 1개 | §9 |
-| 앱 이름·번들 | 표시 이름 `SlotRemind`, 번들 id `com.slotremind.app`, URL 스킴 `slotreminder` | 도메인과 같은 브랜드. "42"는 이름·아이콘에 넣지 않는다(상표) |
+| 앱 이름·번들 | 표시 이름 **`Telecadeta`**(2026-10-11, 출시 이름 — `CFBundleDisplayName`·`CFBundleName`; `docs/release.md` §0), 번들 id `com.slotremind.app`, URL 스킴 `slotreminder`; 저장소·타깃·제품 이름(`SlotRemind`)과 API 도메인 `api.slotremind.com`은 그대로 | 홈 화면·스토어·42 인트라 앱 이름을 하나로. "42"는 이름·아이콘에 넣지 않는다(상표) |
 
 ## 3. 저장소와 구조
 
@@ -130,7 +130,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 
 1. **권한**은 **첫 아젠다가 보인 뒤** 한 번, 설명 시트(`PushPermissionSheet`, 탭 위에: 무엇이 오는지 세 줄 — 평가 전 리마인더 / 새 예약과 취소 / 아무도 예약하지 않은 열린 슬롯 — 과 "알림 켜기" → `requestAuthorization([.alert, .sound])` / "나중에")로 묻는다(첫 실행 즉시 묻지 않는다). 한 번 물었으면(`UserDefaults` `push.permissionAsked`, 스와이프로 닫아도 같다) 다시 띄우지 않고, 그 뒤는 설정 탭 알림 절 맨 위의 권한 줄(`PushPermissionRows`: 허용 / 끔 + "설정에서 켜기" / 미정 + "알림 켜기")이 맡는다. 권한은 포그라운드마다 다시 읽는다(iOS 설정에서 바꿨을 수 있다). `-uiTesting`에서는 가짜 권한(`FakeNotificationPermissions`)이라 시스템 창이 뜨지 않고, 시트는 `-uiTestPushPrompt`가 있을 때만 뜬다.
 2. **토큰**: 로그인 상태면 실행마다·포그라운드마다·권한을 받은 뒤 `UIApplication.registerForRemoteNotifications()`(`PushCoordinator.remoteRegistration`; `-uiTesting`은 가짜 토큰을 바로 돌려준다) → `AppDelegate`가 토큰(소문자 hex)·실패를 `PushCoordinator` → `PushRegistrar`로 넘긴다. 실패하면 이전 토큰을 그대로 둔다. `AppDelegate`는 `didFinishLaunching`에서 `UNUserNotificationCenter.delegate`가 되고, 코디네이터가 붙기 전에 온 토큰·탭은 보관했다가 넘긴다.
-3. **등록**(`PushRegistrar`, actor): `registerDevice(installId, {platform ios, push_token, push_env, push_enabled, app_version "0.1.0 (1)", os_version "iOS 27.0.0", timezone = TimeZone.current.identifier})` — 로그인 직후(항상), 포그라운드마다, 토큰이 바뀔 때, 권한이 바뀔 때(`DeviceReport`가 값을 만든다). 마지막으로 서버가 받은 보고와 같으면 **1시간 안에는 다시 보내지 않는다**(메모리에만; 재시작·로그아웃·`unregister`는 기억을 지운다; 실패한 보고는 다음 기회에 다시). 토큰이 없거나 거부돼도 `push_token` 없이 `push_enabled false`로 등록한다 — 서버가 앱 내 이력만 남긴다. `push_env`는 `#if DEBUG` → `sandbox`, 아니면 `production`(TestFlight·App Store는 production 게이트웨이). 데모 계정도 등록한다(서버가 막지 않는다). 로그(`com.slotremind.app` / `push`)·오류 문구에는 토큰 끝 4자만.
+3. **등록**(`PushRegistrar`, actor): `registerDevice(installId, {platform ios, push_token, push_env, push_enabled, app_version "1.0.0 (1)", os_version "iOS 27.0.0", timezone = TimeZone.current.identifier})` — 로그인 직후(항상), 포그라운드마다, 토큰이 바뀔 때, 권한이 바뀔 때(`DeviceReport`가 값을 만든다). 마지막으로 서버가 받은 보고와 같으면 **1시간 안에는 다시 보내지 않는다**(메모리에만; 재시작·로그아웃·`unregister`는 기억을 지운다; 실패한 보고는 다음 기회에 다시). 토큰이 없거나 거부돼도 `push_token` 없이 `push_enabled false`로 등록한다 — 서버가 앱 내 이력만 남긴다. `push_env`는 `#if DEBUG` → `sandbox`, 아니면 `production`(TestFlight·App Store는 production 게이트웨이). 데모 계정도 등록한다(서버가 막지 않는다). 로그(`com.slotremind.app` / `push`)·오류 문구에는 토큰 끝 4자만.
 4. **해제**: 로그아웃·계정 삭제 직전에 `unregisterDevice`(실패해도 진행; 삭제가 실패하면 다시 등록). 재로그인으로 계정이 바뀌면 옛 토큰으로 `unregisterDevice`와 `logout`(§5.1, §12-7).
 5. **받기**: 포그라운드 `willPresent` → `[.banner, .list, .sound]`(iOS가 그린다); `RootView`가 이력이 로드돼 있으면 새로고침하고, 평가·슬롯·충돌 종류면(`PushNotice.concernsAgenda`) `AgendaStore.refresh(trigger: .push)` — 동기화 요청 없이 아젠다만(서버가 알림을 계획하느라 방금 동기화했다).
 6. **탭**(`didReceive`) → `PushNotice(userInfo:)`(순수 `PushRoute`, §4 딥링크) → `PushCoordinator.pendingRoute`(+ `weekTabRequests`) → `MainTabView`가 주간 탭으로 → `WeekView`가 세션과 첫 아젠다(`weeks`가 있거나 첫 새로고침이 끝남)가 있을 때 `takePendingRoute` → `Router.resolve`. **콜드 스타트**(탭으로 켜짐)도 같은 길: 세션 복원과 첫 아젠다 로드 뒤에 라우팅된다. 나중 탭이 먼저 것을 덮는다.
@@ -189,7 +189,7 @@ signedOut ──(로그인 시작)──▶ authenticating ──(exchange 200)�
 - **String Catalog(`Localizable.xcstrings`) 하나, 개발 언어 en.** 코드는 영어 문장을 키로 쓴다(`Text("Week", comment: "Tab title")`, `String(localized:)`) — 번역의 원문이 늘 영어라 어떤 언어를 붙여도 출발점이 같다. 한국어 UI는 en과 함께 v1의 1급 언어다(사용자가 직접 검수).
 - v1 출하: **en, ko, fr**(셋 다 사용자가 검수 가능). pt는 서버 알림이 이미 지원하므로 캠퍼스 검수자가 생기는 대로 v1.1에. 그다음 es·de·ja 등 42 캠퍼스 언어는 같은 절차로 늘린다.
 - 언어 추가 절차(짝으로 한다): ① 앱 — 카탈로그에 언어 열 추가 → AI 초벌 → 그 캠퍼스 42 학생 검수(42 Slack) → 12 mini 스크린샷 점검 ② 서버 — `Locale` enum + `internal/i18n` 카탈로그 + placeholder parity 테스트(스펙 범프) ③ App Store 메타데이터. 앱에만 있고 서버에 없는 언어는 알림이 서버 `locale`로 나간다(허용, 임시).
-- 앱 언어는 iOS 앱별 언어 설정을 따른다(설정 → SlotRemind → 언어). 앱 안에 언어 선택기를 두지 않는다.
+- 앱 언어는 iOS 앱별 언어 설정을 따른다(설정 → Telecadeta → 언어). 앱 안에 언어 선택기를 두지 않는다.
 - `LocaleSync`(5단계 구현): 순수 매핑 `LocaleSync.serverLocale(forPreferredLanguages:)`는 `Locale.preferredLanguages`의 **첫 언어**의 언어 코드(앞뒤 공백을 자르고 소문자로, `-`·`_` 앞까지 — 서버 `i18n.Match`와 같은 규칙)를 서버 enum(`ko,en,fr,pt`)에 맞춘다: `ko-KR`→ko, `fr-CA`→fr, `zh-Hans-CN`·`de`→nil(서버 값을 그대로 둔다). `SessionStore.syncLocale()`이 로그인 직후와 포그라운드마다(`RootView`: `refresh()` 뒤) 그 값이 `user.locale`과 다를 때만 `updateMe(locale:)`를 보내고 성공하면 프로필을 갱신한다 — 최선 노력(실패는 조용히, 다음 포그라운드에 다시), **데모 계정은 건너뛴다**(공유 계정). 설정 화면의 "알림 언어"는 `user.locale`의 이름(`Locale.localizedString(forLanguageCode:)`)을 보여 주기만 한다.
 - 규칙: 문자열 연결 금지(인자는 보간·`comment`로), 복수는 카탈로그 plural, 날짜·숫자는 FormatStyle, 텍스트 +40%(독일어) 여유 — 격자 밖 화면은 Dynamic Type 접근성 크기까지, 격자 안(머리글·종일 띠·블록·시간 축)은 기본 크기로 고정(`.dynamicTypeSize(.large)`: caption2 11pt 두 줄이 30분 = 30pt에 들어가야 하므로 사용자 설정을 따르지 않는다; 격자 위의 안심 문구·진행 표시·툴바는 따른다). Xcode 스킴의 "Double-Length Pseudolanguage"로 점검.
 

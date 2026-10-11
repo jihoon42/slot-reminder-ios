@@ -20,7 +20,7 @@ struct LoginView: View {
     var body: some View {
         VStack(spacing: 16) {
             Spacer()
-            Text(verbatim: "SlotRemind")
+            Text(verbatim: "Telecadeta")
                 .font(.largeTitle.weight(.bold))
             Text(
                 "Your 42 evaluations and slots, next to your timetable.",

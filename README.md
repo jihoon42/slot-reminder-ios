@@ -75,7 +75,7 @@ xcrun simctl install booted DerivedData/Build/Products/Debug-iphonesimulator/Slo
 xcrun simctl launch booted com.slotremind.app
 ```
 
-1. "Log in with 42" → iOS가 "SlotRemind"이 api.slotremind.com으로 로그인하려 한다는 창을 띄우면 계속 → 42 로그인·동의 → 앱으로 돌아오면 탭 4개.
+1. "Log in with 42" → iOS가 "Telecadeta"가 api.slotremind.com으로 로그인하려 한다는 창을 띄우면 계속 → 42 로그인·동의 → 앱으로 돌아오면 탭 4개.
 2. 주간 탭 → 인트라에서 연 슬롯 창이 격자에 점선 블록("Open slot")으로, 예약된 평가가 채운 블록(프로젝트명 + 역할)으로 보인다(3b 완료 기준). 툴바 아래 상태 줄은 "Updated 2 minutes ago" 같은 한 줄. 블록을 누르면 상세 시트가 뜨고(슬롯 창: 청크 수 × 15분, "Open slots page on Intra"), "Done"으로 닫는다. 화살표·좌우 스와이프로 주를 옮기고 "Today"로 돌아온다.
 3. 다가오는 탭 → 같은 슬롯 창이 "Open slot" 행(시각 범위 · 길이 · 남은 시간)으로, 평가가 프로젝트명 행으로 보인다. 아무것도 없으면 안심 문구 한 줄.
 4. 격자나 다가오는 목록을 당겨서 새로고침 → 결과는 화면이 아니라 **로그**로 본다(3b 완료 기준의 `requested`): 다른 터미널에서 아래를 켜 두면 `sync requested=true trigger=pullToRefresh`(서버가 동기화를 당김) 또는 `requested=false`(60초 안에 이미 돌았음)와 `agenda loaded weeks=4 items=…`가 찍힌다. `requested=true`면 그 사이에 `sync finished (read N)`(2초 간격의 N번째 상태 읽기에서 `last_success_at`이 바뀜) 또는 `sync still running after 10 status reads`(20초 안에 안 끝남)가 하나 더 찍힌다. 화면의 상태 줄은 "Updating…"(동기화를 기다리는 동안 길게는 20초)을 거쳐 "Updated just now"가 된다.
