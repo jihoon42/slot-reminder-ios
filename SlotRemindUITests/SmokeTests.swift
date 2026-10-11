@@ -6,8 +6,9 @@ import XCTest
 /// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → a long
 /// press on an empty spot of the grid adds an event, the grid shows it and its Upcoming row opens the detail sheet
 /// → Settings: a notification switch is turned off, a feed is made and its URL screen closed, the feed is listed →
-/// the Week tab's bell opens the notification history with its rows → the About section links to the privacy policy
-/// and support pages → log out. Then the app is started as a tapped
+/// the Week tab's bell opens the notification history with its rows → the account section offers Delete account on
+/// the demo account too and the About section links to the privacy policy and support pages → log out. Then the
+/// app is started as a tapped
 /// notification would start it (`-uiTestOpenPush`): an evaluation reminder opens the evaluation's sheet, a slot
 /// reminder the window's.
 final class SmokeTests: XCTestCase {
@@ -251,8 +252,8 @@ final class SmokeTests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
         }
         XCTAssertTrue(logOut.waitForExistence(timeout: 5), "the account section has no Log out")
-        // The end of the form: the About section links to the pages App Store Connect points at (docs/app-ios.md
-        // §4). Links open the browser: not tapped.
+        // The end of the form: Delete account is offered on the demo account too (docs/app-ios.md §12-10) and the
+        // About section links to the pages App Store Connect points at (§4). Links open the browser: not tapped.
         let support = app.descendants(matching: .any)["settings.support"]
         for _ in 0..<4 where !support.exists {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
@@ -261,6 +262,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(support.waitForExistence(timeout: 5), "the About section has no Support link")
         let privacyPolicy = app.descendants(matching: .any)["settings.privacyPolicy"]
         XCTAssertTrue(privacyPolicy.exists, "the About section has no Privacy policy link")
+        XCTAssertTrue(app.buttons["settings.deleteAccount"].exists, "the demo account has no Delete account")
         XCTAssertTrue(logOut.isHittable, "Log out left the screen while scrolling to the About section")
         logOut.tap()
         XCTAssertTrue(app.buttons["Log in with 42"].waitForExistence(timeout: 10), "login screen did not return")

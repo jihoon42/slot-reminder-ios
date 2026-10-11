@@ -3,12 +3,14 @@
 
     /// The Settings tab in the states of docs/design.md §6, each light and dark: loaded, loading, failed to load, a
     /// save refused, a save lost offline, another time zone on the server, the notification permission in its three
-    /// states, and the reminder picker. The user is the sample student; "now" is fixed.
+    /// states, the demo account, and the reminder picker. The user is the sample student; "now" is fixed.
     private enum SettingsSample {
         static let user = User(SampleAgenda.student(timeZoneIdentifier: TimeZone.current.identifier))
         /// The server schedules in Paris: the time zone section offers the switch, the digest and quiet hours
         /// carry the note.
         static let parisUser = User(SampleAgenda.student(timeZoneIdentifier: "Europe/Paris"))
+        /// The reviewer's account: the footer says what a deletion does, and the button is there (§12-10).
+        static let demoUser = User(SampleAgenda.user(timeZone: .current))
 
         static var settings: NotificationSettings {
             var settings = NotificationSettings.defaults
@@ -89,6 +91,10 @@
 
     #Preview("Settings · deletion failed") {
         SettingsPreview(deletion: SettingsProgress(message: APIFailure.network.message))
+    }
+
+    #Preview("Settings · demo account") {
+        SettingsPreview(user: SettingsSample.demoUser)
     }
 
     #Preview("Settings · notifications allowed") {
