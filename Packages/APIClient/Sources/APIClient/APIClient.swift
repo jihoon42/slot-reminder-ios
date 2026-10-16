@@ -3,7 +3,7 @@ import OpenAPIRuntime
 import OpenAPIURLSession
 
 /// Builds the generated `Client` the way docs/app-ios.md §6 describes:
-/// `Client(serverURL:, transport: URLSessionTransport(), middlewares: [AuthMiddleware])`.
+/// `Client(serverURL:, transport: URLSessionTransport(), middlewares: [AuthMiddleware, UnknownKindMiddleware])`.
 public enum APIClientFactory {
     /// Runtime settings every client must share, whatever transport it uses (tests build their own
     /// `Client` with a fake transport and pass this): dates are decoded with or without fractional seconds.
@@ -27,7 +27,7 @@ public enum APIClientFactory {
             serverURL: baseURL,
             configuration: configuration,
             transport: URLSessionTransport(configuration: .init(session: session)),
-            middlewares: [AuthMiddleware(token: token, onUnauthorized: onUnauthorized)]
+            middlewares: [AuthMiddleware(token: token, onUnauthorized: onUnauthorized), UnknownKindMiddleware()]
         )
     }
 }

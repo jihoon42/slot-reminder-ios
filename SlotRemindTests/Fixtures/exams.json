@@ -1,0 +1,30 @@
+{
+  "enabled": true,
+  "as_of": "2026-10-07T01:00:00Z",
+  "items": [
+    {
+      "id": 7301,
+      "name": "Exam Rank 02",
+      "begin_at": "2026-10-08T06:00:00Z",
+      "end_at": "2026-10-08T09:00:00Z",
+      "location": "Cluster 3",
+      "campus_id": 78,
+      "conflicts": [
+        {"type": "event", "id": 203, "title": "Dentist", "starts_at": "2026-10-08T05:30:00Z", "ends_at": "2026-10-08T07:00:00Z"},
+        {"type": "class", "id": 11, "title": "Operating systems", "starts_at": "2026-10-08T07:00:00Z", "ends_at": "2026-10-08T08:30:00Z"}
+      ],
+      "open_slot_windows": [
+        {"begin_at": "2026-10-08T07:00:00Z", "end_at": "2026-10-08T08:00:00Z", "chunk_count": 4}
+      ]
+    },
+    {
+      "id": 7302,
+      "name": "Exam Rank 03",
+      "begin_at": "2026-10-22T06:00:00Z",
+      "end_at": "2026-10-22T10:00:00Z",
+      "location": null,
+      "conflicts": [],
+      "open_slot_windows": []
+    }
+  ]
+}

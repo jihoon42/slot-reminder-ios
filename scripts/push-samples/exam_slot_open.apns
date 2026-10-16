@@ -1,0 +1,16 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Open slot during your exam",
+      "body": "You have a slot open during Exam Rank 02 at tomorrow 15:00 (15 min from 16:00). Close it now, or you will have to cancel the evaluation."
+    },
+    "sound": "default",
+    "thread-id": "exam_slot_open"
+  },
+  "notification_id": 9010,
+  "kind": "exam_slot_open",
+  "exam_id": 7301,
+  "window_begin": "2026-10-17T07:00:00Z",
+  "window_end": "2026-10-17T07:15:00Z"
+}

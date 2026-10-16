@@ -180,17 +180,24 @@ struct PushCoordinatorTests {
 
     // MARK: - Notifications
 
-    @Test("a tapped notification waits as a route and brings the Week tab up; the next tap replaces it")
+    @Test("a tapped notification waits as a route and brings its tab up; the next tap replaces it")
     func opened() throws {
         let harness = try Harness(responses: [])
-        #expect(harness.coordinator.takePendingRoute() == nil)
+        #expect(harness.coordinator.takePendingRoute(for: .week) == nil)
         harness.coordinator.opened(PushNotice(kind: .evaluationReminder, route: .evaluation(id: 7)))
         #expect(harness.coordinator.pendingRoute == .evaluation(id: 7))
-        #expect(harness.coordinator.weekTabRequests == 1)
+        #expect(harness.coordinator.weekTabRequests == 1 && harness.coordinator.homeTabRequests == 0)
+        #expect(harness.coordinator.takePendingRoute(for: .home) == nil, "the Home tab leaves the Week tab's route")
         harness.coordinator.opened(PushNotice(kind: .intraTokenInvalid, route: .login))
         #expect(harness.coordinator.pendingRoute == .login && harness.coordinator.weekTabRequests == 2)
-        #expect(harness.coordinator.takePendingRoute() == .login)
-        #expect(harness.coordinator.pendingRoute == nil && harness.coordinator.takePendingRoute() == nil)
+        #expect(harness.coordinator.takePendingRoute(for: .week) == .login)
+        #expect(harness.coordinator.pendingRoute == nil && harness.coordinator.takePendingRoute(for: .week) == nil)
+        // An exam's route is the Home tab's (1.1).
+        harness.coordinator.opened(PushNotice(kind: .examReminder, route: .exam(id: 5)))
+        #expect(harness.coordinator.homeTabRequests == 1 && harness.coordinator.weekTabRequests == 2)
+        #expect(harness.coordinator.takePendingRoute(for: .week) == nil)
+        #expect(harness.coordinator.takePendingRoute(for: .home) == .exam(id: 5))
+        #expect(harness.coordinator.pendingRoute == nil)
     }
 
     @Test("a notification in the foreground is counted, the same one twice being two")

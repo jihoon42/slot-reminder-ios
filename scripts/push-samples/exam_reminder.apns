@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Exam in 1 day",
+      "body": "Tomorrow 15:00 · Exam Rank 02 · Cluster 3"
+    },
+    "sound": "default",
+    "thread-id": "exam_reminder"
+  },
+  "notification_id": 9008,
+  "kind": "exam_reminder",
+  "exam_id": 7301
+}

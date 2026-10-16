@@ -4,8 +4,10 @@ import SwiftUI
 /// planned for the user, newest first, in a system `List` with a section per day. The end of the list asks for the
 /// next page; pulling down reads the first page again. A row about an evaluation opens its detail sheet — from the
 /// agenda on hand, or from the server through `Router`; a slot reminder opens its window's sheet when the agenda on
-/// hand still has that window and something of it can still be booked, and is a plain row otherwise. A row's route
-/// is the one a push about it carries (`PushRoute`), resolved the same way (`Router.resolve`, §5.3).
+/// hand still has that window and something of it can still be booked, and is a plain row otherwise; a row about
+/// an exam (1.1) opens the exam's sheet. A row of a kind this app does not know is a plain row with the server's
+/// title and body. A row's route is the one a push about it carries (`PushRoute`), resolved the same way
+/// (`Router.resolve`, §5.3).
 struct NotificationHistoryView: View {
     @Environment(NotificationHistoryStore.self) private var history
     @Environment(AgendaStore.self) private var agenda
@@ -13,9 +15,12 @@ struct NotificationHistoryView: View {
 
     /// The evaluation a row opened, as an agenda item: its sheet is up.
     @State private var selectedItem: AgendaItem?
-    /// The row whose evaluation is being looked up.
+    /// The exam a row opened: its sheet is up.
+    @State private var selectedExam: Exam?
+    /// The row whose evaluation or exam is being looked up.
     @State private var lookingUp: NotificationItem.ID?
-    @State private var lookupFailure: APIFailure?
+    /// Why the last lookup did not open anything; shown in an alert.
+    @State private var lookupMessage: String?
 
     var body: some View {
         NotificationHistoryContent(
@@ -33,9 +38,10 @@ struct NotificationHistoryView: View {
         .sheet(item: $selectedItem) { item in
             ItemDetailSheet(item: item, timeZone: .current)
         }
-        .alert(
-            Text(verbatim: lookupFailure.map(NotificationText.lookupMessage) ?? ""), isPresented: isShowingLookupFailure
-        ) {}
+        .sheet(item: $selectedExam) { exam in
+            ExamDetailSheet(exam: exam, timeZone: .current)
+        }
+        .alert(Text(verbatim: lookupMessage ?? ""), isPresented: isShowingLookupMessage) {}
         .task {
             if history.loadState == .idle {
                 await history.load()
@@ -43,32 +49,33 @@ struct NotificationHistoryView: View {
         }
     }
 
-    /// The rows that open something: every evaluation's (the server is asked when the agenda lacks it), and a
-    /// slot reminder's while the agenda on hand has its window with something left to book.
+    /// The rows that open something: every evaluation's and exam's (the server is asked when nothing on hand has
+    /// it), and a slot reminder's while the agenda on hand has its window with something left to book.
     private var openable: Set<NotificationItem.ID> {
         let items = agenda.allItems
         let now = Date()
         return Set(
             history.items.filter { item in
-                if item.evaluationID != nil { return true }
+                if item.evaluationID != nil || item.examID != nil { return true }
                 guard let begin = item.slotWindowBegin else { return false }
                 return Router.remainingSlotWindow(
                     begin: begin, end: item.slotWindowEnd, in: items, now: now, timeZone: .current) != nil
             }.map(\.id))
     }
 
-    private var isShowingLookupFailure: Binding<Bool> {
+    private var isShowingLookupMessage: Binding<Bool> {
         Binding {
-            lookupFailure != nil
+            lookupMessage != nil
         } set: { isPresented in
             if !isPresented {
-                lookupFailure = nil
+                lookupMessage = nil
             }
         }
     }
 
     /// A row about an evaluation: the evaluation from the agenda, or from the server around the notification's time.
-    /// A slot reminder: what remains of its window, from the agenda. The same path as a tapped push.
+    /// A row about an exam: the exam from the Home tab's list, or from the server the same way. A slot reminder:
+    /// what remains of its window, from the agenda. The same path as a tapped push.
     private func open(_ item: NotificationItem) {
         guard lookingUp == nil, let route = PushRoute(item) else { return }
         lookingUp = item.id
@@ -78,10 +85,12 @@ struct NotificationHistoryView: View {
             switch resolution {
             case .item(let found):
                 selectedItem = found
+            case .exam(let exam):
+                selectedExam = exam
             case .notFound:
-                lookupFailure = .notFound
+                lookupMessage = NotificationText.lookupMessage(.notFound, route: route)
             case .failed(let failure):
-                lookupFailure = failure
+                lookupMessage = NotificationText.lookupMessage(failure, route: route)
             case .time, .week, .login, .weekTab:
                 break  // a row is a button only while its window is on hand; the rest never come from a row
             }
@@ -265,7 +274,7 @@ struct NotificationRow: View {
                 }
             } icon: {
                 Image(systemName: NotificationText.symbolName(item.kind))
-                    .foregroundStyle(item.kind == .conflict ? Token.conflictBadge : Color.secondary)
+                    .foregroundStyle(NotificationText.isWarning(item.kind) ? Token.conflictBadge : Color.secondary)
             }
             if isLookingUp {
                 ProgressView()
