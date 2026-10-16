@@ -140,14 +140,15 @@ final class SmokeTests: XCTestCase {
         XCTAssertFalse(summary.exists, "a tap on an empty spot opened a detail sheet")
 
         tabBar.buttons["Upcoming"].tap()
-        XCTAssertTrue(
-            app.staticTexts["Open slot"].firstMatch.waitForExistence(timeout: 10),
-            "the Upcoming list does not show the slot window")
-        // The list is lazy and the next Philosophers evaluation can be a week away: scroll to it.
+        // The list is lazy and the rows sit where the week puts them: next Tuesday's slot window can be below the
+        // fold (a Friday evening on an SE fills the first screen with the weekend) and the next Philosophers
+        // evaluation a week away — scroll to each.
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 10), "the Upcoming list stayed empty")
+        let slotRow = app.staticTexts["Open slot"].firstMatch
+        scroll(app, toRow: slotRow)
+        XCTAssertTrue(slotRow.exists, "the Upcoming list does not show the slot window")
         let evaluationRow = app.staticTexts["Philosophers"].firstMatch
-        for _ in 0..<8 where !evaluationRow.exists {
-            app.swipeUp()
-        }
+        scroll(app, toRow: evaluationRow)
         XCTAssertTrue(evaluationRow.exists, "the Upcoming list does not show the evaluation")
 
         // The Timetable tab: the sample set, then a class added to it — on Saturday, where the sample has no class
@@ -342,6 +343,17 @@ final class SmokeTests: XCTestCase {
             let to = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.65 : 0.35))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
             usleep(300_000)
+        }
+    }
+
+    /// Swipes the list down, then back up, until `row` is on screen — the rows are lazy.
+    @MainActor
+    private func scroll(_ app: XCUIApplication, toRow row: XCUIElement) {
+        for _ in 0..<8 where !row.exists {
+            app.swipeUp()
+        }
+        for _ in 0..<12 where !row.exists {
+            app.swipeDown()
         }
     }
 
