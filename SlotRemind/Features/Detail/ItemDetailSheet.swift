@@ -168,32 +168,10 @@ struct ItemDetailSummary: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: item.kind.symbolName)
-                    .foregroundStyle(item.isIntraItem ? Token.accent : Color.secondary)
-                Text(verbatim: item.displayTitle)
-            }
-            .font(.title2.weight(.semibold))
-            Text(verbatim: DetailText.timeRange(of: item, timeZone: timeZone, locale: locale))
-                .font(.headline)
-            length
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if item.hasConflict {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(Token.conflictBadge)
-                    Text(
-                        "\(item.conflicts.count) conflicts",
-                        comment: "Detail sheet summary: how many classes and events the evaluation or slot overlaps")
-                }
-                .font(.subheadline)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("detail.summary")
+        DetailSummary(
+            symbol: item.kind.symbolName, tint: item.isIntraItem ? Token.accent : Color.secondary,
+            title: item.displayTitle, timeRange: DetailText.timeRange(of: item, timeZone: timeZone, locale: locale),
+            length: length, conflictCount: item.conflicts.count)
     }
 
     private var length: Text {
@@ -204,6 +182,47 @@ struct ItemDetailSummary: View {
                 comment: "Detail sheet summary of an evaluation: how long it lasts · the user's role")
         }
         return Text(verbatim: length)
+    }
+}
+
+/// The summary itself, as values: the agenda's items and the exams (1.1) share it.
+struct DetailSummary: View {
+    let symbol: String
+    let tint: Color
+    let title: String
+    let timeRange: String
+    let length: Text
+    /// How many classes and events the item overlaps; the line is left out at 0.
+    let conflictCount: Int
+    var identifier = "detail.summary"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: symbol)
+                    .foregroundStyle(tint)
+                Text(verbatim: title)
+            }
+            .font(.title2.weight(.semibold))
+            Text(verbatim: timeRange)
+                .font(.headline)
+            length
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if conflictCount > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(Token.conflictBadge)
+                    Text(
+                        "\(conflictCount) conflicts",
+                        comment: "Detail sheet summary: how many classes and events the evaluation or slot overlaps")
+                }
+                .font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
     }
 }
 

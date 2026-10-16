@@ -19,7 +19,7 @@ struct RouterTests {
         let transport: FakeTransport
         let root: URL
 
-        init(responses: [FakeTransport.Scripted]) throws {
+        init(responses: [FakeTransport.Scripted], exams: [Exam] = []) throws {
             root = FileManager.default.temporaryDirectory.appending(path: "RouterTests-\(UUID().uuidString)")
             transport = FakeTransport(responses)
             let client = Client(
@@ -32,7 +32,7 @@ struct RouterTests {
             let zone = AgendaStoreTests.seoul
             agenda = AgendaStore(
                 client: client, cache: AgendaCache(root: root), now: { now }, timeZone: { zone }, sleep: { _ in })
-            router = Router(client: client, agenda: agenda, now: { now }, timeZone: { zone })
+            router = Router(client: client, agenda: agenda, examsOnHand: { exams }, now: { now }, timeZone: { zone })
         }
 
         deinit {
@@ -232,5 +232,44 @@ struct RouterTests {
         let gone = Router.remainingSlotWindow(
             begin: range.0, end: range.1, in: [], now: Self.at(7, 9, 0), timeZone: Self.seoul)
         #expect(gone == nil, "booked or closed: not in the agenda")
+    }
+
+    // MARK: - Exams (1.1)
+
+    static let examOnHand = Exam(
+        id: 7302, name: "Exam Rank 03", beginAt: Date(timeIntervalSince1970: 1_792_649_600),
+        endAt: Date(timeIntervalSince1970: 1_792_664_000), location: nil, campusID: nil, conflicts: [],
+        openSlotWindows: [])
+
+    @Test("an exam the Home tab has on hand is answered without a call")
+    func examOnHand() async throws {
+        let harness = try Harness(responses: [], exams: [Self.examOnHand])
+        #expect(try await harness.router.exam(id: 7302, around: Self.anchor).get() == Self.examOnHand)
+        #expect(await harness.router.resolve(.exam(id: 7302), around: Self.anchor) == .exam(Self.examOnHand))
+        #expect(await harness.requests().isEmpty)
+    }
+
+    @Test("otherwise the server is asked for the day before through the month after, and the exam picked by id")
+    func examFetched() async throws {
+        let harness = try Harness(responses: [.json(status: 200, fixture: "exams")])
+        let found = try await harness.router.exam(id: 7301, around: Self.anchor).get()
+        #expect(found.name == "Exam Rank 02" && found.hasConflict && found.hasOpenSlots)
+        let request = try #require(await harness.requests().first)
+        #expect(request.hasPrefix("GET /me/exams?"))
+        let query = request.removingPercentEncoding ?? request
+        #expect(query.contains("from=2026-10-05T20:00:00Z"), "\(query)")
+        #expect(query.contains("to=2026-11-05T20:00:00Z"), "\(query)")
+    }
+
+    @Test("an exam the server does not list is not found; the failures come back as such")
+    func examFailures() async throws {
+        let missing = try Harness(responses: [.json(status: 200, fixture: "exams")])
+        #expect(await missing.router.resolve(.exam(id: 1), around: Self.anchor) == .notFound)
+        let offline = try Harness(responses: [.networkFailure])
+        #expect(await offline.router.resolve(.exam(id: 7301), around: Self.anchor) == .failed(.network))
+        let broken = try Harness(responses: [.status(503)])
+        #expect(await broken.router.resolve(.exam(id: 7301), around: Self.anchor) == .failed(.serviceUnavailable))
+        let disabled = try Harness(responses: [.json(status: 200, fixture: "exams-disabled")])
+        #expect(await disabled.router.resolve(.exam(id: 7301), around: Self.anchor) == .notFound)
     }
 }

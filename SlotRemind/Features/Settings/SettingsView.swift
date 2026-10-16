@@ -394,6 +394,11 @@ struct NotificationSettingsSections: View {
                 Text(
                     "An open slot reminder means nobody has booked the slot yet.",
                     comment: "Settings footer under the reminder rows")
+                Text(
+                    "Exam reminders use the evaluation leads.",
+                    comment:
+                        "Settings footer under the reminder rows: the server reminds of exams with the evaluation leads"
+                )
                 failureLine(for: [.evaluationLeads, .slotLeads])
             }
         }

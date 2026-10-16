@@ -126,6 +126,13 @@
             return (pattern.at(1, 180), pattern.at(1, 240))
         }
 
+        /// Friday's 15-minute slot window of the week, an hour past the origin: the one left open during the sample
+        /// exam (`SampleExams`), which the `-uiTesting` server's exam_slot_open notice points at.
+        static func fridaySlot(weekStart: Date, originHour: Int, timeZone: TimeZone) -> (begin: Date, end: Date) {
+            let pattern = Pattern(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
+            return (pattern.at(4, 60), pattern.at(4, 75))
+        }
+
         /// The moment previews are drawn at: Wednesday 2026-10-07, 10:20 in `timeZone` — inside the pattern when it
         /// hangs on the default origin of 09:00.
         static func previewNow(in timeZone: TimeZone) -> Date {
@@ -220,6 +227,34 @@
         /// as there: what ends when the item begins is no conflict. All-day events never are one (`schedule.Collides`,
         /// data-model.md §6): they stay in the agenda and out of `conflicts`.
         static func withConflicts(_ items: [Components.Schemas.AgendaItem]) -> [Components.Schemas.AgendaItem] {
+            let candidates = conflictCandidates(among: items)
+            return items.map { item in
+                switch item {
+                case .evaluation(var evaluation):
+                    evaluation.conflicts = conflicts(
+                        from: evaluation.begin_at, to: evaluation.end_at, candidates: candidates)
+                    return .evaluation(evaluation)
+                case .slot_window(var window):
+                    window.conflicts = conflicts(from: window.begin_at, to: window.end_at, candidates: candidates)
+                    return .slot_window(window)
+                case ._class, .event:
+                    return item
+                }
+            }
+        }
+
+        /// The classes and events among `items` overlapping `[begin, end)`, as `withConflicts` gives them to the
+        /// 42 items — and `SampleExams` to the exams.
+        static func conflicts(
+            from begin: Date, to end: Date, among items: [Components.Schemas.AgendaItem]
+        ) -> [Components.Schemas.ConflictRef] {
+            conflicts(from: begin, to: end, candidates: conflictCandidates(among: items))
+        }
+
+        /// What can be a conflict: the classes, and the events that are not all-day.
+        private static func conflictCandidates(
+            among items: [Components.Schemas.AgendaItem]
+        ) -> [Components.Schemas.ConflictRef] {
             var candidates: [Components.Schemas.ConflictRef] = []
             for item in items {
                 switch item {
@@ -239,24 +274,16 @@
                     break
                 }
             }
-            func conflicts(from begin: Date, to end: Date) -> [Components.Schemas.ConflictRef] {
-                candidates.filter { $0.starts_at < end && begin < $0.ends_at }.sorted { lhs, rhs in
-                    if lhs.starts_at != rhs.starts_at { return lhs.starts_at < rhs.starts_at }
-                    if lhs._type != rhs._type { return lhs._type == ._class }
-                    return (lhs.id ?? 0) < (rhs.id ?? 0)
-                }
-            }
-            return items.map { item in
-                switch item {
-                case .evaluation(var evaluation):
-                    evaluation.conflicts = conflicts(from: evaluation.begin_at, to: evaluation.end_at)
-                    return .evaluation(evaluation)
-                case .slot_window(var window):
-                    window.conflicts = conflicts(from: window.begin_at, to: window.end_at)
-                    return .slot_window(window)
-                case ._class, .event:
-                    return item
-                }
+            return candidates
+        }
+
+        private static func conflicts(
+            from begin: Date, to end: Date, candidates: [Components.Schemas.ConflictRef]
+        ) -> [Components.Schemas.ConflictRef] {
+            candidates.filter { $0.starts_at < end && begin < $0.ends_at }.sorted { lhs, rhs in
+                if lhs.starts_at != rhs.starts_at { return lhs.starts_at < rhs.starts_at }
+                if lhs._type != rhs._type { return lhs._type == ._class }
+                return (lhs.id ?? 0) < (rhs.id ?? 0)
             }
         }
 

@@ -117,6 +117,9 @@
         /// The evaluations the notifications point at: Monday's of this week, which the app has loaded, and
         /// Monday's three weeks on, which it has not.
         let notificationEvaluations: SampleNotifications.EvaluationIDs
+        /// The exam the exam notifications point at: next week's Friday exam, always ahead and so in the range the
+        /// Home tab loads (1.1).
+        let notificationExam: Int64
 
         init(options: UITestOptions = UITestOptions(), now: Date = Date(), timeZone: TimeZone = .current) {
             self.options = options
@@ -128,6 +131,7 @@
                 cached: SampleAgenda.evaluationID(weekStart: thisWeek, ordinal: 1),
                 fetched: SampleAgenda.evaluationID(
                     weekStart: TimeRules.weekStart(thisWeek, offsetBy: 3, in: timeZone), ordinal: 1))
+            notificationExam = SampleExams.examID(weekStart: TimeRules.weekStart(thisWeek, offsetBy: 1, in: timeZone))
             studentZoneIdentifier =
                 options.scenario == .timeZone ? Self.zone(awayFrom: timeZone, now: now) : timeZone.identifier
             let timetables = FakeTimetableServer(
@@ -197,15 +201,24 @@
                 else {
                     return try Self.json(.badRequest, Components.Schemas._Error(code: .validation, message: "range"))
                 }
-                let now = Date()
-                let agenda = SampleAgenda.agenda(
-                    from: from, to: to, now: now, originHour: originHour, timeZone: timeZone,
-                    login: isDemo ? SampleAgenda.demoLogin : SampleAgenda.studentLogin,
-                    lastSyncAt: isDemo ? nil : now.addingTimeInterval(-lastSyncAge),
-                    timetables: withTimetables(isDemo: isDemo) { $0.sets },
-                    events: withEvents(isDemo: isDemo) { $0.events(from: from, to: to) })
+                let served = agenda(from: from, to: to, isDemo: isDemo, synced: true)
                 state.withLock { $0.agendasServed += 1 }
-                return try Self.json(.ok, agenda)
+                return try Self.json(.ok, served)
+            case (.get, "/me/logtime"):
+                let month = SampleLogtime.month(
+                    requested: components?.queryItems?.first { $0.name == "month" }?.value, now: Date(),
+                    asOf: startedAt, timeZone: timeZone)
+                return try Self.json(.ok, month)
+            case (.get, "/me/exams"):
+                guard
+                    let from = Self.date("from", in: components), let to = Self.date("to", in: components), from < to
+                else {
+                    return try Self.json(.badRequest, Components.Schemas._Error(code: .validation, message: "range"))
+                }
+                let exams = SampleExams.list(
+                    from: from, to: to, asOf: startedAt, originHour: originHour, timeZone: timeZone,
+                    items: agenda(from: from, to: to, isDemo: isDemo, synced: false).items)
+                return try Self.json(.ok, exams)
             case (.post, "/auth/logout"):
                 return (HTTPResponse(status: .noContent), nil)
             case (.delete, "/me"):
@@ -227,7 +240,8 @@
             case (.get, "/me/notifications"):
                 let page = SampleNotifications.page(
                     now: startedAt, limit: Self.integer("limit", in: components),
-                    offset: Self.integer("offset", in: components), evaluationIDs: notificationEvaluations)
+                    offset: Self.integer("offset", in: components), evaluationIDs: notificationEvaluations,
+                    examID: notificationExam)
                 return try Self.json(.ok, page)
             case (.get, "/me/evaluations"):
                 guard
@@ -235,12 +249,8 @@
                 else {
                     return try Self.json(.badRequest, Components.Schemas._Error(code: .validation, message: "range"))
                 }
-                let agenda = SampleAgenda.agenda(
-                    from: from, to: to, now: Date(), originHour: originHour, timeZone: timeZone,
-                    login: isDemo ? SampleAgenda.demoLogin : SampleAgenda.studentLogin, lastSyncAt: nil,
-                    timetables: withTimetables(isDemo: isDemo) { $0.sets },
-                    events: withEvents(isDemo: isDemo) { $0.events(from: from, to: to) })
-                let evaluations = agenda.items.compactMap { item -> Components.Schemas.Evaluation? in
+                let served = agenda(from: from, to: to, isDemo: isDemo, synced: false)
+                let evaluations = served.items.compactMap { item -> Components.Schemas.Evaluation? in
                     if case .evaluation(let evaluation) = item { return evaluation }
                     return nil
                 }
@@ -260,6 +270,18 @@
                 }
                 return try Self.json(.notFound, Components.Schemas._Error(code: .not_found, message: "not found"))
             }
+        }
+
+        /// The account's agenda for `[from, to)` as of now: the sample pattern with the account's timetable sets
+        /// and events. `synced` puts the student's last sync time on it, as `getAgenda` does.
+        private func agenda(from: Date, to: Date, isDemo: Bool, synced: Bool) -> Components.Schemas.Agenda {
+            let now = Date()
+            return SampleAgenda.agenda(
+                from: from, to: to, now: now, originHour: originHour, timeZone: timeZone,
+                login: isDemo ? SampleAgenda.demoLogin : SampleAgenda.studentLogin,
+                lastSyncAt: synced && !isDemo ? now.addingTimeInterval(-lastSyncAge) : nil,
+                timetables: withTimetables(isDemo: isDemo) { $0.sets },
+                events: withEvents(isDemo: isDemo) { $0.events(from: from, to: to) })
         }
 
         // MARK: - Devices
@@ -353,7 +375,8 @@
         /// `-uiTestOpenPush <kind>`: the payload a push of that kind carries, pointing at what this server has —
         /// this week's Monday evaluation for the evaluation kinds and the conflict (in the agenda the app loads),
         /// next week's Tuesday window for the slot reminder (always ahead, so something of it can be booked), next
-        /// Monday for the digest. nil for a kind the server does not send.
+        /// Monday for the digest, next week's Friday exam for the exam kinds (1.1). nil for a kind the server does not
+        /// send.
         func pushNotice(kind: String) -> PushNotice? {
             guard let payload = Components.Schemas.Notification.kindPayload(rawValue: kind) else { return nil }
             let thisWeek = TimeRules.weekStart(containing: startedAt, in: timeZone)
@@ -370,6 +393,13 @@
                 userInfo["date"] = LocalDate(nextWeek, in: timeZone).apiString
             case .intra_token_invalid:
                 userInfo["action"] = "login"
+            case .exam_reminder, .exam_conflict:
+                userInfo["exam_id"] = Int(notificationExam)
+            case .exam_slot_open:
+                userInfo["exam_id"] = Int(notificationExam)
+                let window = SampleAgenda.fridaySlot(weekStart: nextWeek, originHour: originHour, timeZone: timeZone)
+                userInfo["window_begin"] = window.begin.formatted(.iso8601)
+                userInfo["window_end"] = window.end.formatted(.iso8601)
             }
             return PushNotice(userInfo: userInfo)
         }

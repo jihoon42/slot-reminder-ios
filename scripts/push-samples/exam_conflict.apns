@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "com.slotremind.app",
+  "aps": {
+    "alert": {
+      "title": "Exam overlaps an event",
+      "body": "Tomorrow 15:00 Exam Rank 02 overlaps: Operating systems"
+    },
+    "sound": "default",
+    "thread-id": "exam_conflict"
+  },
+  "notification_id": 9009,
+  "kind": "exam_conflict",
+  "exam_id": 7301
+}

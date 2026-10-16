@@ -21,11 +21,13 @@ final class PushCoordinator {
     private(set) var permission: PushPermission?
     /// The explanation sheet is up: "Turn on notifications" or "Not now" (§5.3).
     var isOfferingPermission = false
-    /// Where a tapped notification leads, until the Week tab takes it — after the session is restored and the
-    /// first agenda is in, when the tap started the app.
+    /// Where a tapped notification leads, until the tab it is for takes it — after the session is restored and
+    /// that tab's first load is in, when the tap started the app.
     private(set) var pendingRoute: PushRoute?
-    /// Counts the taps: each one brings the Week tab to the front, whether or not its route is still waiting.
+    /// Counts the taps for the Week tab: each one brings it to the front, whether or not its route still waits.
     private(set) var weekTabRequests = 0
+    /// Counts the taps for the Home tab (an exam, 1.1), the same way.
+    private(set) var homeTabRequests = 0
     private(set) var foregroundNotice: ForegroundNotice?
 
     @ObservationIgnored private let registrar: PushRegistrar
@@ -109,17 +111,22 @@ final class PushCoordinator {
 
     // MARK: - Notifications
 
-    /// The user tapped a notification (or one started the app): the Week tab comes to the front and takes the
-    /// route when it can.
+    /// The user tapped a notification (or one started the app): the tab the route is for comes to the front and
+    /// takes the route when it can.
     func opened(_ notice: PushNotice) {
         pendingRoute = notice.route
-        weekTabRequests += 1
+        switch notice.route.destination {
+        case .week: weekTabRequests += 1
+        case .home: homeTabRequests += 1
+        }
     }
 
-    /// The Week tab takes the route; a later tap replaces one that was still waiting.
-    func takePendingRoute() -> PushRoute? {
-        defer { pendingRoute = nil }
-        return pendingRoute
+    /// The tab for `destination` takes the route, when the waiting one is for it; a later tap replaces one that
+    /// was still waiting.
+    func takePendingRoute(for destination: PushRoute.Destination) -> PushRoute? {
+        guard let route = pendingRoute, route.destination == destination else { return nil }
+        pendingRoute = nil
+        return route
     }
 
     /// A notification came in while the app was in front: the system shows the banner, and the screens refresh.

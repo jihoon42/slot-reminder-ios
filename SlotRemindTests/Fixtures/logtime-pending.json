@@ -1,0 +1,11 @@
+{
+  "month": "2026-10",
+  "time_zone": "Asia/Seoul",
+  "enabled": true,
+  "as_of": null,
+  "days": [],
+  "total_seconds": 0,
+  "counted_seconds": 0,
+  "baseline_hours": [40, 80],
+  "daily_cap_hours": 12
+}

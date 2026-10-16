@@ -34,6 +34,12 @@ enum DetailText {
             .formatted(.units(allowed: units, width: .abbreviated).locale(locale))
     }
 
+    /// "3 hr": how long something with a start and an end lasts, in hours and minutes.
+    static func length(from start: Date, to end: Date, locale: Locale) -> String {
+        Duration.seconds(end.timeIntervalSince(start))
+            .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
+    }
+
     /// "4 × 15 min": a slot window as the 15-minute slots it is made of.
     static func chunks(_ count: Int, locale: Locale) -> String {
         let chunk = Duration.seconds(SlotWindow.chunkSeconds)

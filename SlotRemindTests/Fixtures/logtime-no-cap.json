@@ -1,0 +1,14 @@
+{
+  "month": "2026-10",
+  "time_zone": "Europe/Paris",
+  "enabled": true,
+  "as_of": "2026-10-07T02:40:00.5Z",
+  "days": [
+    {"date": "2026-10-05", "seconds": 48600, "counted_seconds": 48600},
+    {"date": "2026-10-06", "seconds": 3600, "counted_seconds": 3600}
+  ],
+  "total_seconds": 52200,
+  "counted_seconds": 52200,
+  "baseline_hours": [],
+  "daily_cap_hours": null
+}

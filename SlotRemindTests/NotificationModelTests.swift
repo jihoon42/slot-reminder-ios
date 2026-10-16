@@ -61,7 +61,7 @@ struct NotificationModelTests {
         #expect(try item(["window_begin": "2026-10-07T01:30:00Z"]).slotWindowEnd == nil, "an older payload")
     }
 
-    static let symbolCases: [(kind: NotificationItem.Kind, symbol: String)] = [
+    static let symbolCases: [(kind: NotificationItem.Kind?, symbol: String)] = [
         (.evaluationCreated, "calendar.badge.plus"),
         (.evaluationCancelled, "calendar.badge.minus"),
         (.evaluationRescheduled, "clock.arrow.2.circlepath"),
@@ -70,16 +70,58 @@ struct NotificationModelTests {
         (.conflict, "exclamationmark.triangle"),
         (.dailyDigest, "sun.horizon"),
         (.intraTokenInvalid, "pause.circle"),
+        (.examReminder, "pencil.and.list.clipboard"),
+        (.examConflict, "exclamationmark.triangle"),
+        (.examSlotOpen, "clock.badge.exclamationmark"),
+        (nil, "bell"),
     ]
 
-    @Test("each kind has its symbol (design.md §4.4)", arguments: symbolCases)
-    func symbols(kind: NotificationItem.Kind, symbol: String) {
+    @Test("each kind has its symbol (design.md §4.4), and a kind this app does not know a bell", arguments: symbolCases)
+    func symbols(kind: NotificationItem.Kind?, symbol: String) {
         #expect(NotificationText.symbolName(kind) == symbol)
     }
 
     @Test("every kind is covered by the table")
     func allKinds() {
-        #expect(Set(Self.symbolCases.map(\.kind)) == Set(NotificationItem.Kind.allCases))
+        #expect(Set(Self.symbolCases.compactMap(\.kind)) == Set(NotificationItem.Kind.allCases))
+        #expect(NotificationItem.Kind.allCases.count == 11)
+    }
+
+    @Test("the conflict colour goes to the conflicts and to a slot open during an exam")
+    func warnings() {
+        let warning = NotificationItem.Kind.allCases.filter(NotificationText.isWarning)
+        #expect(Set(warning) == [.conflict, .examConflict, .examSlotOpen])
+        #expect(!NotificationText.isWarning(nil))
+    }
+
+    @Test("an exam row carries the exam id; the mark of the middleware makes a row of an unknown kind")
+    func examAndUnknown() throws {
+        func item(kind: Components.Schemas.Notification.kindPayload, _ data: [String: (any Sendable)?]) throws
+            -> NotificationItem
+        {
+            NotificationItem(
+                Components.Schemas.Notification(
+                    id: 1, kind: kind, title: "t", body: "b",
+                    data: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: data)),
+                    status: .sent, scheduled_for: Date(timeIntervalSince1970: 0),
+                    created_at: Date(timeIntervalSince1970: 0)))
+        }
+        let reminder = try item(kind: .exam_reminder, ["exam_id": 7301])
+        #expect(reminder.kind == .examReminder && reminder.examID == 7301 && reminder.unknownKind == nil)
+        let open = try item(kind: .exam_slot_open, ["exam_id": 7301.0, "window_begin": "2026-10-08T07:00:00Z"])
+        #expect(open.examID == 7301 && open.slotWindowBegin != nil)
+        #expect(try item(kind: .exam_conflict, ["exam_id": "7301"]).examID == nil)
+        let unknown = try item(kind: .daily_digest, ["app_unknown_kind": "weekly_report", "week": "2026-10-05"])
+        #expect(unknown.kind == nil && unknown.unknownKind == "weekly_report")
+        #expect(PushRoute(unknown) == nil && NotificationText.symbolName(unknown.kind) == "bell")
+        let digest = try item(kind: .daily_digest, ["date": "2026-10-13"])
+        #expect(digest.kind == .dailyDigest && digest.unknownKind == nil)
+        #expect(
+            NotificationText.lookupMessage(.notFound, route: .exam(id: 1)) == "This exam is no longer on the server.")
+        #expect(
+            NotificationText.lookupMessage(.notFound, route: .evaluation(id: 1))
+                == "This evaluation is no longer on the server.")
+        #expect(NotificationText.lookupMessage(.network, route: .exam(id: 1)) == APIFailure.network.message)
     }
 
     static let statusCases: [(status: NotificationItem.Status, word: String?)] = [

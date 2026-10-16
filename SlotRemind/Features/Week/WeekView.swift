@@ -124,7 +124,8 @@ struct WeekView: View {
             takePendingRoute()
         }
         .alert(
-            Text(verbatim: routeFailure.map(NotificationText.lookupMessage) ?? ""), isPresented: isShowingRouteFailure
+            Text(verbatim: routeFailure.map { NotificationText.lookupMessage($0) } ?? ""),
+            isPresented: isShowingRouteFailure
         ) {}
     }
 
@@ -146,7 +147,7 @@ struct WeekView: View {
     }
 
     private func takePendingRoute() {
-        guard canTakeRoute, push.pendingRoute != nil, let route = push.takePendingRoute() else { return }
+        guard canTakeRoute, push.pendingRoute != nil, let route = push.takePendingRoute(for: .week) else { return }
         Task {
             let zone = agenda.timeZone
             let now = Date()
@@ -168,8 +169,8 @@ struct WeekView: View {
                 routeFailure = .notFound
             case .failed(let failure):
                 routeFailure = failure
-            case .weekTab:
-                break
+            case .weekTab, .exam:
+                break  // an exam's route is the Home tab's and never taken here
             }
         }
     }

@@ -9,8 +9,9 @@ import OpenAPIRuntime
 /// announces is ahead of it, and 42 books at most a few weeks out). Cancelled evaluations are asked for too: the
 /// notification of a cancellation should open the evaluation it is about, which the agenda no longer has. A slot
 /// reminder names its window by the range it had when the reminder was planned; the window overlapping that range
-/// is opened from the agenda on hand only, as what remains of it now (`SlotWindow.remaining`). `resolve` is the
-/// one path for both: a route (`PushRoute`) in, what to show out.
+/// is opened from the agenda on hand only, as what remains of it now (`SlotWindow.remaining`). An exam (1.1) is
+/// looked for among the exams the Home tab has on hand, then on the server the same way as an evaluation.
+/// `resolve` is the one path for all: a route (`PushRoute`) in, what to show out.
 @MainActor
 @Observable
 final class Router {
@@ -18,6 +19,8 @@ final class Router {
     enum Resolution: Equatable, Sendable {
         /// The item's detail sheet, in its week.
         case item(AgendaItem)
+        /// The exam's detail sheet, on the Home tab (1.1).
+        case exam(Exam)
         /// The evaluation is not on the server any more (or never was in the month after the notification).
         case notFound
         case failed(APIFailure)
@@ -37,18 +40,21 @@ final class Router {
 
     @ObservationIgnored private let client: Client
     @ObservationIgnored private let agenda: AgendaStore
+    @ObservationIgnored private let examsOnHand: @MainActor () -> [Exam]
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let timeZone: @Sendable () -> TimeZone
 
     /// - Parameters:
+    ///   - examsOnHand: the exams the Home tab has loaded (`HomeStore.examsOnHand`), looked in before the server.
     ///   - now: the clock, for what remains of a slot window; tests pin it.
     ///   - timeZone: the display zone, where the quarter hours of the cut are; `TimeZone.current` in the app.
     init(
-        client: Client, agenda: AgendaStore, now: @escaping @Sendable () -> Date = { Date() },
-        timeZone: @escaping @Sendable () -> TimeZone = { .current }
+        client: Client, agenda: AgendaStore, examsOnHand: @escaping @MainActor () -> [Exam] = { [] },
+        now: @escaping @Sendable () -> Date = { Date() }, timeZone: @escaping @Sendable () -> TimeZone = { .current }
     ) {
         self.client = client
         self.agenda = agenda
+        self.examsOnHand = examsOnHand
         self.now = now
         self.timeZone = timeZone
     }
@@ -69,6 +75,12 @@ final class Router {
                 return .item(.slotWindow(window))
             }
             return .time(begin)
+        case .exam(let id):
+            switch await exam(id: id, around: anchor) {
+            case .success(let exam): return .exam(exam)
+            case .failure(.notFound): return .notFound
+            case .failure(let failure): return .failed(failure)
+            }
         case .day(let day):
             return .week(day.startOfDay(in: timeZone()))
         case .login:
@@ -91,6 +103,32 @@ final class Router {
             case .ok(let ok):
                 let evaluations = try ok.body.json.map(Evaluation.init)
                 guard let found = evaluations.first(where: { $0.id == id }) else { return .failure(.notFound) }
+                return .success(found)
+            case .badRequest(let badRequest):
+                return .failure(APIFailure(try badRequest.body.json))
+            case .unauthorized:
+                return .failure(.unauthorized)
+            case .undocumented(let status, _):
+                return .failure(APIFailure.unexpected(status: status))
+            }
+        } catch {
+            return .failure(APIFailure(thrown: error))
+        }
+    }
+
+    /// The exam a notification is about (1.1): among the exams on hand, else on the server in the same window as
+    /// an evaluation — the exam it announces is ahead of it. `.notFound` when the server has no such exam there.
+    func exam(id: Int64, around anchor: Date) async -> Result<Exam, APIFailure> {
+        if let onHand = examsOnHand().first(where: { $0.id == id }) {
+            return .success(onHand)
+        }
+        let query = Operations.listExams.Input.Query(
+            from: anchor.addingTimeInterval(-Self.lookBehind), to: anchor.addingTimeInterval(Self.lookAhead))
+        do {
+            switch try await client.listExams(.init(query: query)) {
+            case .ok(let ok):
+                let exams = ExamList(try ok.body.json).items
+                guard let found = exams.first(where: { $0.id == id }) else { return .failure(.notFound) }
                 return .success(found)
             case .badRequest(let badRequest):
                 return .failure(APIFailure(try badRequest.body.json))

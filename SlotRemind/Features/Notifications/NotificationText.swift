@@ -3,9 +3,10 @@ import Foundation
 /// The notification history's words and symbols (docs/app-ios.md §4, design.md §4.4).
 enum NotificationText {
     /// The SF Symbol of each kind (design.md §4.4): reminders take the symbol of what they remind of, a cancelled
-    /// or new evaluation the calendar with a badge, a conflict the warning, the digest the morning, and an expired
-    /// 42 login the same pause as the Week tab's banner.
-    static func symbolName(_ kind: NotificationItem.Kind) -> String {
+    /// or new evaluation the calendar with a badge, a conflict the warning, the digest the morning, an expired
+    /// 42 login the same pause as the Week tab's banner, a slot open during an exam the clock with a warning, and
+    /// a kind this app does not know a plain bell.
+    static func symbolName(_ kind: NotificationItem.Kind?) -> String {
         switch kind {
         case .evaluationCreated: "calendar.badge.plus"
         case .evaluationCancelled: "calendar.badge.minus"
@@ -15,6 +16,19 @@ enum NotificationText {
         case .conflict: "exclamationmark.triangle"
         case .dailyDigest: "sun.horizon"
         case .intraTokenInvalid: "pause.circle"
+        case .examReminder: Exam.symbolName
+        case .examConflict: "exclamationmark.triangle"
+        case .examSlotOpen: Exam.openSlotSymbolName
+        case nil: "bell"
+        }
+    }
+
+    /// Whether the kind's symbol is drawn in the conflict colour (design.md §4.4): a conflict, and a slot left open
+    /// during an exam, which costs an evaluation once it is booked.
+    static func isWarning(_ kind: NotificationItem.Kind?) -> Bool {
+        switch kind {
+        case .conflict, .examConflict, .examSlotOpen: true
+        default: false
         }
     }
 
@@ -35,15 +49,18 @@ enum NotificationText {
         }
     }
 
-    /// Why a notification's evaluation could not be opened: `.notFound` is the one answer with a meaning of its own
-    /// here (the history and a tapped push alike).
-    static func lookupMessage(_ failure: APIFailure) -> String {
-        if failure == .notFound {
+    /// Why a notification's evaluation — or exam, when the route is one — could not be opened: `.notFound` is the
+    /// one answer with a meaning of its own here (the history and a tapped push alike).
+    static func lookupMessage(_ failure: APIFailure, route: PushRoute? = nil) -> String {
+        guard failure == .notFound else { return failure.message }
+        if case .exam = route {
             return String(
-                localized: "This evaluation is no longer on the server.",
-                comment: "Notification history: the evaluation a notification is about could not be found")
+                localized: "This exam is no longer on the server.",
+                comment: "Notification history and Home: the exam a notification is about could not be found")
         }
-        return failure.message
+        return String(
+            localized: "This evaluation is no longer on the server.",
+            comment: "Notification history: the evaluation a notification is about could not be found")
     }
 
     /// "4:30 PM": when the notification was, or is, due; the day is the section's.

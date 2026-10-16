@@ -87,6 +87,20 @@ struct UITestPushTests {
         #expect(transport.pushNotice(kind: "daily_digest")?.route == .day(LocalDate(nextWeek, in: Self.seoul)))
         #expect(transport.pushNotice(kind: "intra_token_invalid")?.route == .login)
         #expect(transport.pushNotice(kind: "weekly_report") == nil)
+        // The exam kinds (1.1) point at next week's Friday exam, which is ahead and in the Home tab's range.
+        let exam = SampleExams.examID(weekStart: nextWeek)
+        #expect(transport.notificationExam == exam)
+        for kind in ["exam_reminder", "exam_conflict", "exam_slot_open"] {
+            #expect(transport.pushNotice(kind: kind)?.route == .exam(id: exam), "\(kind)")
+        }
+        #expect(transport.pushNotice(kind: "exam_reminder")?.kind == .examReminder)
+        #expect(
+            SampleExams.bounds(weekStart: nextWeek, originHour: transport.originHour, timeZone: Self.seoul).lowerBound
+                > Self.now)
+        let range = HomeStore.examRange(now: Self.now, timeZone: Self.seoul)
+        #expect(
+            SampleExams.bounds(weekStart: nextWeek, originHour: transport.originHour, timeZone: Self.seoul).upperBound
+                < range.upperBound)
         // The window is the one the agenda serves for that week.
         let agenda = SampleAgenda.agenda(
             from: nextWeek, to: TimeRules.weekStart(nextWeek, offsetBy: 1, in: Self.seoul), now: Self.now,

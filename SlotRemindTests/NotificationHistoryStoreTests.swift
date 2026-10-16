@@ -22,7 +22,10 @@ struct NotificationHistoryStoreTests {
                 serverURL: try #require(URL(string: "https://api.example.com/v1")),
                 configuration: APIClientFactory.configuration,
                 transport: transport,
-                middlewares: [AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in })]
+                middlewares: [
+                    AuthMiddleware(token: { "fixture-session-token" }, onUnauthorized: { _ in }),
+                    UnknownKindMiddleware(),
+                ]
             )
             store = NotificationHistoryStore(client: client)
         }
@@ -31,6 +34,21 @@ struct NotificationHistoryStoreTests {
         func requests() async -> [String] {
             await transport.recorded.map { "\($0.method.rawValue) \($0.path ?? "")" }
         }
+    }
+
+    @Test("a page with a kind this app does not know still loads: that row is plain, the exam rows carry their exam")
+    func unknownKind() async throws {
+        let harness = try Harness(responses: [.json(status: 200, fixture: "notifications-unknown-kind")])
+        await harness.store.load()
+        #expect(harness.store.loadState == .loaded)
+        #expect(harness.store.items.map(\.id) == [905, 904, 903])
+        #expect(harness.store.items.map(\.kind) == [.examSlotOpen, nil, .examReminder])
+        let unknown = harness.store.items[1]
+        #expect(unknown.unknownKind == "weekly_report" && unknown.title == "Your week" && unknown.status == .sent)
+        #expect(PushRoute(unknown) == nil)
+        #expect(harness.store.items.map(\.examID) == [7301, nil, 7301])
+        #expect(PushRoute(harness.store.items[0]) == .exam(id: 7301))
+        #expect(!harness.store.hasMore)
     }
 
     @Test("the first page is read with the default page size from offset 0, and the next by next_offset")

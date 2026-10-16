@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "id": 905,
+      "kind": "exam_slot_open",
+      "title": "Open slot during your exam",
+      "body": "You have a slot open during Exam Rank 02 at tomorrow 15:00 (15 min from 16:00). Close it now, or you will have to cancel the evaluation.",
+      "data": {"exam_id": 7301, "window_begin": "2026-10-08T07:00:00Z", "window_end": "2026-10-08T07:15:00Z"},
+      "status": "sent",
+      "scheduled_for": "2026-10-07T07:00:00Z",
+      "sent_at": "2026-10-07T07:00:02Z",
+      "created_at": "2026-10-07T07:00:00Z"
+    },
+    {
+      "id": 904,
+      "kind": "weekly_report",
+      "title": "Your week",
+      "body": "3 evaluations, 2 open slots.",
+      "data": {"week": "2026-10-05"},
+      "status": "sent",
+      "scheduled_for": "2026-10-07T06:30:00Z",
+      "sent_at": "2026-10-07T06:30:01Z",
+      "created_at": "2026-10-07T06:30:00Z"
+    },
+    {
+      "id": 903,
+      "kind": "exam_reminder",
+      "title": "Exam in 1 day",
+      "body": "Tomorrow 15:00 · Exam Rank 02 · Cluster 3",
+      "data": {"exam_id": 7301},
+      "status": "pending",
+      "scheduled_for": "2026-10-07T06:00:00Z",
+      "sent_at": null,
+      "created_at": "2026-10-06T06:00:00Z"
+    }
+  ],
+  "next_offset": null
+}

@@ -15,12 +15,13 @@ struct SampleNotificationsTests {
     /// Wednesday 2026-10-07 12:00 KST.
     nonisolated static let now = SampleAgendaTests.at(7, 12)
     nonisolated static let ids = SampleNotifications.EvaluationIDs(cached: 101, fetched: 202)
+    nonisolated static let examID: Int64 = 303
 
     // MARK: - Notifications
 
     @Test("forty-five notifications, newest first, every kind and status, ids counting down")
     func notifications() {
-        let all = SampleNotifications.notifications(now: Self.now, evaluationIDs: Self.ids)
+        let all = SampleNotifications.notifications(now: Self.now, evaluationIDs: Self.ids, examID: Self.examID)
         #expect(all.count == SampleNotifications.count)
         #expect(all.map(\.id) == (0..<45).map { 9000 - Int64($0) })
         #expect(zip(all, all.dropFirst()).allSatisfy { $0.scheduled_for > $1.scheduled_for })
@@ -36,37 +37,53 @@ struct SampleNotificationsTests {
     @Test(
         "the evaluation ids alternate between one in the loaded agenda and one to fetch; other kinds carry their own data"
     )
-    func data() {
-        let items = SampleNotifications.notifications(now: Self.now, evaluationIDs: Self.ids).map(NotificationItem.init)
+    func data() throws {
+        let items = SampleNotifications.notifications(now: Self.now, evaluationIDs: Self.ids, examID: Self.examID)
+            .map(NotificationItem.init)
         let evaluationKinds: Set<NotificationItem.Kind> = [
             .evaluationReminder, .evaluationCreated, .conflict, .evaluationRescheduled, .evaluationCancelled,
         ]
+        let examKinds: Set<NotificationItem.Kind> = [.examReminder, .examConflict, .examSlotOpen]
+        let cycle = SampleNotifications.kinds.count
         for (index, item) in items.enumerated() {
-            if evaluationKinds.contains(item.kind) {
-                let expected = (index / 8).isMultiple(of: 2) ? Self.ids.cached : Self.ids.fetched
+            let kind = try #require(item.kind)
+            if evaluationKinds.contains(kind) {
+                let expected = (index / cycle).isMultiple(of: 2) ? Self.ids.cached : Self.ids.fetched
                 #expect(item.evaluationID == expected, "item \(index)")
             } else {
                 #expect(item.evaluationID == nil, "item \(index)")
             }
-            #expect((item.slotWindowBegin != nil) == (item.kind == .slotReminder), "item \(index)")
-            #expect((item.slotWindowEnd != nil) == (item.kind == .slotReminder), "item \(index)")
+            #expect((item.examID == Self.examID) == examKinds.contains(kind), "item \(index)")
+            let hasWindow = kind == .slotReminder || kind == .examSlotOpen
+            #expect((item.slotWindowBegin != nil) == hasWindow, "item \(index)")
+            #expect((item.slotWindowEnd != nil) == hasWindow, "item \(index)")
         }
-        #expect(items[0].evaluationID == Self.ids.cached && items[8].evaluationID == Self.ids.fetched)
+        #expect(items[0].evaluationID == Self.ids.cached && items[cycle].evaluationID == Self.ids.fetched)
+        #expect(PushRoute(items[10]) == .exam(id: Self.examID), "an exam_slot_open row opens its exam")
     }
 
     @Test("pages: the default 30 then 15, next_offset until the end, the limit clamped to the server's bounds")
     func pages() {
-        let first = SampleNotifications.page(now: Self.now, limit: nil, offset: nil, evaluationIDs: Self.ids)
+        let first = SampleNotifications.page(
+            now: Self.now, limit: nil, offset: nil, evaluationIDs: Self.ids, examID: Self.examID)
         #expect(first.items.count == 30 && first.next_offset == 30)
-        let second = SampleNotifications.page(now: Self.now, limit: 30, offset: 30, evaluationIDs: Self.ids)
+        let second = SampleNotifications.page(
+            now: Self.now, limit: 30, offset: 30, evaluationIDs: Self.ids, examID: Self.examID)
         #expect(second.items.count == 15 && second.next_offset == nil)
         #expect(first.items.last?.id == 8971 && second.items.first?.id == 8970, "no gap, no overlap")
-        let small = SampleNotifications.page(now: Self.now, limit: 10, offset: 40, evaluationIDs: Self.ids)
+        let small = SampleNotifications.page(
+            now: Self.now, limit: 10, offset: 40, evaluationIDs: Self.ids, examID: Self.examID)
         #expect(small.items.count == 5 && small.next_offset == nil)
         #expect(
-            SampleNotifications.page(now: Self.now, limit: 500, offset: 0, evaluationIDs: Self.ids).items.count == 45)
-        #expect(SampleNotifications.page(now: Self.now, limit: 0, offset: 0, evaluationIDs: Self.ids).items.count == 1)
-        #expect(SampleNotifications.page(now: Self.now, limit: 30, offset: 100, evaluationIDs: Self.ids).items.isEmpty)
+            SampleNotifications.page(now: Self.now, limit: 500, offset: 0, evaluationIDs: Self.ids, examID: Self.examID)
+                .items.count == 45)
+        #expect(
+            SampleNotifications.page(now: Self.now, limit: 0, offset: 0, evaluationIDs: Self.ids, examID: Self.examID)
+                .items.count == 1)
+        #expect(
+            SampleNotifications.page(
+                now: Self.now, limit: 30, offset: 100, evaluationIDs: Self.ids, examID: Self.examID
+            ).items.isEmpty)
     }
 
     // MARK: - Settings

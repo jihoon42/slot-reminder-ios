@@ -1,0 +1,18 @@
+{
+  "month": "2026-10",
+  "time_zone": "Asia/Seoul",
+  "enabled": true,
+  "as_of": "2026-10-07T02:40:00Z",
+  "days": [
+    {"date": "2026-10-01", "seconds": 21600, "counted_seconds": 21600},
+    {"date": "2026-10-02", "seconds": 25200, "counted_seconds": 25200},
+    {"date": "2026-10-03", "seconds": 10800, "counted_seconds": 10800},
+    {"date": "2026-10-05", "seconds": 48600, "counted_seconds": 43200},
+    {"date": "2026-10-06", "seconds": 25200, "counted_seconds": 25200},
+    {"date": "2026-10-07", "seconds": 9000, "counted_seconds": 9000}
+  ],
+  "total_seconds": 140400,
+  "counted_seconds": 135000,
+  "baseline_hours": [40, 80],
+  "daily_cap_hours": 12
+}

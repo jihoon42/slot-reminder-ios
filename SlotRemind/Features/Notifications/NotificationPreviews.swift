@@ -8,7 +8,7 @@
         static let now = SampleAgenda.previewNow(in: .current)
 
         static var items: [NotificationItem] {
-            SampleNotifications.notifications(now: now, evaluationIDs: .init(cached: 1, fetched: 2))
+            SampleNotifications.notifications(now: now, evaluationIDs: .init(cached: 1, fetched: 2), examID: 3)
                 .map(NotificationItem.init)
         }
 

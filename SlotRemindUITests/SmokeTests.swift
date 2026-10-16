@@ -1,7 +1,8 @@
 import XCTest
 
 /// The one UI smoke test (docs/app-ios.md §9). Under `-uiTesting` the app talks to `UITestTransport`, so
-/// the reviewer login succeeds with any code: login screen → demo login → the four tabs → the week grid shows the
+/// the reviewer login succeeds with any code: login screen → demo login → the five tabs → the Home tab shows this
+/// month's logtime with a baseline row and the exams, an exam row opens its sheet (1.1) → the week grid shows the
 /// fake server's blocks, a block opens its detail sheet, the grid moves between weeks → the Upcoming list shows its
 /// open slot → the Timetable tab lists the sample set, a class is added to it and the grid shows the class → a long
 /// press on an empty spot of the grid adds an event, the grid shows it and its Upcoming row opens the detail sheet
@@ -10,10 +11,10 @@ import XCTest
 /// the demo account too and the About section links to the privacy policy and support pages → log out. Then the
 /// app is started as a tapped
 /// notification would start it (`-uiTestOpenPush`): an evaluation reminder opens the evaluation's sheet, a slot
-/// reminder the window's.
+/// reminder the window's, an exam reminder the exam's on the Home tab.
 final class SmokeTests: XCTestCase {
     @MainActor
-    func testReviewerLoginShowsTheFourTabsAndLogsOut() {
+    func testReviewerLoginShowsTheFiveTabsAndLogsOut() {
         let app = XCUIApplication()
         // Labels are looked up in English regardless of the simulator's language. The one-time offer to turn
         // notifications on is asked for: it comes up once the first agenda is in and is answered "Not now".
@@ -32,7 +33,7 @@ final class SmokeTests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "tab bar did not appear after the reviewer login")
-        for title in ["Week", "Upcoming", "Timetable", "Settings"] {
+        for title in ["Home", "Week", "Upcoming", "Timetable", "Settings"] {
             XCTAssertTrue(tabBar.buttons[title].exists, "missing tab: \(title)")
         }
 
@@ -44,8 +45,39 @@ final class SmokeTests: XCTestCase {
         notNow.tap()
         XCTAssertTrue(notNow.waitForNonExistence(timeout: 5), "Not now did not close the permission sheet")
 
-        // The Week tab is the first one. The fake server hangs its week on the hour the grid opens at, so the
-        // blocks are on screen whatever the time of day.
+        // The Home tab is the first one (1.1): this month's logtime — the counted time, a row per baseline — and
+        // the exams, whose first row is the next Friday's exam of the fake server; it opens the exam's sheet with
+        // the Friday class it overlaps and the slot left open during it.
+        let logtime = app.descendants(matching: .any)["home.logtime"]
+        XCTAssertTrue(logtime.waitForExistence(timeout: 10), "the Home tab does not show the logtime")
+        XCTAssertTrue(logtime.label.contains("hr") || logtime.label.contains("min"), logtime.label)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["home.baseline.40"].waitForExistence(timeout: 5),
+            "the Home tab has no row for the 40-hour baseline")
+        XCTAssertTrue(app.descendants(matching: .any)["home.baseline.80"].exists, "no row for the 80-hour baseline")
+        let examRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'home.exam.'")).firstMatch
+        XCTAssertTrue(examRow.waitForExistence(timeout: 10), "the Home tab lists no exam")
+        XCTAssertTrue(examRow.label.contains("Exam Rank 02"), examRow.label)
+        examRow.tap()
+        let examSummary = app.descendants(matching: .any)["exam.summary"]
+        XCTAssertTrue(examSummary.waitForExistence(timeout: 5), "the exam row did not open the exam sheet")
+        for part in ["Exam Rank 02", "1 conflict"] {
+            XCTAssertTrue(examSummary.label.contains(part), "the exam summary lacks \(part): \(examSummary.label)")
+        }
+        // The window's row, by identifier: a section header's label is its drawn text, uppercase on iOS 18 and
+        // as written on iOS 26.
+        let openSlot = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'exam.openSlot.'")).firstMatch
+        XCTAssertTrue(
+            openSlot.waitForExistence(timeout: 5), "the exam sheet does not list the slot left open during the exam")
+        XCTAssertTrue(openSlot.label.contains("15 min"), openSlot.label)
+        attachScreenshot(named: "detail-exam", whenStill: examSummary)
+        app.buttons["exam.done"].tap()
+        XCTAssertTrue(examSummary.waitForNonExistence(timeout: 5), "Done did not close the exam sheet")
+
+        // The Week tab. The fake server hangs its week on the hour the grid opens at, so the blocks are on screen
+        // whatever the time of day.
+        tabBar.buttons["Week"].tap()
         let blocks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week.block.'"))
         let evaluation = blocks.matching(NSPredicate(format: "label CONTAINS 'Philosophers'")).firstMatch
         XCTAssertTrue(evaluation.waitForExistence(timeout: 10), "the week grid does not show the evaluation block")
@@ -112,14 +144,15 @@ final class SmokeTests: XCTestCase {
         XCTAssertFalse(summary.exists, "a tap on an empty spot opened a detail sheet")
 
         tabBar.buttons["Upcoming"].tap()
-        XCTAssertTrue(
-            app.staticTexts["Open slot"].firstMatch.waitForExistence(timeout: 10),
-            "the Upcoming list does not show the slot window")
-        // The list is lazy and the next Philosophers evaluation can be a week away: scroll to it.
+        // The list is lazy and the rows sit where the week puts them: next Tuesday's slot window can be below the
+        // fold (a Friday evening on an SE fills the first screen with the weekend) and the next Philosophers
+        // evaluation a week away — scroll to each.
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 10), "the Upcoming list stayed empty")
+        let slotRow = app.staticTexts["Open slot"].firstMatch
+        scroll(app, toRow: slotRow)
+        XCTAssertTrue(slotRow.exists, "the Upcoming list does not show the slot window")
         let evaluationRow = app.staticTexts["Philosophers"].firstMatch
-        for _ in 0..<8 where !evaluationRow.exists {
-            app.swipeUp()
-        }
+        scroll(app, toRow: evaluationRow)
         XCTAssertTrue(evaluationRow.exists, "the Upcoming list does not show the evaluation")
 
         // The Timetable tab: the sample set, then a class added to it — on Saturday, where the sample has no class
@@ -288,6 +321,16 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "Done did not close the detail sheet")
         XCTAssertTrue(
             app.navigationBars[thisWeek].waitForNonExistence(timeout: 5), "the grid did not move to the window's week")
+
+        // An exam reminder (1.1) opens the exam's sheet on the Home tab: next week's Friday exam, always ahead.
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-uiTestSignedIn", "-uiTestOpenPush", "exam_reminder"] + languageArguments
+        app.launch()
+        XCTAssertTrue(examSummary.waitForExistence(timeout: 20), "the exam reminder did not open the exam sheet")
+        XCTAssertTrue(examSummary.label.contains("Exam Rank 02"), examSummary.label)
+        app.buttons["exam.done"].tap()
+        XCTAssertTrue(examSummary.waitForNonExistence(timeout: 5), "Done did not close the exam sheet")
+        XCTAssertTrue(tabBar.buttons["Home"].isSelected, "the exam reminder did not bring the Home tab up")
     }
 
     /// Drags the grid until `block` sits well inside the part of it that is in view — under the header and clear
@@ -304,6 +347,17 @@ final class SmokeTests: XCTestCase {
             let to = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.65 : 0.35))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
             usleep(300_000)
+        }
+    }
+
+    /// Swipes the list down, then back up, until `row` is on screen — the rows are lazy.
+    @MainActor
+    private func scroll(_ app: XCUIApplication, toRow row: XCUIElement) {
+        for _ in 0..<8 where !row.exists {
+            app.swipeUp()
+        }
+        for _ in 0..<12 where !row.exists {
+            app.swipeDown()
         }
     }
 

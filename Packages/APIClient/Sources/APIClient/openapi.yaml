@@ -37,6 +37,10 @@ tags:
     description: ICS calendar feeds
   - name: sync
     description: State of the 42 mirror sync
+  - name: logtime
+    description: Daily logtime totals mirrored from the intra (home tab "study time this month")
+  - name: exams
+    description: Exam sessions the user is registered for, mirrored from the intra
   - name: system
     description: Health
 
@@ -239,7 +243,10 @@ paths:
       tags: [me]
       operationId: deleteMe
       summary: Delete the account and everything it owns
-      description: Cascades through every user-owned table; shared 42 mirror rows are kept.
+      description: >-
+        Cascades through every user-owned table; shared 42 mirror rows are kept.
+        On the demo account nothing is deleted — its data is re-seeded (what `seed-demo` does)
+        and the calling session is revoked, so later reviews still work.
       responses:
         "204": { description: Account deleted }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -367,6 +374,78 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  # ---------------------------------------------------------------- logtime
+  /me/logtime:
+    get:
+      tags: [logtime]
+      operationId: getLogtime
+      summary: Daily logtime totals of one month, as mirrored from the intra
+      description: |
+        The time the user was logged in at a campus computer, as the intra records it, summed per calendar
+        day of the campus time zone (the days of the intra's own logtime calendar). The worker refreshes the
+        current month about once an hour, and about every 15 minutes while the app keeps asking for syncs
+        (`POST /me/sync`); past months keep the totals they had when that month ended. Only the daily totals
+        are stored: not the seat and not when each session began or ended.
+
+        `as_of` is the instant the totals count up to (a session still open is counted up to it); null until
+        the first read. `enabled` is decided per account: the review (demo) account always (its month is seeded),
+        accounts the server lists as pilots, and everyone once the server's switch is on (`LOGTIME_ENABLED`);
+        for anyone else it is false, `days` is empty, `total_seconds` 0 and `as_of` null, and the app should not
+        show the feature. `baseline_hours` are the campus's monthly reference marks, ascending (Gyeongsan: 40 and
+        80), from a per-campus server setting; empty for a campus without one, since the marks differ by campus.
+
+        `daily_cap_hours` is the most of one day the campus counts (Gyeongsan's support grant counts a day up to
+        12 hours), from a per-campus server setting; null for a campus without one. `seconds` and `total_seconds`
+        are the intra's totals as they are, never cut; `counted_seconds` (per day and for the month) cuts each day
+        at the cap, and equals the uncut value when there is none. The app shows both: "12.9 h logged, 12 h counted".
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: Calendar month `YYYY-MM` in the campus time zone; the current month there when omitted
+          schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: "2026-10" }
+      responses:
+        "200":
+          description: The month
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogtimeMonth" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- exams
+  /me/exams:
+    get:
+      tags: [exams]
+      operationId: listExams
+      summary: Exams the user is registered for, in a time range (mirrored from the intra)
+      description: |
+        The exam sessions the user signed up for on the intra, as the worker mirrors them (name, time, place and
+        campus; nothing else of the intra's exam object is kept), overlapping `[from, to)` and sorted by start.
+        Each carries the classes and personal events it overlaps (`conflicts`, the agenda's rule) and the open
+        slot windows the user has during it (`open_slot_windows`): a slot left open during one's own exam gets
+        booked and the evaluation then has to be cancelled.
+
+        Exams are not part of `GET /me/agenda`: the 1.0 app decodes agenda items with a closed discriminator
+        and would fail on a kind it does not know.
+
+        `enabled` is decided per account, like the logtime mirror: the review (demo) account always (its exam is
+        seeded), accounts the server lists as pilots, and everyone once the server's switch is on
+        (`EXAMS_ENABLED`); for anyone else it is false, `items` is empty and `as_of` null, and the app should not
+        show the feature. `as_of` is when the registrations were last read from the intra (about every six
+        hours, and about every 15 minutes while the app keeps asking for syncs); null until the first read.
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Exams
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExamList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   # ---------------------------------------------------------------- timetables
   /me/timetables:
@@ -999,6 +1078,95 @@ components:
           type: boolean
           description: True when this call moved the sync forward (POST only; always false on GET)
 
+    LogtimeMonth:
+      type: object
+      required: [month, time_zone, enabled, as_of, days, total_seconds, counted_seconds, baseline_hours, daily_cap_hours]
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: "2026-10" }
+        time_zone:
+          type: string
+          description: IANA zone the days are cut in (the campus's; the user's own `timezone` when the campus is unknown)
+        enabled:
+          type: boolean
+          description: Whether the mirror is on for this account (review account, pilot, or everyone once switched on); the other fields are empty when false
+        as_of:
+          type: string
+          format: date-time
+          nullable: true
+          description: The instant the totals count up to; null until the first read
+        days:
+          type: array
+          description: Days with a total, ascending; days without one are left out (0)
+          items: { $ref: "#/components/schemas/LogtimeDay" }
+        total_seconds: { type: integer, description: "Sum of `days[].seconds`: the intra's totals, not cut at the cap" }
+        counted_seconds:
+          type: integer
+          description: "Sum of `days[].counted_seconds`: each day cut at `daily_cap_hours`; equal to `total_seconds` when there is no cap"
+        baseline_hours:
+          type: array
+          description: The campus's monthly reference marks in hours, ascending (per-campus server setting); empty for a campus without one
+          items: { type: integer }
+        daily_cap_hours:
+          type: integer
+          nullable: true
+          description: The most of one day the campus counts, in hours (per-campus server setting); null for a campus without a cap
+
+    LogtimeDay:
+      type: object
+      required: [date, seconds, counted_seconds]
+      properties:
+        date: { type: string, format: date, description: Calendar day in `time_zone` }
+        seconds: { type: integer, description: "Logged-in time that day in seconds, as the intra has it (not cut at the cap)" }
+        counted_seconds:
+          type: integer
+          description: "`seconds` cut at `daily_cap_hours`; equal to `seconds` when there is no cap"
+
+    ExamList:
+      type: object
+      required: [enabled, as_of, items]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the exam mirror is on for this account (review account, pilot, or everyone once switched on); items is empty and as_of null when false
+        as_of:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the registrations were last read from the intra; null until the first read
+        items:
+          type: array
+          description: Registered exams overlapping the range, by start time
+          items: { $ref: "#/components/schemas/Exam" }
+
+    Exam:
+      type: object
+      description: One exam session the user is registered for, as mirrored from the intra
+      required: [id, name, begin_at, end_at, conflicts, open_slot_windows]
+      properties:
+        id: { type: integer, format: int64, description: 42 exam id }
+        name: { type: string, example: EXAM }
+        begin_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        location: { type: string, nullable: true, description: "The intra's location string, e.g. cluster3" }
+        campus_id: { type: integer, nullable: true, description: 42 campus id of the session }
+        conflicts:
+          type: array
+          description: Classes and personal events overlapping the exam (the agenda's rule; all-day events never conflict)
+          items: { $ref: "#/components/schemas/ConflictRef" }
+        open_slot_windows:
+          type: array
+          description: The user's open (unbooked) slot windows overlapping the exam, earliest first
+          items: { $ref: "#/components/schemas/ExamSlotWindow" }
+
+    ExamSlotWindow:
+      type: object
+      description: A run of free 15-minute chunks the user has open during an exam
+      required: [begin_at, end_at, chunk_count]
+      properties:
+        begin_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        chunk_count: { type: integer }
+
     Timetable:
       type: object
       required: [id, name, valid_from, valid_to, items, created_at, updated_at]
@@ -1101,7 +1269,13 @@ components:
         id: { type: integer, format: int64 }
         kind:
           type: string
-          enum: [eval_created, eval_cancelled, eval_rescheduled, eval_reminder, slot_reminder, conflict, daily_digest, intra_token_invalid]
+          description: |
+            `exam_reminder`, `exam_conflict` and `exam_slot_open` (2026-10-14) are planned only for accounts whose
+            recent devices (seen within 14 days, not invalidated) all run app 1.1.0 or later: the 1.0 app decodes
+            this history with a closed enum. Their `data` carries `exam_id`, and `exam_slot_open` also
+            `window_begin`/`window_end`.
+          enum: [eval_created, eval_cancelled, eval_rescheduled, eval_reminder, slot_reminder, conflict, daily_digest, intra_token_invalid,
+                 exam_reminder, exam_conflict, exam_slot_open]
         title: { type: string }
         body: { type: string }
         data:
