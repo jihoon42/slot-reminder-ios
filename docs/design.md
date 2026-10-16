@@ -37,6 +37,7 @@
 | 주간 격자 | 커스텀 | Preview, 라이트·다크, 상태별(§6) | 앱의 정체성. 3b에서 §4·§5대로 구현됨. 그 위의 상태 줄·배너는 시스템 조각만(글자·SF Symbol·bordered 버튼·시스템 보조 배경) |
 | 평가·슬롯 창 상세 시트 | 반커스텀 | Preview | 상단 요약(시각·프로젝트·역할·충돌)만 커스텀, 아래는 `List` |
 | 다가오는 | 시스템 `List` | 시스템 그대로 | 날짜 섹션 + 행 |
+| 홈(1.1) | 시스템 `List` | 시스템 그대로 | **2026-10-16 결정**: 절 둘 — 로그타임·시험 — 과 빈 상태 한 줄. 로그타임 첫 행은 달 이름(`subheadline` secondary) · 인정 시간(`title2` semibold) · 접속 시간(`subheadline` secondary, 상한에 잘린 날이 있을 때) · 갱신 시각(`footnote` secondary); 기준치는 행마다 시스템 `ProgressView`(라벨 왼쪽 기준치, 오른쪽 남은 시간, 도달하면 "Reached" + `checkmark`), footer에 상한·필요량 문장; 마지막 행 `NavigationLink` "Daily totals". 시험 행은 다가오는 행과 같은 꼴(종류 심볼 `AccentColor` + `body` + `subheadline`)에 오른쪽 배지 둘(충돌 `exclamationmark.triangle`, 시험 중 열린 슬롯 `clock.badge.exclamationmark`, 둘 다 `ConflictBadge`); 시험 상세 시트는 상세 시트와 같은 반커스텀(요약 + `List`). 게이지·카드·그래프는 그리지 않는다(§1-2) |
 | 시간표 목록·수업 편집·일정 편집 | 시스템 `Form`/`List` | 시스템 그대로 | 4a 결정(2026-10-07): 칸 하나 = 폼의 두 행 — [요일 `Menu`(닫히면 약자, 열면 `Calendar`의 전체 이름) \| 시작 – 끝] + 장소 `TextField`, 두 행 사이 구분선 숨김, 어느 행이든 스와이프로 삭제. 시작·끝은 `UIDatePicker(.time, .compact, minuteInterval 15)`를 그대로 감싼 `QuarterHourPicker`(UIKit 예외, app-ios.md §2). 색은 두 줄(기본 + 팔레트 4 / 팔레트 4), 원 28pt에 탭 44×44pt(§4.3), 선택은 `checkmark`. 오류는 해당 필드·칸 아래 `footnote`의 시스템 `red` 한 줄, 필드에 없는 것은 폼 맨 위 섹션. **일정 편집(4b, 2026-10-07)**: 섹션 넷 — 제목·장소 / 종일 `Toggle`·시작·끝(시스템 `DatePicker`: 종일이면 `.date`, 아니면 `[.date, .hourAndMinute]`, 15분 제한 없음) / 메모 / 색(같은 `ColorChoiceGrid`, 기본 원은 `BlockEvent` 채움 — 일정의 기본 모양이 그 색 테두리라서) — 고치기면 맨 아래 "일정 삭제". 길게 누르기 다이얼로그는 시스템 `confirmationDialog`를 자리 표시 블록에 붙인다(iOS 26 이상은 블록에 붙은 팝오버, 그 전은 액션 시트) |
 | 설정·피드·알림 이력 | 시스템 `Form`/`List` | 시스템 그대로 | **5단계 결정(2026-10-07)**: 설정은 `Form` 절 아홉 개(리마인더 둘은 요약 값이 붙은 `NavigationLink` → 체크 표시 다중 선택 `List` + "직접 입력" 분 필드 / 알림 종류 `Toggle` 셋 / 일일 요약·조용한 시간은 `Toggle` + 4a의 `QuarterHourPicker` / 알림 언어·시간대·피드·계정·정보 — 정보 절의 개인정보 처리방침·지원은 시스템 `Link` 행, 2026-10-11). 바뀐 값은 그 자리에서 저장되고 실패는 그 절의 footer에 시스템 `red` 한 줄(`IssueLine`). 피드 목록은 `List` 행(포함 항목 `body` / 만든 날 · 마지막 읽음 `subheadline`), 만들기 시트는 토글 4개 → 같은 시트가 URL 화면으로 바뀜(URL은 `footnote` + `textSelection`, "URL 복사"·"캘린더에 구독" 두 버튼, 닫기는 확인 창). 알림 이력은 날짜 섹션 `List`, 행 = 종류 심볼(§4.4) + 제목 `body`(오른쪽에 시각 `subheadline`) + 본문 `subheadline` 2줄 + sent가 아닌 상태 `footnote`(실패만 `red`) |
 | 위젯(소·중, 잠금 화면 직사각·인라인) | 커스텀 | Preview(WidgetKit 실제 크기) | roadmap §2에서 v1 편입 제안 |
@@ -98,11 +99,12 @@
 
 | 자리 | 심볼 |
 |---|---|
-| 탭: 주간 / 다가오는 / 시간표 / 설정 | `calendar` / `list.bullet` / `tablecells` / `gearshape` |
-| 종류: 평가 / 슬롯 창 / 수업 / 일정 | `person.2` / `clock` / `book` / `calendar.badge.clock` |
+| 탭: 홈(1.1) / 주간 / 다가오는 / 시간표 / 설정 | `house` / `calendar` / `list.bullet` / `tablecells` / `gearshape` |
+| 종류: 평가 / 슬롯 창 / 수업 / 일정 / 시험(1.1) | `person.2` / `clock` / `book` / `calendar.badge.clock` / `pencil.and.list.clipboard`(42 항목이라 `AccentColor`) |
 | 충돌 / 동기화 일시정지 / 오프라인 / 시간대 불일치 | `exclamationmark.triangle` / `pause.circle` / `wifi.slash` / `globe` |
 | 알림 이력(주간 툴바 오른쪽, "오늘" 옆) / 빈 이력 | `bell` / `bell.slash` |
-| 알림 종류(이력 행, 8종): 새 예약 / 취소 / 시각 변경 / 평가 리마인더 / 슬롯 리마인더 / 충돌 / 일일 요약 / 42 로그인 만료 | `calendar.badge.plus` / `calendar.badge.minus` / `clock.arrow.2.circlepath` / `person.2`(평가와 같음) / `clock`(슬롯 창과 같음) / `exclamationmark.triangle`(`ConflictBadge` 색) / `sun.horizon` / `pause.circle`(일시정지 배너와 같음) |
+| 알림 종류(이력 행, 11종): 새 예약 / 취소 / 시각 변경 / 평가 리마인더 / 슬롯 리마인더 / 충돌 / 일일 요약 / 42 로그인 만료 / 시험 리마인더(1.1) / 시험 충돌(1.1) / 시험 중 열린 슬롯(1.1) / 모르는 종류(1.1) | `calendar.badge.plus` / `calendar.badge.minus` / `clock.arrow.2.circlepath` / `person.2`(평가와 같음) / `clock`(슬롯 창과 같음) / `exclamationmark.triangle`(`ConflictBadge` 색) / `sun.horizon` / `pause.circle`(일시정지 배너와 같음) / `pencil.and.list.clipboard`(시험과 같음 — 리마인더는 그 대상의 심볼) / `exclamationmark.triangle`(`ConflictBadge` 색, 충돌과 같음) / `clock.badge.exclamationmark`(`ConflictBadge` 색: 예약되면 평가를 취소해야 하는 위험이라 충돌과 같은 색) / `bell`(secondary; 이 앱보다 새 서버가 보낸 종류) |
+| 홈(1.1): 시험 행·시트의 열린 슬롯 배지 / 로그타임 기준치 도달 / 빈 홈(둘 다 꺼진 계정) | `clock.badge.exclamationmark`(`ConflictBadge`) / `checkmark`(`AccentColor`) / `house` |
 | 피드(설정 행·빈 상태·"캘린더에 구독") / URL 복사 / 복사됨 / 폐기(스와이프) / 포함 항목·고른 리드 | `calendar.badge.plus` / `doc.on.doc` / `checkmark` / `trash` / `checkmark`(`AccentColor`) |
 | 인트라 열기 | `arrow.up.right.square` |
 | 주 이동(주간 툴바) | `chevron.left` / `chevron.right` |
@@ -140,7 +142,8 @@
 | 설정 · 알림 권한(6단계) | 허용("이 iPhone에서: 허용됨") / 거부("끔" + "설정에서 켜기" + 각주) / 미정("알림 켜기") |
 | 알림 권한 시트(6단계) | 라이트 / 다크 |
 | 피드(5단계) | 목록 / 비어 있음 / 로드 중 / 로드 실패 / 만들기 시트 / 503(이 서버는 피드 없음) / URL 시트 / URL 복사됨 / 상세 |
-| 알림 이력(5단계) | 목록(날짜 섹션, 상태 문구) / 비어 있음 / 로드 중 / 로드 실패 / 더 불러오는 중 / 다음 페이지 실패 |
+| 알림 이력(5단계) | 목록(날짜 섹션, 상태 문구) / 비어 있음 / 로드 중 / 로드 실패 / 더 불러오는 중 / 다음 페이지 실패 / 모르는 종류 행(1.1) |
+| 홈(1.1) | 로드됨(로그타임 + 시험) / 첫 로드 중 / 첫 로드 실패 / 목록 위 새로고침 실패 / 둘 다 꺼진 계정 / 로그타임: 상한에 잘린 날 있음 · 기준치 하나 도달 · 기준치·상한 없는 캠퍼스 · 아직 못 읽음 / 시험: 없음 · 충돌과 열린 슬롯 · 아직 못 읽음 / 날짜별 화면 / 시험 상세 시트(충돌·열린 슬롯 / 없음) — 각각 라이트·다크 |
 | 로그인 | 기본 / 오류 문구(거부·인트라 장애) |
 | 알림 | 평가 리마인더 / 새 예약 / 취소 / 충돌 — 각각 문구와 액션 이름 |
 
