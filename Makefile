@@ -12,7 +12,7 @@ DESTINATION ?= platform=iOS Simulator,name=iPhone 16
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' \
 	-derivedDataPath $(DERIVED) -skipPackagePluginValidation -quiet
 
-LINT_PATHS := SlotRemind SlotRemindTests SlotRemindUITests $(PACKAGE)/Package.swift $(PACKAGE)/Sources $(PACKAGE)/Tests
+LINT_PATHS := SlotRemind SlotRemindWidget SlotRemindTests SlotRemindUITests $(PACKAGE)/Package.swift $(PACKAGE)/Sources $(PACKAGE)/Tests
 
 .PHONY: spec generate build test lint format clean
 
@@ -36,12 +36,13 @@ test: $(PROJECT)/project.pbxproj
 	rm -rf $(RESULTS)
 	$(XCODEBUILD) -configuration Debug -resultBundlePath $(RESULTS) test
 
-## lint: swift-format in lint mode plus the design rules a grep can check (docs/design.md §8.2) and the main-actor rule for
-## system delegates (docs/app-ios.md §5.3); findings fail
-## the build. `make format` rewrites in place
+## lint: swift-format in lint mode plus the design rules a grep can check (docs/design.md §8.2) — in the app and in the
+## widget — and the main-actor rule for system delegates (docs/app-ios.md §5.3); findings fail the build. `make format`
+## rewrites in place
 lint:
 	swift format lint --strict --recursive $(LINT_PATHS)
 	scripts/check-design.sh
+	scripts/check-design.sh SlotRemindWidget
 	scripts/check-isolation.sh
 
 format:

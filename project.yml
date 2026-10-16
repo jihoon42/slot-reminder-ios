@@ -45,12 +45,18 @@ targets:
           - Info.plist
     dependencies:
       - package: APIClient
+      # The home-screen widget, embedded in the app (docs/app-ios.md §4 "위젯").
+      - target: SlotRemindWidget
     # Generated next to Info.plist and not committed (.gitignore). `development` is the sandbox gateway of a Debug
-    # build; archiving for TestFlight or the App Store signs it as `production` (docs/app-ios.md §5.3).
+    # build; archiving for TestFlight or the App Store signs it as `production` (docs/app-ios.md §5.3). The app group
+    # is where the app leaves the widget's snapshot (docs/app-ios.md §4 "위젯"); before a device build it has to be
+    # turned on for both targets in Xcode's Signing & Capabilities (README "실기기").
     entitlements:
       path: SlotRemind/SlotRemind.entitlements
       properties:
         aps-environment: development
+        com.apple.security.application-groups:
+          - group.com.slotremind.app
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.slotremind.app
@@ -78,6 +84,43 @@ targets:
             CFBundleURLName: com.slotremind.app
             CFBundleURLSchemes:
               - slotreminder
+
+  # The small home-screen widget (docs/app-ios.md §4 "위젯"). It compiles the pieces it draws from together with the
+  # app — the snapshot and its store, the timeline rules, the time rules, the tokens and the colour sets — and never
+  # sees the API client. Info.plist and the entitlements file are generated, like the app's.
+  SlotRemindWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SlotRemindWidget
+        excludes:
+          - Info.plist
+      - path: SlotRemind/Widget
+      - path: SlotRemind/Model/TimeRules.swift
+      - path: SlotRemind/Resources/DesignTokens.swift
+      - path: SlotRemind/Resources/Colors.xcassets
+    entitlements:
+      path: SlotRemindWidget/SlotRemindWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.slotremind.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slotremind.app.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # An extension lives inside the app: an archive must not also install it on its own.
+        SKIP_INSTALL: YES
+    info:
+      path: SlotRemindWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Telecadeta
+        # The same version and build as the app: App Store Connect refuses an extension that differs.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
   SlotRemindTests:
     type: bundle.unit-test
