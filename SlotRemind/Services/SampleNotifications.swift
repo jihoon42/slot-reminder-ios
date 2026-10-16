@@ -4,8 +4,9 @@
     import OpenAPIRuntime
 
     /// The notification history behind `-uiTesting`, the previews and the tests (docs/app-ios.md §9): forty-five
-    /// notifications of every kind and status, newest first, hung on the moment the server was started so that the
-    /// pages stay put. The texts are what the server would have rendered in English; the ids count down.
+    /// notifications of every kind and status — the three exam kinds of 1.1 among them — newest first, hung on the
+    /// moment the server was started so that the pages stay put. The texts are what the server would have rendered
+    /// in English; the ids count down.
     enum SampleNotifications {
         typealias Notification = Components.Schemas.Notification
 
@@ -26,28 +27,32 @@
         /// The kinds in the order they repeat.
         static let kinds: [Notification.kindPayload] = [
             .eval_reminder, .slot_reminder, .eval_created, .conflict, .eval_rescheduled, .daily_digest,
-            .eval_cancelled, .intra_token_invalid,
+            .eval_cancelled, .intra_token_invalid, .exam_reminder, .exam_conflict, .exam_slot_open,
         ]
 
         /// `listNotifications` for `limit` and `offset`: the page, and the offset of the next one while there is
         /// one. `limit` is clamped to the server's bounds.
         static func page(
-            now: Date, limit: Int?, offset: Int?, evaluationIDs: EvaluationIDs
+            now: Date, limit: Int?, offset: Int?, evaluationIDs: EvaluationIDs, examID: Int64
         ) -> Components.Schemas.NotificationPage {
             let limit = min(max(limit ?? 30, 1), 100)
             let offset = max(offset ?? 0, 0)
-            let all = notifications(now: now, evaluationIDs: evaluationIDs)
+            let all = notifications(now: now, evaluationIDs: evaluationIDs, examID: examID)
             let items = Array(all.dropFirst(offset).prefix(limit))
             let next = offset + limit
             return .init(items: items, next_offset: next < all.count ? next : nil)
         }
 
-        /// Every notification, newest first.
-        static func notifications(now: Date, evaluationIDs: EvaluationIDs) -> [Notification] {
-            (0..<count).map { index in notification(index, now: now, evaluationIDs: evaluationIDs) }
+        /// Every notification, newest first. `examID` is the exam the exam kinds point at.
+        static func notifications(now: Date, evaluationIDs: EvaluationIDs, examID: Int64) -> [Notification] {
+            (0..<count).map { index in
+                notification(index, now: now, evaluationIDs: evaluationIDs, examID: examID)
+            }
         }
 
-        private static func notification(_ index: Int, now: Date, evaluationIDs: EvaluationIDs) -> Notification {
+        private static func notification(
+            _ index: Int, now: Date, evaluationIDs: EvaluationIDs, examID: Int64
+        ) -> Notification {
             let kind = kinds[index % kinds.count]
             let scheduledFor = now.addingTimeInterval(lead - TimeInterval(index) * spacing)
             let status: Notification.statusPayload
@@ -62,7 +67,8 @@
             let text = text(for: kind)
             return Notification(
                 id: firstID - Int64(index), kind: kind, title: text.title, body: text.body,
-                data: data(for: kind, scheduledFor: scheduledFor, evaluationID: evaluationID), status: status,
+                data: data(for: kind, scheduledFor: scheduledFor, evaluationID: evaluationID, examID: examID),
+                status: status,
                 scheduled_for: scheduledFor, sent_at: status == .sent ? scheduledFor.addingTimeInterval(3) : nil,
                 created_at: scheduledFor.addingTimeInterval(-86_400))
         }
@@ -86,12 +92,21 @@
                 ("Evaluation cancelled", "Philosophers on Monday was cancelled by the other team.")
             case .intra_token_invalid:
                 ("Your 42 login expired", "Sign in again to keep your evaluations and slots in sync.")
+            case .exam_reminder:
+                ("Exam in 1 day", "Tomorrow 15:00 · Exam Rank 02 · Cluster 3")
+            case .exam_conflict:
+                ("Exam overlaps an event", "Tomorrow 15:00 Exam Rank 02 overlaps: Operating systems")
+            case .exam_slot_open:
+                (
+                    "Open slot during your exam",
+                    "You have a slot open during Exam Rank 02 at tomorrow 15:00 (15 min from 16:00). Close it now, or you will have to cancel the evaluation."
+                )
             }
         }
 
         /// The deep-link payload of each kind (`notify/plan.go`).
         private static func data(
-            for kind: Notification.kindPayload, scheduledFor: Date, evaluationID: Int64
+            for kind: Notification.kindPayload, scheduledFor: Date, evaluationID: Int64, examID: Int64
         ) -> Notification.dataPayload? {
             let values: [String: (any Sendable)?]
             switch kind {
@@ -108,6 +123,14 @@
                 values = ["date": scheduledFor.formatted(.iso8601.year().month().day())]
             case .intra_token_invalid:
                 values = ["action": "login"]
+            case .exam_reminder, .exam_conflict:
+                values = ["exam_id": Int(examID)]
+            case .exam_slot_open:
+                let begin = scheduledFor.addingTimeInterval(60 * 60)
+                values = [
+                    "exam_id": Int(examID), "window_begin": begin.formatted(.iso8601),
+                    "window_end": begin.addingTimeInterval(15 * 60).formatted(.iso8601),
+                ]
             }
             guard let container = try? OpenAPIRuntime.OpenAPIObjectContainer(unvalidatedValue: values) else {
                 return nil

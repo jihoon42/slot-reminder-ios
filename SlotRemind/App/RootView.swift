@@ -8,7 +8,8 @@ import SwiftUI
 /// both — with the tabs started over for the new user; a `slotreminder://auth` link finishes a login while this
 /// app's own login browser is up (§5.1), and is ignored at any other time. Leaving for the background sends a
 /// settings change that is still waiting. A notification that arrives in the foreground refreshes the history and,
-/// when it is about the agenda, the agenda.
+/// when it is about the agenda, the agenda; one about an exam refreshes the Home tab (1.1), which every return to
+/// the foreground refreshes too once it has been read.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AgendaStore.self) private var agenda
@@ -17,6 +18,7 @@ struct RootView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(FeedStore.self) private var feeds
     @Environment(NotificationHistoryStore.self) private var notifications
+    @Environment(HomeStore.self) private var home
     @Environment(PushCoordinator.self) private var push
     @Environment(\.scenePhase) private var scenePhase
 
@@ -41,6 +43,9 @@ struct RootView: View {
                 if let user = session.state.user {
                     Task { await agenda.refresh(user: user, trigger: .foreground) }
                 }
+                if session.state.user != nil, home.loadState != .idle {
+                    Task { await home.load() }
+                }
                 push.foregrounded(user: session.state.user)
             case .background:
                 Task { await settings.flush() }
@@ -56,6 +61,7 @@ struct RootView: View {
             settings.sessionUserChanged(from: previous, to: current)
             feeds.sessionUserChanged(from: previous, to: current)
             notifications.sessionUserChanged(from: previous, to: current)
+            home.sessionUserChanged(from: previous, to: current)
             push.sessionUserChanged(from: previous, to: current)
             Task { await agenda.sessionUserChanged(from: previous, to: current) }
             // A login, or another account: the server's language follows this device's (§8).
@@ -72,6 +78,9 @@ struct RootView: View {
             }
             if foregroundNotice.notice.concernsAgenda, let user = session.state.user {
                 Task { await agenda.refresh(user: user, trigger: .push) }
+            }
+            if foregroundNotice.notice.concernsExams, home.loadState != .idle {
+                Task { await home.load() }
             }
         }
         // This app's own round trip only while its login browser is up (§5.1): any other such link carries

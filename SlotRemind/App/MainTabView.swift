@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// The four tabs of docs/app-ios.md §4: Week · Upcoming · Timetable · Settings. Icons: design.md §4.4. A tapped
-/// notification brings the Week tab to the front, where its route is taken (§5.3), and the one-time offer to turn
-/// notifications on is made over the tabs once the first agenda is in.
+/// The five tabs of docs/app-ios.md §4: Home · Week · Upcoming · Timetable · Settings. Icons: design.md §4.4. A
+/// tapped notification brings the tab its route is for to the front — the Home tab for an exam, the Week tab for
+/// the rest — where the route is taken (§5.3), and the one-time offer to turn notifications on is made over the
+/// tabs once the first agenda is in.
 struct MainTabView: View {
     enum Tab: Hashable {
+        case home
         case week
         case upcoming
         case timetable
@@ -14,11 +16,21 @@ struct MainTabView: View {
     @Environment(AgendaStore.self) private var agenda
     @Environment(PushCoordinator.self) private var push
 
-    @State private var tab = Tab.week
+    @State private var tab = Tab.home
 
     var body: some View {
         @Bindable var push = push
         TabView(selection: $tab) {
+            HomeView()
+                .tabItem {
+                    Label {
+                        Text(
+                            "Home", comment: "Tab title: this month's logtime and the exams the user is registered for")
+                    } icon: {
+                        Image(systemName: "house")
+                    }
+                }
+                .tag(Tab.home)
             WeekView()
                 .tabItem {
                     Label {
@@ -56,8 +68,17 @@ struct MainTabView: View {
                 }
                 .tag(Tab.settings)
         }
-        .onChange(of: push.weekTabRequests) {
-            tab = .week
+        // A tap brings the tab its route is for to the front — at the first appearance too, when the tap started
+        // the app and the route waits already; a route taken by then (another account's tabs) moves nothing.
+        .onChange(of: push.weekTabRequests, initial: true) {
+            if push.pendingRoute?.destination == .week {
+                tab = .week
+            }
+        }
+        .onChange(of: push.homeTabRequests, initial: true) {
+            if push.pendingRoute?.destination == .home {
+                tab = .home
+            }
         }
         // The first agenda is on screen: the moment for the one offer to turn notifications on (§5.3).
         .onChange(of: agendaReady, initial: true) { _, isReady in

@@ -75,6 +75,40 @@
         }
       }
     },
+    "%@ logged" : {
+      "comment" : "Home, logtime: the time the intra logged, shown when the daily cap cut some of it",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de connexion"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접속 %@"
+          }
+        }
+      }
+    },
+    "%@ to go" : {
+      "comment" : "Home, baseline row: the time left to the mark",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encore %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 남음"
+          }
+        }
+      }
+    },
     "%@, %@" : {
       "comment" : "VoiceOver, grid block: what it is, then when",
       "localizations" : {
@@ -172,6 +206,59 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "충돌 %lld건"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days left · %@ a day reaches %@." : {
+      "comment" : "Home, logtime footer: the days left this month, then what a day has to count to reach the next mark",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day left · %@ a day reaches %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days left · %@ a day reaches %@."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld jour restant · %2$@ par jour pour atteindre %3$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld jours restants · %2$@ par jour pour atteindre %3$@."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld일 남음 · 하루 %2$@이면 %3$@ 달성."
                 }
               }
             }
@@ -383,6 +470,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "피드는 평가와 열린 슬롯을 캘린더 앱에 넣어 줘요."
+          }
+        }
+      }
+    },
+    "A slot booked during your exam leaves you an evaluation to cancel. Close these slots on the Intra." : {
+      "comment" : "Exam detail: why an open slot during the exam is a problem, and what to do",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un créneau réservé pendant votre examen vous laisse une évaluation à annuler. Fermez ces créneaux sur l'Intra."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험 시간에 슬롯이 예약되면 그 평가를 취소해야 해요. 인트라에서 이 슬롯들을 닫아 두세요."
           }
         }
       }
@@ -1034,6 +1138,23 @@
         }
       }
     },
+    "Could not load your home" : {
+      "comment" : "Home: the first load failed",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger l'accueil"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈을 불러오지 못했어요"
+          }
+        }
+      }
+    },
     "Could not load your notifications" : {
       "comment" : "Notification history: the first load failed",
       "localizations" : {
@@ -1204,6 +1325,23 @@
         }
       }
     },
+    "Daily totals" : {
+      "comment" : "Home row and screen title: the logtime of each day of the month",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Totaux par jour"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "날짜별 합계"
+          }
+        }
+      }
+    },
     "Day" : {
       "comment" : "Class editor: the menu that picks the day of the week of a time",
       "localizations" : {
@@ -1217,6 +1355,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "요일"
+          }
+        }
+      }
+    },
+    "Days count up to %@ each." : {
+      "comment" : "Home, logtime footer: the campus's daily cap",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque jour compte jusqu'à %@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하루에 %@까지만 인정돼요."
           }
         }
       }
@@ -1782,6 +1937,40 @@
         }
       }
     },
+    "Exam reminders use the evaluation leads." : {
+      "comment" : "Settings footer under the reminder rows: the server reminds of exams with the evaluation leads",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les rappels d'examen suivent les délais des évaluations."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험 리마인더는 평가 리마인더 시점을 따라요."
+          }
+        }
+      }
+    },
+    "Exams" : {
+      "comment" : "Home section: the exams the user is registered for on the intra",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Examens"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험"
+          }
+        }
+      }
+    },
     "Failed" : {
       "comment" : "Notification history, status: the notification could not be delivered",
       "localizations" : {
@@ -1897,6 +2086,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비공개"
+          }
+        }
+      }
+    },
+    "Home" : {
+      "comment" : "Tab title: this month's logtime and the exams the user is registered for",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accueil"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈"
           }
         }
       }
@@ -2156,6 +2362,40 @@
         }
       }
     },
+    "Logtime" : {
+      "comment" : "Home section: the time logged in at the campus this month",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logtime"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그타임"
+          }
+        }
+      }
+    },
+    "Logtime and exams are not available for this account yet." : {
+      "comment" : "Home, empty state: the server has not switched the two mirrors on for the account",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le logtime et les examens ne sont pas encore disponibles pour ce compte."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 계정에는 아직 로그타임과 시험이 제공되지 않아요."
+          }
+        }
+      }
+    },
     "Members" : {
       "comment" : "Evaluation detail row: the logins of the team the user evaluates",
       "localizations" : {
@@ -2326,6 +2566,40 @@
         }
       }
     },
+    "No exams registered." : {
+      "comment" : "Home, exams: the reassuring line when there is none ahead",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun examen inscrit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "신청한 시험이 없어요."
+          }
+        }
+      }
+    },
+    "No logtime this month yet." : {
+      "comment" : "Daily totals: the empty state",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de logtime ce mois-ci."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이달 로그타임이 아직 없어요."
+          }
+        }
+      }
+    },
     "No notifications yet" : {
       "comment" : "Notification history: the empty state",
       "localizations" : {
@@ -2445,6 +2719,23 @@
         }
       }
     },
+    "Not read from the intra yet." : {
+      "comment" : "Home: the mirror is on for the account but the server has not read the intra yet",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore lu depuis l'intra."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 인트라에서 읽지 못했어요."
+          }
+        }
+      }
+    },
     "Notes" : {
       "comment" : "Detail sheet row: the user's own note on an event",
       "localizations" : {
@@ -2475,6 +2766,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "없음"
+          }
+        }
+      }
+    },
+    "Nothing here yet" : {
+      "comment" : "Home, empty state: neither logtime nor exams are on for the account",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ici pour l'instant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 아무것도 없어요"
           }
         }
       }
@@ -2666,6 +2974,59 @@
         }
       }
     },
+    "On %lld days, %@ went over the cap and did not count." : {
+      "comment" : "Home, logtime footer: on how many days the daily cap cut time, and how much",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "On %lld day, %@ went over the cap and did not count."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "On %lld days, %@ went over the cap and did not count."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sur %1$lld jour, %2$@ a dépassé le plafond et ne compte pas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sur %1$lld jours, %2$@ ont dépassé le plafond et ne comptent pas."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld일 동안 %2$@이 상한을 넘어 인정되지 않았어요."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "On this iPhone" : {
       "comment" : "Settings row: the notification permission on this device",
       "localizations" : {
@@ -2717,6 +3078,23 @@
         }
       }
     },
+    "Open slot during the exam" : {
+      "comment" : "Accessibility label of the badge on an exam the user has a slot open during",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créneau ouvert pendant l'examen"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험 시간에 열린 슬롯"
+          }
+        }
+      }
+    },
     "Open slot reminders" : {
       "comment" : "Settings row and picker title: leads before an open, unbooked slot",
       "localizations" : {
@@ -2764,6 +3142,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "열린 슬롯은 약속이 아니라 빈 시간으로 표시돼요. 피드는 지난 30일과 앞으로 90일을 담아요."
+          }
+        }
+      }
+    },
+    "Open slots during the exam" : {
+      "comment" : "Exam detail: header over the slot windows the user has open during the exam",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créneaux ouverts pendant l'examen"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시험 시간에 열린 슬롯"
           }
         }
       }
@@ -2934,6 +3329,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "조용한 시간은 자정을 넘길 수 있어요. 리마인더는 이 시간에도 와요."
+          }
+        }
+      }
+    },
+    "Reached" : {
+      "comment" : "Home, baseline row: the month's counted time is at the mark",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atteint"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "달성"
           }
         }
       }
@@ -3822,6 +4234,23 @@
         }
       }
     },
+    "This exam is no longer on the server." : {
+      "comment" : "Notification history and Home: the exam a notification is about could not be found",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet examen n'est plus sur le serveur."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시험은 더는 서버에 없어요."
+          }
+        }
+      }
+    },
     "This reminder is already on." : {
       "comment" : "Reminder picker, under the custom field: the same number of minutes is already chosen",
       "localizations" : {
@@ -4163,7 +4592,7 @@
       }
     },
     "Updated %@" : {
-      "comment" : "Week status line: when the 42 data was last synced, as a relative time (2 minutes ago, just now)",
+      "comment" : "Home: when the server last read the logtime or the exams from the intra, as a relative time\nWeek status line: when the 42 data was last synced, as a relative time (2 minutes ago, just now)",
       "localizations" : {
         "fr" : {
           "stringUnit" : {

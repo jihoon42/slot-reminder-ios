@@ -3,8 +3,8 @@ import Foundation
 import OpenAPIRuntime
 import SwiftUI
 
-/// Wires the live services together: the server from `API_BASE_URL`, the Keychain, `UserDefaults`, the agenda
-/// cache in Application Support, APNs and the notification permission. Under `-uiTesting` (Debug only) everything
+/// Wires the live services together: the server from `API_BASE_URL` (with the middlewares of `APIClientFactory`),
+/// the Keychain, `UserDefaults`, the agenda cache in Application Support, APNs and the notification permission. Under `-uiTesting` (Debug only) everything
 /// is in memory or in a throwaway folder, `UITestTransport` plays the server and the permission and the token are
 /// faked, so that no system dialog comes up.
 @MainActor
@@ -19,6 +19,7 @@ enum AppDependencies {
         let settings: SettingsStore
         let feeds: FeedStore
         let notifications: NotificationHistoryStore
+        let home: HomeStore
         let router: Router
         let push: PushCoordinator
         let banners: BannerDismissals
@@ -88,7 +89,8 @@ enum AppDependencies {
                                 if signsOut {
                                     await vault.markExpired(token: token)
                                 }
-                            })
+                            }),
+                        UnknownKindMiddleware(),
                     ]
                 )
             }
@@ -134,11 +136,13 @@ extension AppDependencies.Stores {
     /// the push coordinator.
     @MainActor
     init(session: SessionStore, agenda: AgendaStore, client: Client, push: PushCoordinator) {
+        let home = HomeStore(client: client)
         self.init(
             session: session, agenda: agenda, timetables: TimetableStore(client: client, agenda: agenda),
             events: EventStore(client: client, agenda: agenda), settings: SettingsStore(client: client),
-            feeds: FeedStore(client: client), notifications: NotificationHistoryStore(client: client),
-            router: Router(client: client, agenda: agenda), push: push, banners: BannerDismissals())
+            feeds: FeedStore(client: client), notifications: NotificationHistoryStore(client: client), home: home,
+            router: Router(client: client, agenda: agenda, examsOnHand: { [home] in home.examsOnHand }), push: push,
+            banners: BannerDismissals())
     }
 }
 
@@ -152,6 +156,7 @@ extension View {
             .environment(stores.settings)
             .environment(stores.feeds)
             .environment(stores.notifications)
+            .environment(stores.home)
             .environment(stores.router)
             .environment(stores.push)
             .environment(stores.banners)
