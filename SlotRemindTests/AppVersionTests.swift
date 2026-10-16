@@ -7,16 +7,18 @@ import Testing
 /// `notify/versions.go`, the mark the exam notices need, and that this build is past it.
 @Suite("AppVersion")
 struct AppVersionTests {
+    static let versionsCases: [(String, AppVersion?)] = [
+        ("1.1.0 (1)", AppVersion(major: 1, minor: 1, patch: 0)),
+        ("1.0.0 (9)", AppVersion(major: 1, minor: 0, patch: 0)),
+        ("1.10", AppVersion(major: 1, minor: 10, patch: 0)), ("2", AppVersion(major: 2, minor: 0, patch: 0)),
+        (" 1.1.0 ", AppVersion(major: 1, minor: 1, patch: 0)),
+        ("1.1.0.5", AppVersion(major: 1, minor: 1, patch: 0)),
+        ("", nil), ("beta", nil), ("1..2", nil), (".1", nil), ("1.", nil), ("v1.1.0", nil),
+    ]
+
     @Test(
         "the version the server reads off app_version: the leading dotted number, compared part by part",
-        arguments: [
-            ("1.1.0 (1)", AppVersion(major: 1, minor: 1, patch: 0)),
-            ("1.0.0 (9)", AppVersion(major: 1, minor: 0, patch: 0)),
-            ("1.10", AppVersion(major: 1, minor: 10, patch: 0)), ("2", AppVersion(major: 2, minor: 0, patch: 0)),
-            (" 1.1.0 ", AppVersion(major: 1, minor: 1, patch: 0)),
-            ("1.1.0.5", AppVersion(major: 1, minor: 1, patch: 0)),
-            ("", nil), ("beta", nil), ("1..2", nil), (".1", nil), ("1.", nil), ("v1.1.0", nil),
-        ] as [(String, AppVersion?)]
+        arguments: versionsCases
     )
     func versions(text: String, expected: AppVersion?) {
         #expect(AppVersion(text) == expected)

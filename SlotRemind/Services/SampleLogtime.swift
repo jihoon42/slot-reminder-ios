@@ -21,11 +21,11 @@
         ) -> Components.Schemas.LogtimeMonth {
             let current = LocalDate(now, in: timeZone).monthString
             let month = requested ?? current
-            let days = month == current ? days(now: now, timeZone: timeZone) : []
+            let listed = month == current ? days(now: now, timeZone: timeZone) : []
             return Components.Schemas.LogtimeMonth(
-                month: month, time_zone: timeZone.identifier, enabled: true, as_of: asOf, days: days,
-                total_seconds: days.map(\.seconds).reduce(0, +),
-                counted_seconds: days.map(\.counted_seconds).reduce(0, +), baseline_hours: baselineHours,
+                month: month, time_zone: timeZone.identifier, enabled: true, as_of: asOf, days: listed,
+                total_seconds: listed.map(\.seconds).reduce(0, +),
+                counted_seconds: listed.map(\.counted_seconds).reduce(0, +), baseline_hours: baselineHours,
                 daily_cap_hours: dailyCapHours)
         }
 

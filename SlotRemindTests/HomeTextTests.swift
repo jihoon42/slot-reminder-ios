@@ -17,10 +17,11 @@ struct HomeTextTests {
         text.replacing(/\s/, with: " ")
     }
 
-    @Test(
-        "an amount of logtime in hours and minutes",
-        arguments: [(0, "0 min"), (1800, "30 min"), (3600, "1 hr"), (171_000, "47 hr, 30 min"), (-5, "0 min")]
-    )
+    static let timeCases: [(Int, String)] = [
+        (0, "0 min"), (1800, "30 min"), (3600, "1 hr"), (171_000, "47 hr, 30 min"), (-5, "0 min"),
+    ]
+
+    @Test("an amount of logtime in hours and minutes", arguments: timeCases)
     func time(seconds: Int, expected: String) {
         #expect(Self.plain(HomeText.time(seconds, locale: Self.english)) == expected)
     }

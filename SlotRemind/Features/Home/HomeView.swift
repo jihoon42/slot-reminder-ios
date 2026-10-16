@@ -53,11 +53,11 @@ struct HomeView: View {
     /// Both reads again, and a 42 sync asked for at the same time: the server reads the logtime and the exams
     /// again within a quarter of an hour of a request.
     private func refresh() async {
-        async let reload: Void = home.load()
+        let reload = Task { await home.load() }
         if let user = session.state.user {
             await agenda.refresh(user: user, trigger: .pullToRefresh)
         }
-        await reload
+        await reload.value
     }
 
     // MARK: - A tapped notification

@@ -32,9 +32,9 @@ enum HomeText {
 
     /// "48 hr, 55 min logged": the intra's total, said when the cap took something off it.
     static func logged(_ totalSeconds: Int, locale: Locale) -> String {
-        let time = time(totalSeconds, locale: locale)
+        let amount = time(totalSeconds, locale: locale)
         return String(
-            localized: "\(time) logged",
+            localized: "\(amount) logged",
             comment: "Home, logtime: the time the intra logged, shown when the daily cap cut some of it")
     }
 
@@ -56,8 +56,8 @@ enum HomeText {
 
     /// "7 hr, 30 min to go": what is left to a baseline.
     static func remaining(_ seconds: Int, locale: Locale) -> String {
-        let time = time(seconds, locale: locale)
-        return String(localized: "\(time) to go", comment: "Home, baseline row: the time left to the mark")
+        let amount = time(seconds, locale: locale)
+        return String(localized: "\(amount) to go", comment: "Home, baseline row: the time left to the mark")
     }
 
     /// The baseline is reached.
@@ -75,9 +75,9 @@ enum HomeText {
     /// "On 1 day, 1 hr, 25 min went over the cap and did not count." The count comes first: the plural rule of
     /// the catalog reads the first number.
     static func overCapNote(uncountedSeconds: Int, days: Int, locale: Locale) -> String {
-        let time = time(uncountedSeconds, locale: locale)
+        let amount = time(uncountedSeconds, locale: locale)
         return String(
-            localized: "On \(days) days, \(time) went over the cap and did not count.",
+            localized: "On \(days) days, \(amount) went over the cap and did not count.",
             comment: "Home, logtime footer: on how many days the daily cap cut time, and how much")
     }
 

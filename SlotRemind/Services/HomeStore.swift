@@ -68,8 +68,12 @@ final class HomeStore {
     func load() async {
         let generation = generation
         loadState = .loading
-        async let logtimeOutcome = fetchLogtime()
-        async let examsOutcome = fetchExams()
+        // The two reads run as child tasks of their own, off the main actor: they take the client and the range
+        // as values and nothing of `self`.
+        let client = self.client
+        let range = Self.examRange(now: now(), timeZone: timeZone())
+        async let logtimeOutcome = Self.fetchLogtime(client: client)
+        async let examsOutcome = Self.fetchExams(client: client, range: range)
         let outcomes = await (logtime: logtimeOutcome, exams: examsOutcome)
         guard self.generation == generation else { return }
         var failures: [APIFailure] = []
@@ -90,7 +94,7 @@ final class HomeStore {
         }
     }
 
-    private func fetchLogtime() async -> Result<LogtimeMonth, APIFailure> {
+    nonisolated private static func fetchLogtime(client: Client) async -> Result<LogtimeMonth, APIFailure> {
         do {
             switch try await client.getLogtime(.init()) {
             case .ok(let ok):
@@ -110,8 +114,8 @@ final class HomeStore {
         }
     }
 
-    private func fetchExams() async -> Result<ExamList, APIFailure> {
-        let range = Self.examRange(now: now(), timeZone: timeZone())
+    nonisolated private static func fetchExams(client: Client, range: Range<Date>) async -> Result<ExamList, APIFailure>
+    {
         do {
             let query = Operations.listExams.Input.Query(from: range.lowerBound, to: range.upperBound)
             switch try await client.listExams(.init(query: query)) {

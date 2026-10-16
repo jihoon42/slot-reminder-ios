@@ -201,9 +201,9 @@
                 else {
                     return try Self.json(.badRequest, Components.Schemas._Error(code: .validation, message: "range"))
                 }
-                let agenda = agenda(from: from, to: to, isDemo: isDemo, synced: true)
+                let served = agenda(from: from, to: to, isDemo: isDemo, synced: true)
                 state.withLock { $0.agendasServed += 1 }
-                return try Self.json(.ok, agenda)
+                return try Self.json(.ok, served)
             case (.get, "/me/logtime"):
                 let month = SampleLogtime.month(
                     requested: components?.queryItems?.first { $0.name == "month" }?.value, now: Date(),
@@ -249,8 +249,8 @@
                 else {
                     return try Self.json(.badRequest, Components.Schemas._Error(code: .validation, message: "range"))
                 }
-                let agenda = agenda(from: from, to: to, isDemo: isDemo, synced: false)
-                let evaluations = agenda.items.compactMap { item -> Components.Schemas.Evaluation? in
+                let served = agenda(from: from, to: to, isDemo: isDemo, synced: false)
+                let evaluations = served.items.compactMap { item -> Components.Schemas.Evaluation? in
                     if case .evaluation(let evaluation) = item { return evaluation }
                     return nil
                 }

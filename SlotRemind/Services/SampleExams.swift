@@ -39,8 +39,8 @@
             var exams: [Components.Schemas.Exam] = []
             var weekStart = TimeRules.weekStart(containing: from, in: timeZone)
             while weekStart < to {
-                let bounds = bounds(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
-                if bounds.lowerBound < to, bounds.upperBound > from {
+                let range = bounds(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
+                if range.lowerBound < to, range.upperBound > from {
                     exams.append(exam(weekStart: weekStart, originHour: originHour, timeZone: timeZone, items: items))
                 }
                 weekStart = TimeRules.weekStart(weekStart, offsetBy: 1, in: timeZone)
@@ -52,20 +52,20 @@
         static func exam(
             weekStart: Date, originHour: Int, timeZone: TimeZone, items: [Components.Schemas.AgendaItem]
         ) -> Components.Schemas.Exam {
-            let bounds = bounds(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
+            let range = bounds(weekStart: weekStart, originHour: originHour, timeZone: timeZone)
             let windows = items.compactMap { item -> Components.Schemas.ExamSlotWindow? in
                 guard
-                    case .slot_window(let window) = item, window.begin_at < bounds.upperBound,
-                    window.end_at > bounds.lowerBound
+                    case .slot_window(let window) = item, window.begin_at < range.upperBound,
+                    window.end_at > range.lowerBound
                 else {
                     return nil
                 }
                 return .init(begin_at: window.begin_at, end_at: window.end_at, chunk_count: window.chunk_count)
             }
             return Components.Schemas.Exam(
-                id: examID(weekStart: weekStart), name: name, begin_at: bounds.lowerBound, end_at: bounds.upperBound,
+                id: examID(weekStart: weekStart), name: name, begin_at: range.lowerBound, end_at: range.upperBound,
                 location: location, campus_id: campusID,
-                conflicts: SampleAgenda.conflicts(from: bounds.lowerBound, to: bounds.upperBound, among: items),
+                conflicts: SampleAgenda.conflicts(from: range.lowerBound, to: range.upperBound, among: items),
                 open_slot_windows: windows.sorted { $0.begin_at < $1.begin_at })
         }
     }

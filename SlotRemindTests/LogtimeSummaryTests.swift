@@ -29,12 +29,14 @@ struct LogtimeSummaryTests {
             countedSeconds: listed.map(\.countedSeconds).reduce(0, +), baselineHours: baselines, dailyCapHours: cap)
     }
 
+    static let countedCases: [(Int, Int?, Int)] = [
+        (3600, 12, 3600), (43_200, 12, 43_200), (48_600, 12, 43_200), (0, 12, 0), (48_600, nil, 48_600),
+        (90_000, 24, 86_400), (3600, 1, 3600), (3601, 1, 3600),
+    ]
+
     @Test(
         "a day counts up to the cap, whole without one",
-        arguments: [
-            (3600, 12, 3600), (43_200, 12, 43_200), (48_600, 12, 43_200), (0, 12, 0), (48_600, nil, 48_600),
-            (90_000, 24, 86_400), (3600, 1, 3600), (3601, 1, 3600),
-        ] as [(Int, Int?, Int)]
+        arguments: countedCases
     )
     func counted(seconds: Int, cap: Int?, expected: Int) {
         #expect(LogtimeSummary.counted(seconds: seconds, capHours: cap) == expected)
@@ -54,12 +56,14 @@ struct LogtimeSummaryTests {
         #expect(empty.totalSeconds == 0 && empty.countedSeconds == 0 && empty.daysOverCap == 0)
     }
 
+    static let baselineCases: [(Int, Int, Double, Int, Bool)] = [
+        (40, 0, 0.0, 144_000, false), (40, 72_000, 0.5, 72_000, false), (40, 144_000, 1.0, 0, true),
+        (40, 150_000, 1.0, 0, true), (80, 144_000, 0.5, 144_000, false), (0, 10, 1.0, 0, true),
+    ]
+
     @Test(
         "a baseline's progress: fraction at most 1, the time left, reached at the mark",
-        arguments: [
-            (40, 0, 0.0, 144_000, false), (40, 72_000, 0.5, 72_000, false), (40, 144_000, 1.0, 0, true),
-            (40, 150_000, 1.0, 0, true), (80, 144_000, 0.5, 144_000, false), (0, 10, 1.0, 0, true),
-        ] as [(Int, Int, Double, Int, Bool)]
+        arguments: baselineCases
     )
     func baseline(hours: Int, counted: Int, fraction: Double, remaining: Int, reached: Bool) {
         let baseline = LogtimeSummary.baseline(hours: hours, countedSeconds: counted)
@@ -81,25 +85,27 @@ struct LogtimeSummaryTests {
         #expect(all.nextBaseline == nil, "84 hours: both marks reached")
     }
 
+    static let daysLeftCases: [(Double, String, Int, Int)] = [
+        // 2026-10-07 12:00 KST: 25 days of October left, today included.
+        (1_791_342_000.0, "Asia/Seoul", 10, 25),
+        // The same instant is 05:00 in Paris on the 7th too.
+        (1_791_342_000.0, "Europe/Paris", 10, 25),
+        // 2026-10-31 23:30 KST: the last day.
+        (1_793_457_000.0, "Asia/Seoul", 10, 1),
+        // …which is still the 31st 15:30 in Paris.
+        (1_793_457_000.0, "Europe/Paris", 10, 1),
+        // 2026-11-01 00:30 KST: October is over there, but it is the 31st 16:30 in Paris.
+        (1_793_460_600.0, "Asia/Seoul", 10, 0),
+        (1_793_460_600.0, "Europe/Paris", 10, 1),
+        // 2026-10-01 00:00 KST: the whole month ahead.
+        (1_790_780_400.0, "Asia/Seoul", 10, 31),
+        // Another month than now: nothing left to count on.
+        (1_791_342_000.0, "Asia/Seoul", 9, 0),
+    ]
+
     @Test(
         "the days left run from today through the month's last day in the month's zone",
-        arguments: [
-            // 2026-10-07 12:00 KST: 25 days of October left, today included.
-            (1_791_342_000.0, "Asia/Seoul", 10, 25),
-            // The same instant is 05:00 in Paris on the 7th too.
-            (1_791_342_000.0, "Europe/Paris", 10, 25),
-            // 2026-10-31 23:30 KST: the last day.
-            (1_793_457_000.0, "Asia/Seoul", 10, 1),
-            // …which is still the 31st 15:30 in Paris.
-            (1_793_457_000.0, "Europe/Paris", 10, 1),
-            // 2026-11-01 00:30 KST: October is over there, but it is the 31st 16:30 in Paris.
-            (1_793_460_600.0, "Asia/Seoul", 10, 0),
-            (1_793_460_600.0, "Europe/Paris", 10, 1),
-            // 2026-10-01 00:00 KST: the whole month ahead.
-            (1_790_780_400.0, "Asia/Seoul", 10, 31),
-            // Another month than now: nothing left to count on.
-            (1_791_342_000.0, "Asia/Seoul", 9, 0),
-        ] as [(Double, String, Int, Int)]
+        arguments: daysLeftCases
     )
     func daysLeft(now: Double, zone: String, monthNumber: Int, expected: Int) {
         let month = Self.month([], zone: zone, monthNumber: monthNumber)

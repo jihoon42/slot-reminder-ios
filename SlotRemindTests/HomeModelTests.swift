@@ -47,13 +47,15 @@ struct HomeModelTests {
         #expect(try Self.logtime("logtime-bad-month") == nil, "a month that is not YYYY-MM cannot be shown")
     }
 
+    static let firstDayOfMonthCases: [(String, LocalDate?)] = [
+        ("2026-10", LocalDate(year: 2026, month: 10, day: 1)), ("2026-01", LocalDate(year: 2026, month: 1, day: 1)),
+        ("2026-1", nil), ("2026-13", nil), ("2026-00", nil), ("2026-10-05", nil), ("26-10", nil), ("", nil),
+        ("2026/10", nil),
+    ]
+
     @Test(
         "YYYY-MM and nothing else",
-        arguments: [
-            ("2026-10", LocalDate(year: 2026, month: 10, day: 1)), ("2026-01", LocalDate(year: 2026, month: 1, day: 1)),
-            ("2026-1", nil), ("2026-13", nil), ("2026-00", nil), ("2026-10-05", nil), ("26-10", nil), ("", nil),
-            ("2026/10", nil),
-        ] as [(String, LocalDate?)]
+        arguments: firstDayOfMonthCases
     )
     func firstDayOfMonth(text: String, expected: LocalDate?) {
         #expect(LocalDate(firstDayOfMonth: text) == expected)

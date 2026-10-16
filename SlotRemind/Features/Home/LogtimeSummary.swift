@@ -43,12 +43,13 @@ struct LogtimeSummary: Equatable, Sendable {
 
     static func make(_ month: LogtimeMonth, now: Date) -> LogtimeSummary {
         let total = month.days.map(\.seconds).reduce(0, +)
-        let counted = month.days.map { counted(seconds: $0.seconds, capHours: month.dailyCapHours) }.reduce(0, +)
+        let countedTotal = month.days.map { counted(seconds: $0.seconds, capHours: month.dailyCapHours) }
+            .reduce(0, +)
         let capSeconds = month.dailyCapHours.map { $0 * 3600 }
         let over = capSeconds.map { cap in month.days.filter { $0.seconds > cap }.count } ?? 0
         return LogtimeSummary(
-            totalSeconds: total, countedSeconds: counted, daysOverCap: over,
-            baselines: month.baselineHours.sorted().map { baseline(hours: $0, countedSeconds: counted) },
+            totalSeconds: total, countedSeconds: countedTotal, daysOverCap: over,
+            baselines: month.baselineHours.sorted().map { baseline(hours: $0, countedSeconds: countedTotal) },
             daysLeft: daysLeft(in: month, now: now))
     }
 
