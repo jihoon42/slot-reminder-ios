@@ -19,7 +19,7 @@
 | 회색 배경 위에 그림자 달린 둥근 카드로 목록을 감싸기, 카드 안의 카드 | `List`/`Form`의 inset grouped 스타일 |
 | 그라데이션, 커스텀 그림자, 블러 배경 | 시스템 material(`.regularMaterial` 등)만 |
 | `.font(.system(size:))`, `Font.custom` | `.font(.body)`·`.caption2` 등 텍스트 스타일만(§4.2) |
-| `Color(red:green:blue:)`, `Color(hex:)`, `UIColor(red:…)` 리터럴 | `Assets.xcassets`의 이름(§4.1)만 |
+| `Color(red:green:blue:)`, `Color(hex:)`, `UIColor(red:…)` 리터럴 | `Colors.xcassets`의 이름(§4.1)만 |
 | 이모지 아이콘 | SF Symbols(§4.4) |
 | 커스텀 탭바·내비게이션 바·백 버튼 | 시스템 `TabView`·`NavigationStack` |
 | 12·14·20 같은 임의 간격 | 4의 배수, 기본 8·16 |
@@ -40,7 +40,7 @@
 | 홈(1.1) | 시스템 `List` | 시스템 그대로 | **2026-10-16 결정**: 절 둘 — 로그타임·시험 — 과 빈 상태 한 줄. 로그타임 첫 행은 달 이름(`subheadline` secondary) · 인정 시간(`title2` semibold) · 접속 시간(`subheadline` secondary, 상한에 잘린 날이 있을 때) · 갱신 시각(`footnote` secondary); 기준치는 행마다 시스템 `ProgressView`(라벨 왼쪽 기준치, 오른쪽 남은 시간, 도달하면 "Reached" + `checkmark`), footer에 상한·필요량 문장; 마지막 행 `NavigationLink` "Daily totals". 시험 행은 다가오는 행과 같은 꼴(종류 심볼 `AccentColor` + `body` + `subheadline`)에 오른쪽 배지 둘(충돌 `exclamationmark.triangle`, 시험 중 열린 슬롯 `clock.badge.exclamationmark`, 둘 다 `ConflictBadge`); 시험 상세 시트는 상세 시트와 같은 반커스텀(요약 + `List`). 게이지·카드·그래프는 그리지 않는다(§1-2) |
 | 시간표 목록·수업 편집·일정 편집 | 시스템 `Form`/`List` | 시스템 그대로 | 4a 결정(2026-10-07): 칸 하나 = 폼의 두 행 — [요일 `Menu`(닫히면 약자, 열면 `Calendar`의 전체 이름) \| 시작 – 끝] + 장소 `TextField`, 두 행 사이 구분선 숨김, 어느 행이든 스와이프로 삭제. 시작·끝은 `UIDatePicker(.time, .compact, minuteInterval 15)`를 그대로 감싼 `QuarterHourPicker`(UIKit 예외, app-ios.md §2). 색은 두 줄(기본 + 팔레트 4 / 팔레트 4), 원 28pt에 탭 44×44pt(§4.3), 선택은 `checkmark`. 오류는 해당 필드·칸 아래 `footnote`의 시스템 `red` 한 줄, 필드에 없는 것은 폼 맨 위 섹션. **일정 편집(4b, 2026-10-07)**: 섹션 넷 — 제목·장소 / 종일 `Toggle`·시작·끝(시스템 `DatePicker`: 종일이면 `.date`, 아니면 `[.date, .hourAndMinute]`, 15분 제한 없음) / 메모 / 색(같은 `ColorChoiceGrid`, 기본 원은 `BlockEvent` 채움 — 일정의 기본 모양이 그 색 테두리라서) — 고치기면 맨 아래 "일정 삭제". 길게 누르기 다이얼로그는 시스템 `confirmationDialog`를 자리 표시 블록에 붙인다(iOS 26 이상은 블록에 붙은 팝오버, 그 전은 액션 시트) |
 | 설정·피드·알림 이력 | 시스템 `Form`/`List` | 시스템 그대로 | **5단계 결정(2026-10-07)**: 설정은 `Form` 절 아홉 개(리마인더 둘은 요약 값이 붙은 `NavigationLink` → 체크 표시 다중 선택 `List` + "직접 입력" 분 필드 / 알림 종류 `Toggle` 셋 / 일일 요약·조용한 시간은 `Toggle` + 4a의 `QuarterHourPicker` / 알림 언어·시간대·피드·계정·정보 — 정보 절의 개인정보 처리방침·지원은 시스템 `Link` 행, 2026-10-11). 바뀐 값은 그 자리에서 저장되고 실패는 그 절의 footer에 시스템 `red` 한 줄(`IssueLine`). 피드 목록은 `List` 행(포함 항목 `body` / 만든 날 · 마지막 읽음 `subheadline`), 만들기 시트는 토글 4개 → 같은 시트가 URL 화면으로 바뀜(URL은 `footnote` + `textSelection`, "URL 복사"·"캘린더에 구독" 두 버튼, 닫기는 확인 창). 알림 이력은 날짜 섹션 `List`, 행 = 종류 심볼(§4.4) + 제목 `body`(오른쪽에 시각 `subheadline`) + 본문 `subheadline` 2줄 + sent가 아닌 상태 `footnote`(실패만 `red`) |
-| 위젯(소·중, 잠금 화면 직사각·인라인) | 커스텀 | Preview(WidgetKit 실제 크기) | roadmap §2에서 v1 편입 제안 |
+| 위젯(소) | 커스텀 | Preview(WidgetKit 실제 크기, `SlotRemindWidget/WidgetPreviews.swift`) | **2026-10-17 구현**(1.1, `app-ios.md` §4.1): 머리 = 심볼 + 라벨(`caption` secondary), 제목 `headline` 2줄, 부제 `caption` 2줄, 간격 4, 배경은 시스템(`containerBackground(.background)`), 색은 토큰만(`check-design.sh`가 `SlotRemindWidget/`도 검사). 세 상태는 §6, 심볼은 §4.4. 중형·잠금 화면(직사각·인라인)은 뒤로(`app-ios.md` §12-16) |
 | Live Activity(잠금 화면·Dynamic Island 축소/확장) | 커스텀 | Preview | v1.1 |
 | 알림 배너(액션 포함) | 시스템 | 문구·액션 이름만 | 그림은 iOS가 그린다 |
 | 알림 권한 시트(6단계) | 시스템 조각만 | Preview | 2026-10-09: 권한 요청 앞의 한 문단(§2)을 `title2` 제목 + `Label` 세 줄(§4.4의 평가 `person.2`·새 예약 `calendar.badge.plus`·슬롯 `clock`, `AccentColor`) + borderedProminent "알림 켜기"·bordered "나중에"(`.large`)로; `.medium` detent, 여백 16·요소 간 8/16/24. 설정 탭의 권한 줄은 `Form`의 `LabeledContent`·`Button` 그대로 |
@@ -48,7 +48,7 @@
 
 ## 4. 토큰
 
-### 4.1 색 — `Assets.xcassets`, 전부 Any/Dark 두 값 (2026-10-06 확정)
+### 4.1 색 — `Colors.xcassets`, 전부 Any/Dark 두 값 (2026-10-06 확정; 2026-10-17 위젯 타깃과 공유하려고 `Assets.xcassets`에서 분리 — 거기에는 AppIcon만 남았다)
 
 원칙: **42 항목(평가·슬롯 창)은 인디고, 그 밖의 색은 파랑·보라 띠를 비운다.** 그래서 격자에서 평가가 항상 먼저 눈에 들어온다.
 
@@ -85,7 +85,7 @@
 | 다가오는 행 제목 / 부제 | `body` / `subheadline` | |
 | 상세 시트 제목 / 시각 | `title2` / `headline` | |
 | 설정·편집 화면 | `Form` 기본 | 손대지 않음 |
-| 위젯 | WidgetKit 기본 스타일 | 소 위젯 제목 `headline`, 부제 `caption` |
+| 위젯 | WidgetKit 기본 스타일 | 소 위젯 제목 `headline`(2줄), 부제 `caption`(2줄), 머리 라벨도 `caption`(secondary, 심볼은 같은 글꼴 크기). 시각(2026-10-17): 7일 안이면 요일 + 시각("Thu 2:00 PM"), 그 뒤면 월·일 + 시각("Oct 14, 9:30 AM" — iOS 26부터 "Oct 14 at 9:30 AM"), 시작했으면 "Now"; 창은 요일 + 분까지의 범위("Thu, 2:00 – 4:00 PM" — §6의 "목 14–16"은 약식이었다, 창은 15분 단위) |
 
 ### 4.3 간격·치수
 
@@ -110,6 +110,7 @@
 | 주 이동(주간 툴바) | `chevron.left` / `chevron.right` |
 | 시간표: 세트 정보 / 추가(세트·수업·칸) / 칸 삭제(스와이프) / 선택한 색 / 요일 메뉴 | `info.circle` / `plus` / `trash` / `checkmark` / `chevron.up.chevron.down` |
 | 격자의 길게 누르기 자리 표시 | `plus`(§5.10) |
+| 위젯(1.1): 다음 평가 / 평가 없음(열린 슬롯) / 로그인 필요 / 부제의 충돌 | `person.2`(`AccentColor`, 평가와 같음) / `clock`(`AccentColor`, 슬롯 창과 같음) / `person.crop.circle.badge.exclamationmark`(secondary — 42 항목이 아니라 강조색을 쓰지 않는다) / `exclamationmark.triangle`(`ConflictBadge`, 충돌 배지와 같음) |
 
 ## 5. 격자 — 시각 규칙 (2026-10-06 결정)
 
@@ -133,7 +134,7 @@
 | 화면 | 상태 |
 |---|---|
 | 주간 | 이번 주 아무것도 없음(안심) / 슬롯 창만 있음 / 평가 있음 / 충돌 있음 / 동기화 일시정지 배너(재로그인) / 오프라인 상태 줄 / 시간대 불일치 배너 / 첫 로드 중 / 종일 띠 있음 / 이른 아침·늦은 밤 항목(06:40·23:30, `dayEdges`) / 길게 누른 자리 표시(4b) |
-| 위젯(소) | 다음 평가 있음 / 없음(열린 슬롯 요약 "열린 슬롯 2개 · 목 14–16") / 로그인 필요 |
+| 위젯(소) | 다음 평가 있음(예정 / 진행 중 "Now" + 충돌 배지) / 없음(열린 슬롯 요약 "2 open slots" + "Thu, 2:00 – 4:00 PM" / 열린 슬롯 없음 "No open slots" + "Next two days") / 로그인 필요 — `WidgetPreviews` 셋(하위 상태는 타임라인 항목으로), 라이트·다크는 캔버스의 외관 토글(2026-10-17) |
 | 다가오는 | 비어 있음 / 목록 |
 | 상세 시트 | 평가(평가자·피평가자 각각, corrector 비공개) / 슬롯 창 / 충돌 있음 / 일정·수업("편집" 버튼, 4b) |
 | 시간표 | 세트 목록: 섹션 셋 / 비어 있음 / 첫 로드 중 / 첫 로드 실패 / 목록 위 새로고침 실패 — 세트 화면: 수업 있음 / 없음 — 세트 시트: 새로 / 이름 없음 — 수업 편집기: 만들기 / 고치기 / 409가 칸 아래 / 400이 필드·칸 아래 / 서버에 닿지 않음 |
@@ -157,8 +158,8 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 
 ## 8. 코드로 옮기는 규칙 (Claude Code)
 
-1. §4.1의 색은 `Assets.xcassets`에 같은 이름의 colorset(Any/Dark)으로 넣고(`OnAccent`, `ClassPalette01`…`08` 포함), `SlotRemind/Resources/DesignTokens.swift`의 `enum Token { static let accent = Color("AccentColor") … }`로만 접근한다. 팔레트의 라이트 hex ↔ 이름 매핑 테이블(`Token.palette`, §4.1의 저장 규칙)과 저장된 hex를 색으로 바꾸는 두 함수(`Token.classColor(hex:)` 채움, `Token.eventBorderColor(hex:)` 테두리)도 이 파일에 둔다. 색 이름 문자열과 hex 파싱이 이 파일 밖에 나오지 않게 한다. 다크 값은 colorset에만 있다(코드는 colorset을 반대 모드로 풀어 쓴다). `DesignTokensTests`가 colorset의 값을 §4.1 표와, 각 규칙의 대비를 숫자로 대조한다 — 표를 바꾸면 그 테스트의 표도 같이 바꾼다.
-2. `scripts/check-design.sh`가 `make lint`에 들어 있다: `SlotRemind/` 아래에서 `.system(size:`, `Font.custom(`, `Color(red:`, `Color(hex`, `UIColor(red:`, `.shadow(`, `LinearGradient`, 그리고 색 이름을 직접 쓰는 `Color("`·`UIColor(named:`(8.1을 기계로 잡는다)가 나오면 실패(이름이 시작하는 자리만 잡는다: `Color(hex`는 걸리고 `Token.classColor(hex:`는 걸리지 않는다). `DesignTokens.swift`와 `WeekGrid`의 `Canvas` 그리기 코드는 허용 목록(파일 단위 주석 `// design-lint: allow`) — 지금 그 주석이 있는 파일은 `DesignTokens.swift` 하나다(격자의 `Canvas`는 금지 패턴이 필요 없었다).
+1. §4.1의 색은 `Colors.xcassets`에 같은 이름의 colorset(Any/Dark)으로 넣고(`OnAccent`, `ClassPalette01`…`08` 포함; `Assets.xcassets`에는 AppIcon만 — 2026-10-17, 위젯 타깃이 `Colors.xcassets`와 `DesignTokens.swift`를 같이 컴파일한다), `SlotRemind/Resources/DesignTokens.swift`의 `enum Token { static let accent = Color("AccentColor") … }`로만 접근한다. 팔레트의 라이트 hex ↔ 이름 매핑 테이블(`Token.palette`, §4.1의 저장 규칙)과 저장된 hex를 색으로 바꾸는 두 함수(`Token.classColor(hex:)` 채움, `Token.eventBorderColor(hex:)` 테두리)도 이 파일에 둔다. 색 이름 문자열과 hex 파싱이 이 파일 밖에 나오지 않게 한다. 다크 값은 colorset에만 있다(코드는 colorset을 반대 모드로 풀어 쓴다). `DesignTokensTests`가 colorset의 값을 §4.1 표와, 각 규칙의 대비를 숫자로 대조한다 — 표를 바꾸면 그 테스트의 표도 같이 바꾼다.
+2. `scripts/check-design.sh`가 `make lint`에 들어 있다: `SlotRemind/`와 `SlotRemindWidget/` 아래에서(위젯은 2026-10-17부터; 폴더 인자로 한 번 더 돈다) `.system(size:`, `Font.custom(`, `Color(red:`, `Color(hex`, `UIColor(red:`, `.shadow(`, `LinearGradient`, 그리고 색 이름을 직접 쓰는 `Color("`·`UIColor(named:`(8.1을 기계로 잡는다)가 나오면 실패(이름이 시작하는 자리만 잡는다: `Color(hex`는 걸리고 `Token.classColor(hex:`는 걸리지 않는다). `DesignTokens.swift`와 `WeekGrid`의 `Canvas` 그리기 코드는 허용 목록(파일 단위 주석 `// design-lint: allow`) — 지금 그 주석이 있는 파일은 `DesignTokens.swift` 하나다(격자의 `Canvas`는 금지 패턴이 필요 없었다).
 3. §6의 상태마다 `#Preview`를 만든다(라이트·다크; 주간은 `Features/Week/WeekPreviews.swift`, 상세 시트는 `Features/Detail/DetailPreviews.swift`, 시간표는 `Features/Timetable/TimetablePreviews.swift`, 일정 편집기는 `Features/Events/EventPreviews.swift`, 데이터는 Debug 전용 `SampleAgenda`·`SampleTimetables`의 변형, "지금"은 고정). Preview가 디자인 캔버스다. CC는 PR마다 시뮬레이터(iPhone SE) 스크린샷을 첨부하고, 이 문서 §4·§5와 대조해 토큰·간격·상태 누락이 없는지 적어 보고한다. 픽셀 일치 대상은 없다.
 4. 구현 순서와의 관계: 3a(아젠다·`WeekLayout`·캐시·동기화)는 이 문서 없이 진행 가능. **3b(`WeekGrid` 그리기)는 §9의 조건이 채워진 뒤에만** — 2026-10-06 기준 채워져 있다.
 5. v1 핵심(격자·아젠다·알림) 이후의 화면 PR에는 디자인 검토 체크 3개를 붙인다: 토큰 준수(§4) / 간격(§4.3) / 상태(빈 화면·로딩·오류, §6).
@@ -208,3 +209,5 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 - [ ] 2026-10-16 · 홈(기준치 행, 375pt) · `ProgressView`의 라벨을 [왼쪽 기준치 | 오른쪽 남은 시간·"Reached"]로 두니 `List`가 행 구분선을 마지막 글자("Reached")의 왼쪽에 맞춰 오른쪽에만 짧게 긋는다(`screenshots/home-tab/home.png`) · 시스템 구분선 정렬 그대로 두었다; 폴리시 패스에서 `alignmentGuide(.listRowSeparatorLeading)`으로 행 전체에 맞출지 본다
 - [ ] 2026-10-16 · 홈(로그타임 footer) · 기준치를 다 넘기면 "{남은 날} days left · …" 줄이 사라져 달이 얼마나 남았는지는 보이지 않는다 · 필요량은 다음 기준치가 있을 때만 뜻이 있어 한 문장으로 묶었다; 남은 날만 따로 둘지 본다
 - [ ] 2026-10-11 · Android 주간 배너 · "Sign in"·"Switch time zone"·"Keep"이 `TextButton`이라 글자가 문구의 왼쪽 끝보다 안쪽(버튼 패딩 12dp)에서 시작해 들여 쓴 듯 보인다 · app-android.md §4의 `TextButton` 결정 그대로; 음수 오프셋으로 맞출지 본다
+- [ ] 2026-10-17 · 위젯(소, 평가 없음) · 머리 "No evaluation"과 제목 "No open slots"가 둘 다 부정문이라 안심 상태가 두 번 "없음"으로 읽힌다 · §1-4의 안심 상태는 설계해야 하는데 문구만으로 끝냈다; 폴리시 패스에서 머리를 "Open slots"처럼 중립으로 바꿀지, 제목 자리에 다른 말("All clear")을 둘지 본다
+- [ ] 2026-10-17 · 위젯(소, en) · 7일 뒤 평가의 시각이 iOS 26에서 "Oct 14 at 9:30 AM"(ICU가 "at"을 넣는다)이라 `caption` 한 줄에 역할 약어까지 넣으면 두 줄로 접힌다(iOS 18은 "Oct 14, 9:30 AM") · FormatStyle 출력 그대로 썼다(손 포맷 금지); 두 줄 허용으로 두었다

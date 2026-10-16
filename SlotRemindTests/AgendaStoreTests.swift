@@ -39,6 +39,9 @@ struct AgendaStoreTests {
         let store: AgendaStore
         let transport: FakeTransport
         let cache: AgendaCache
+        /// The widget's snapshot, under `root` like the cache; `widgetReloads` counts what WidgetKit would be told.
+        let widget: WidgetSnapshotStore
+        let widgetReloads = OSAllocatedUnfairLock(initialState: 0)
         let root: URL
         let slept = OSAllocatedUnfairLock<[Duration]>(initialState: [])
         let unauthorizedCalls = OSAllocatedUnfairLock(initialState: 0)
@@ -51,6 +54,10 @@ struct AgendaStoreTests {
             self.root =
                 root ?? FileManager.default.temporaryDirectory.appending(path: "AgendaStoreTests-\(UUID().uuidString)")
             cache = AgendaCache(root: self.root)
+            let widgetReloads = widgetReloads
+            widget = WidgetSnapshotStore(
+                directory: self.root.appending(path: "widget", directoryHint: .isDirectory),
+                reload: { widgetReloads.withLock { $0 += 1 } })
             transport = FakeTransport(responses)
             let slept = slept
             let unauthorizedCalls = unauthorizedCalls
@@ -69,6 +76,7 @@ struct AgendaStoreTests {
             store = AgendaStore(
                 client: client,
                 cache: cache,
+                widget: widget,
                 now: { clock.withLock { $0 } },
                 timeZone: { timeZone },
                 sleep: { duration in slept.withLock { $0.append(duration) } }
@@ -317,6 +325,10 @@ struct AgendaStoreTests {
         #expect(second.store.weeks.keys.sorted() == Self.mondays)
         #expect(second.store.allItems.count == 14)
         #expect(second.store.syncState == .offline(lastSyncAt: Self.fixtureLastSync))
+        // The widget's snapshot was written from the cache, before the server was asked; what was on disk drew the
+        // same, so WidgetKit was left alone.
+        #expect(second.widget.read()?.evaluations.map(\.id) == [9002])
+        #expect(second.widgetReloads.withLock { $0 } == 0)
 
         let third = try Harness(responses: [], root: first.root)
         await third.store.refresh(user: Self.demo, trigger: .launch)
@@ -332,6 +344,35 @@ struct AgendaStoreTests {
         let cached = try #require(
             await harness.cache.load(userID: Self.user.id, weekStart: Self.mondays[1], timeZone: Self.seoul))
         #expect(Agenda(cached) == harness.store.weeks[Self.mondays[1]])
+    }
+
+    // MARK: - The widget
+
+    @Test("a refresh leaves the widget the snapshot of the agenda on hand and asks for its timelines once per change")
+    func widgetSnapshotFollowsRefresh() async throws {
+        let harness = try Harness(responses: [
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
+            .json(status: 202, fixture: "sync-not-requested"), .json(status: 200, fixture: "agenda"),
+        ])
+        #expect(harness.widget.read() == nil)
+        await harness.store.refresh(user: Self.user, trigger: .launch)
+        let snapshot = try #require(harness.widget.read())
+        #expect(snapshot == WidgetSnapshot(items: harness.store.allItems, now: Self.fixedNow))
+        #expect(snapshot.refreshedAt == Self.fixedNow)
+        #expect(
+            snapshot.evaluations.map(\.id) == [9002],
+            "the scheduled evaluation ahead; not the one over, the cancelled one or the completed one")
+        #expect(
+            snapshot.slotWindows.map(\.beginAt) == [Date(timeIntervalSince1970: 1_791_340_200)],
+            "the window under way, whole; not the one over or the ones beyond two days")
+        #expect(harness.widgetReloads.withLock { $0 } == 1)
+
+        // The same agenda two minutes later: the file says so, WidgetKit is left alone.
+        harness.advanceClock(by: 120)
+        await harness.store.refresh(user: Self.user, trigger: .foreground)
+        #expect(harness.widget.read()?.refreshedAt == Self.fixedNow.addingTimeInterval(120))
+        #expect(harness.widget.read()?.evaluations == snapshot.evaluations)
+        #expect(harness.widgetReloads.withLock { $0 } == 1)
     }
 
     // MARK: - Zones, session, reset
@@ -391,12 +432,15 @@ struct AgendaStoreTests {
         ])
         await harness.store.refresh(user: Self.user, trigger: .launch)
         #expect(FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
+        #expect(harness.widget.read() != nil)
         await harness.store.reset()
         #expect(harness.store.weeks.isEmpty)
         #expect(harness.store.syncState == .unknown)
         #expect(harness.store.lastRefresh == nil)
         #expect(harness.store.timeZoneMismatch == nil)
         #expect(!FileManager.default.fileExists(atPath: harness.cache.userFolder(Self.user.id).path()))
+        #expect(harness.widget.read() == nil, "the widget shows the signed-out state")
+        #expect(harness.widgetReloads.withLock { $0 } == 2)
     }
 
     @Test("a load that queued up before a reset does nothing when its turn comes: not even the cache files return")

@@ -16,6 +16,9 @@ import os
 /// in to 42 again reads the status and the agenda, and a change of the server's zone, of a timetable or of an
 /// event reads the agenda again without the cache. 401s never reach this class: the middleware signs the session
 /// out and the call is simply abandoned.
+///
+/// The home-screen widget follows the agenda on hand (docs/app-ios.md §4 "위젯"): after every read, from the
+/// cache or the server, its snapshot is written to the app group, and `reset()` removes it.
 @MainActor
 @Observable
 final class AgendaStore {
@@ -72,6 +75,7 @@ final class AgendaStore {
 
     @ObservationIgnored private let client: Client
     @ObservationIgnored private let cache: AgendaCache
+    @ObservationIgnored private let widget: WidgetSnapshotStore?
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let currentTimeZone: @Sendable () -> TimeZone
     @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
@@ -84,18 +88,21 @@ final class AgendaStore {
     private static let logger = Logger(subsystem: "com.slotremind.app", category: "agenda")
 
     /// - Parameters:
+    ///   - widget: where the widget's snapshot goes; nil where there is no widget to feed (most tests).
     ///   - now: the clock; tests pin it.
     ///   - timeZone: the display zone, read at every refresh; `TimeZone.current` in the app.
     ///   - sleep: how to wait between the status reads of a requested sync; tests make it instant.
     init(
         client: Client,
         cache: AgendaCache,
+        widget: WidgetSnapshotStore? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         timeZone: @escaping @Sendable () -> TimeZone = { .current },
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) {
         self.client = client
         self.cache = cache
+        self.widget = widget
         self.now = now
         self.currentTimeZone = timeZone
         self.sleep = sleep
@@ -210,6 +217,7 @@ final class AgendaStore {
         if let departing {
             try? await cache.removeAll(userID: departing)
         }
+        try? await widget?.clear()
     }
 
     // MARK: - One refresh
@@ -252,6 +260,10 @@ final class AgendaStore {
             if syncState == .unknown {
                 syncState = .synced(lastSyncAt: cached.last_sync_at)
             }
+        }
+        if !restored.isEmpty {
+            await publishWidgetSnapshot()
+            guard self.generation == generation else { return }
         }
 
         if user.isDemo {
@@ -406,6 +418,8 @@ final class AgendaStore {
                 for (start, slice) in slices {
                     weeks[start] = Agenda(slice)
                 }
+                await publishWidgetSnapshot()
+                guard self.generation == generation else { return false }
                 for (start, slice) in slices {
                     try? await cache.save(slice, userID: user.id, weekStart: start, timeZone: zone)
                     guard self.generation == generation else { return false }
@@ -443,6 +457,16 @@ final class AgendaStore {
         if case .paused = syncState { return }
         syncState = .offline(lastSyncAt: syncState.lastSyncAt)
         Self.logger.notice("agenda offline: \(String(describing: failure), privacy: .public)")
+    }
+
+    // MARK: - The widget
+
+    /// The widget's snapshot of the agenda on hand (docs/app-ios.md §4 "위젯"): written after every read, from the
+    /// cache or the server; the store asks WidgetKit for the timelines again when it changed what the widget draws.
+    /// A write that fails is nothing to the app — the widget keeps what it had.
+    private func publishWidgetSnapshot() async {
+        guard let widget else { return }
+        try? await widget.write(WidgetSnapshot(items: allItems, now: now()))
     }
 
     // MARK: - Pure helpers

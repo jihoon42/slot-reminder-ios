@@ -4,9 +4,10 @@ import OpenAPIRuntime
 import SwiftUI
 
 /// Wires the live services together: the server from `API_BASE_URL` (with the middlewares of `APIClientFactory`),
-/// the Keychain, `UserDefaults`, the agenda cache in Application Support, APNs and the notification permission. Under `-uiTesting` (Debug only) everything
-/// is in memory or in a throwaway folder, `UITestTransport` plays the server and the permission and the token are
-/// faked, so that no system dialog comes up.
+/// the Keychain, `UserDefaults`, the agenda cache in Application Support, the widget's snapshot in the app group,
+/// APNs and the notification permission. Under `-uiTesting` (Debug only) everything is in memory or in a throwaway
+/// folder, `UITestTransport` plays the server, the permission and the token are faked, so that no system dialog
+/// comes up, and WidgetKit is not told anything.
 @MainActor
 enum AppDependencies {
     /// What the screens read from the environment: the stores, which talk to the same `Client`, the router that
@@ -50,7 +51,9 @@ enum AppDependencies {
                 APIClientFactory.make(baseURL: baseURL, token: { token }, onUnauthorized: { _ in })
             }
         )
-        let agenda = AgendaStore(client: client, cache: try AgendaCache.inApplicationSupport())
+        // nil when this build is not entitled to the app group (docs/app-ios.md §10): the widget then stays signed out.
+        let agenda = AgendaStore(
+            client: client, cache: try AgendaCache.inApplicationSupport(), widget: WidgetSnapshotStore.inAppGroup())
         let push = PushCoordinator(
             registrar: registrar, permissions: SystemNotificationPermissions(), defaults: .standard,
             remoteRegistration: { UIApplication.shared.registerForRemoteNotifications() })
@@ -106,7 +109,11 @@ enum AppDependencies {
             )
             let cacheRoot = FileManager.default.temporaryDirectory.appending(
                 path: "agenda-uitesting-\(UUID().uuidString)")
-            let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot))
+            // The widget's snapshot goes to the same throwaway folder and WidgetKit is not told: nothing of a test
+            // run reaches the home screen.
+            let widget = WidgetSnapshotStore(
+                directory: cacheRoot.appending(path: "widget", directoryHint: .isDirectory), reload: {})
+            let agenda = AgendaStore(client: client, cache: AgendaCache(root: cacheRoot), widget: widget)
             // The permission is faked — the system's dialog cannot be answered from a test — and so is APNs: the
             // token comes at once, so the fake server sees a registration with a token and its gateway.
             // The offer to turn notifications on is made only when asked for, so that screenshots are not covered.
