@@ -26,7 +26,7 @@ struct AppDelegateTests {
 
         let completedOnMain = await Self.tapped(delegate, with: response)
         #expect(completedOnMain)
-        #expect(harness.coordinator.takePendingRoute() == .evaluation(id: 7201))
+        #expect(harness.coordinator.takePendingRoute(for: .week) == .evaluation(id: 7201))
         #expect(harness.coordinator.weekTabRequests == 1)
     }
 
@@ -40,7 +40,7 @@ struct AppDelegateTests {
 
         let completedOnMain = await Self.tapped(delegate, with: response)
         #expect(completedOnMain)
-        #expect(harness.coordinator.takePendingRoute() == nil)
+        #expect(harness.coordinator.takePendingRoute(for: .week) == nil)
         #expect(harness.coordinator.weekTabRequests == 0)
     }
 
@@ -72,7 +72,7 @@ struct AppDelegateTests {
         #expect(await Self.tapped(delegate, with: response))
         #expect(harness.coordinator.weekTabRequests == 0)
         delegate.push = harness.coordinator
-        #expect(harness.coordinator.takePendingRoute() == .evaluation(id: 7201))
+        #expect(harness.coordinator.takePendingRoute(for: .week) == .evaluation(id: 7201))
         #expect(harness.coordinator.weekTabRequests == 1)
     }
 
