@@ -205,4 +205,6 @@ v1 개발 중에는 피그마를 쓰지 않는다. 토큰과 격자 규칙은 �
 - [ ] 2026-10-11 · Android 탭 바(fr, 360dp) · "Emploi du temps"가 두 줄로 접혀 탭 바가 다른 언어보다 높다 · Material `NavigationBar`의 라벨 그대로(ko·en은 한 줄); 줄이려면 iOS처럼 짧은 탭 이름을 카탈로그에 두는 결정이 먼저다
 - [ ] 2026-10-11 · Android 주간·상세 · 배경이 Material 3 baseline의 `surface`(인디고 primary에서 나온 연보라 틴트 `#FEF7FF`)라 iOS의 흰 `systemBackground`보다 색이 돈다 · §4.1 "텍스트·배경·구분선은 시스템 시맨틱 색"을 따랐다(동적 색은 끔); 흰 배경이 필요하면 토큰 표에 배경 역할을 더하는 결정이 먼저다
 - [ ] 2026-10-11 · Android 상세 시트 · 반 높이에서 열려 요약과 행 둘셋만 보이고 충돌·링크는 끌어올려야 보인다(iOS의 2026-10-06 항목과 같은 문제) · `ModalBottomSheet`의 기본 detent 그대로; `skipPartiallyExpanded`로 바로 전체로 열지 폴리시 패스에서 본다
+- [ ] 2026-10-16 · 홈(기준치 행, 375pt) · `ProgressView`의 라벨을 [왼쪽 기준치 | 오른쪽 남은 시간·"Reached"]로 두니 `List`가 행 구분선을 마지막 글자("Reached")의 왼쪽에 맞춰 오른쪽에만 짧게 긋는다(`screenshots/home-tab/home.png`) · 시스템 구분선 정렬 그대로 두었다; 폴리시 패스에서 `alignmentGuide(.listRowSeparatorLeading)`으로 행 전체에 맞출지 본다
+- [ ] 2026-10-16 · 홈(로그타임 footer) · 기준치를 다 넘기면 "{남은 날} days left · …" 줄이 사라져 달이 얼마나 남았는지는 보이지 않는다 · 필요량은 다음 기준치가 있을 때만 뜻이 있어 한 문장으로 묶었다; 남은 날만 따로 둘지 본다
 - [ ] 2026-10-11 · Android 주간 배너 · "Sign in"·"Switch time zone"·"Keep"이 `TextButton`이라 글자가 문구의 왼쪽 끝보다 안쪽(버튼 패딩 12dp)에서 시작해 들여 쓴 듯 보인다 · app-android.md §4의 `TextButton` 결정 그대로; 음수 오프셋으로 맞출지 본다
