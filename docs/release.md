@@ -38,6 +38,10 @@ Apple은 제출의 절반 이상을 24시간 안에, 90%를 48시간 안에 심�
 **10/14(수)**
 - [ ] 승인되면 자동 공개. 아니면 TestFlight 공개 링크로 대신한다
 
+**1.0.0 (2) — 알림 탭 크래시 수정(2026-10-16, 브랜치 `fix-notification-main-actor` → `release/1.0`)**
+- 1.0.0 (1)은 백그라운드에서 알림을 탭하면 죽었다(`docs/app-ios.md` §5.3-9). 빌드 번호만 2(`project.yml` `CURRENT_PROJECT_VERSION`), 버전은 1.0.0 그대로
+- [ ] (직접) PR 머지 → Archive → 업로드 → 내부 TestFlight에서 README "실제 로그인 확인" 13대로 확인 → 외부 TestFlight 그룹에 빌드 2 추가. 심사가 반려되면 빌드 2로 재제출
+
 ## 2. App Store Connect 입력값
 
 **앱 정보**
