@@ -79,6 +79,9 @@ struct ExamDetailView: View {
                         Image(systemName: Exam.openSlotSymbolName)
                             .foregroundStyle(Token.conflictBadge)
                     }
+                    // The row, not the header: a section header's label is its drawn text, uppercase on iOS 18.
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("exam.openSlot.\(Int(window.beginAt.timeIntervalSince1970))")
                 }
             } header: {
                 Text(

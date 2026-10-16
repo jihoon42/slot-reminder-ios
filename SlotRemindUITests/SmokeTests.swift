@@ -14,7 +14,7 @@ import XCTest
 /// reminder the window's, an exam reminder the exam's on the Home tab.
 final class SmokeTests: XCTestCase {
     @MainActor
-    func testReviewerLoginShowsTheFourTabsAndLogsOut() {
+    func testReviewerLoginShowsTheFiveTabsAndLogsOut() {
         let app = XCUIApplication()
         // Labels are looked up in English regardless of the simulator's language. The one-time offer to turn
         // notifications on is asked for: it comes up once the first agenda is in and is answered "Not now".
@@ -64,9 +64,13 @@ final class SmokeTests: XCTestCase {
         for part in ["Exam Rank 02", "1 conflict"] {
             XCTAssertTrue(examSummary.label.contains(part), "the exam summary lacks \(part): \(examSummary.label)")
         }
+        // The window's row, by identifier: a section header's label is its drawn text, uppercase on iOS 18 and
+        // as written on iOS 26.
+        let openSlot = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'exam.openSlot.'")).firstMatch
         XCTAssertTrue(
-            app.staticTexts["Open slots during the exam"].waitForExistence(timeout: 5),
-            "the exam sheet does not list the slot left open during the exam")
+            openSlot.waitForExistence(timeout: 5), "the exam sheet does not list the slot left open during the exam")
+        XCTAssertTrue(openSlot.label.contains("15 min"), openSlot.label)
         attachScreenshot(named: "detail-exam", whenStill: examSummary)
         app.buttons["exam.done"].tap()
         XCTAssertTrue(examSummary.waitForNonExistence(timeout: 5), "Done did not close the exam sheet")
