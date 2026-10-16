@@ -19,8 +19,12 @@ extension WidgetSnapshot {
                 break
             }
         }
-        evaluations.sort { ($0.beginAt, $0.id) < ($1.beginAt, $1.id) }
-        slotWindows.sort { ($0.beginAt, $0.endAt) < ($1.beginAt, $1.endAt) }
+        evaluations.sort { lhs, rhs in
+            lhs.beginAt != rhs.beginAt ? lhs.beginAt < rhs.beginAt : lhs.id < rhs.id
+        }
+        slotWindows.sort { lhs, rhs in
+            lhs.beginAt != rhs.beginAt ? lhs.beginAt < rhs.beginAt : lhs.endAt < rhs.endAt
+        }
         self.init(
             refreshedAt: now, evaluations: Array(evaluations.prefix(Self.evaluationLimit)), slotWindows: slotWindows)
     }

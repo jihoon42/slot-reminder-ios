@@ -54,11 +54,10 @@ struct WidgetSnapshotTests {
         #expect(
             snapshot.evaluations.map(\.id) == [3, 6, 2],
             "under way first, then by start; over, cancelled and completed left out")
-        #expect(
-            snapshot.evaluations[0]
-                == WidgetSnapshot.Evaluation(
-                    id: 3, projectName: "Philosophers", role: .corrector, beginAt: Self.at(-10), endAt: Self.at(20),
-                    hasConflict: true))
+        let underWay = WidgetSnapshot.Evaluation(
+            id: 3, projectName: "Philosophers", role: .corrector, beginAt: Self.at(-10), endAt: Self.at(20),
+            hasConflict: true)
+        #expect(snapshot.evaluations[0] == underWay)
         #expect(snapshot.evaluations[1].projectName == nil)
         #expect(snapshot.evaluations[1].role == .corrected)
         #expect(!snapshot.evaluations[1].hasConflict)
@@ -67,29 +66,40 @@ struct WidgetSnapshotTests {
 
     @Test("the open windows that have not ended and begin within two days go in whole, by start")
     func windows() {
-        let items = [
+        let twoDays = 48 * 60
+        let items: [AgendaItem] = [
             Self.window(from: -120, to: -60),
-            Self.window(from: 48 * 60 + 15, to: 48 * 60 + 60),
-            Self.window(from: 47 * 60, to: 49 * 60),
+            Self.window(from: twoDays + 15, to: twoDays + 60),
+            Self.window(from: twoDays - 60, to: twoDays + 60),
             Self.window(from: -30, to: 30),
             Self.window(from: 60, to: 120),
         ]
         let snapshot = WidgetSnapshot(items: items, now: Self.now)
-        #expect(
-            snapshot.slotWindows == [
-                WidgetSnapshot.SlotWindow(beginAt: Self.at(-30), endAt: Self.at(30)),
-                WidgetSnapshot.SlotWindow(beginAt: Self.at(60), endAt: Self.at(120)),
-                WidgetSnapshot.SlotWindow(beginAt: Self.at(47 * 60), endAt: Self.at(49 * 60)),
-            ])
+        let expected: [WidgetSnapshot.SlotWindow] = [
+            WidgetSnapshot.SlotWindow(beginAt: Self.at(-30), endAt: Self.at(30)),
+            WidgetSnapshot.SlotWindow(beginAt: Self.at(60), endAt: Self.at(120)),
+            WidgetSnapshot.SlotWindow(beginAt: Self.at(twoDays - 60), endAt: Self.at(twoDays + 60)),
+        ]
+        #expect(snapshot.slotWindows == expected)
         #expect(snapshot.evaluations.isEmpty)
     }
 
     @Test("at most twenty evaluations, the nearest ones")
     func limit() {
-        let items = (0..<25).map { Self.evaluation(Int64(24 - $0), from: (24 - $0) * 60, to: (24 - $0) * 60 + 30) }
+        // Twenty-five evaluations an hour apart, given in reverse so that the order is the snapshot's doing.
+        var items: [AgendaItem] = []
+        for ordinal in stride(from: 24, through: 0, by: -1) {
+            let start = ordinal * 60
+            items.append(Self.evaluation(Int64(ordinal), from: start, to: start + 30))
+        }
         let snapshot = WidgetSnapshot(items: items, now: Self.now)
         #expect(snapshot.evaluations.count == WidgetSnapshot.evaluationLimit)
-        #expect(snapshot.evaluations.map(\.id) == Array(0..<20))
+        var expected: [Int64] = []
+        for id in 0..<20 {
+            expected.append(Int64(id))
+        }
+        let ids: [Int64] = snapshot.evaluations.map { $0.id }
+        #expect(ids == expected)
     }
 
     /// (window start, window end, the moment, what remains — nil for nothing), minutes after noon.

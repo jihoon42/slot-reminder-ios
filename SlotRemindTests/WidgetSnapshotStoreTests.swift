@@ -20,16 +20,19 @@ struct WidgetSnapshotStoreTests {
     /// Wednesday 2026-10-07 12:00 KST.
     static let now = Date(timeIntervalSince1970: 1_791_342_000)
 
-    static func snapshot(refreshedAt: Date, evaluations: [Int64]) -> WidgetSnapshot {
-        WidgetSnapshot(
-            refreshedAt: refreshedAt,
-            evaluations: evaluations.map { id in
+    /// A snapshot with one evaluation per id, each at a fractional second so that the round trip is tested exactly.
+    static func snapshot(refreshedAt: Date, evaluations ids: [Int64]) -> WidgetSnapshot {
+        var evaluations: [WidgetSnapshot.Evaluation] = []
+        for id in ids {
+            let offset: TimeInterval = TimeInterval(id) * 3600.5
+            let isEven: Bool = id % 2 == 0
+            evaluations.append(
                 WidgetSnapshot.Evaluation(
-                    id: id, projectName: "Project \(id)", role: .corrected,
-                    beginAt: now.addingTimeInterval(TimeInterval(id) * 3600.5), endAt: now.addingTimeInterval(7200),
-                    hasConflict: id % 2 == 0)
-            },
-            slotWindows: [WidgetSnapshot.SlotWindow(beginAt: now, endAt: now.addingTimeInterval(900.25))])
+                    id: id, projectName: "Project \(id)", role: .corrected, beginAt: now.addingTimeInterval(offset),
+                    endAt: now.addingTimeInterval(7200), hasConflict: isEven))
+        }
+        let window = WidgetSnapshot.SlotWindow(beginAt: now, endAt: now.addingTimeInterval(900.25))
+        return WidgetSnapshot(refreshedAt: refreshedAt, evaluations: evaluations, slotWindows: [window])
     }
 
     static func store(in root: TemporaryRoot, reloads: OSAllocatedUnfairLock<Int>) -> WidgetSnapshotStore {

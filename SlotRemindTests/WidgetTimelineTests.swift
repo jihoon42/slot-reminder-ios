@@ -27,62 +27,94 @@ struct WidgetTimelineTests {
     }
 
     /// Two evaluations (13:00–13:30, 15:00–15:30) and two windows (12:30–14:00, 16:00–17:00).
+    static let firstEvaluation = evaluation(1, from: 60, to: 90)
+    static let secondEvaluation = evaluation(2, from: 180, to: 210)
+    static let earlyWindow = window(from: 30, to: 120)
+    static let lateWindow = window(from: 240, to: 300)
     static let full = WidgetSnapshot(
-        refreshedAt: now, evaluations: [evaluation(1, from: 60, to: 90), evaluation(2, from: 180, to: 210)],
-        slotWindows: [window(from: 30, to: 120), window(from: 240, to: 300)])
-    static let slotsOnly = WidgetSnapshot(
-        refreshedAt: now, evaluations: [], slotWindows: [window(from: 30, to: 120), window(from: 240, to: 300)])
+        refreshedAt: now, evaluations: [firstEvaluation, secondEvaluation], slotWindows: [earlyWindow, lateWindow])
+    static let slotsOnly = WidgetSnapshot(refreshedAt: now, evaluations: [], slotWindows: [earlyWindow, lateWindow])
     static let empty = WidgetSnapshot(refreshedAt: now, evaluations: [], slotWindows: [])
 
-    /// (name, snapshot, the moment in minutes after noon, the state).
-    static let stateTable: [(String, WidgetSnapshot?, Int, WidgetState)] = [
-        ("no snapshot", nil, 0, .signedOut),
-        ("before the first evaluation", full, 0, .evaluation(evaluation(1, from: 60, to: 90), isUnderWay: false)),
-        ("as it begins", full, 60, .evaluation(evaluation(1, from: 60, to: 90), isUnderWay: true)),
-        ("a minute before it ends", full, 89, .evaluation(evaluation(1, from: 60, to: 90), isUnderWay: true)),
-        ("as it ends: the next one", full, 90, .evaluation(evaluation(2, from: 180, to: 210), isUnderWay: false)),
-        ("after the last: the windows left", full, 210, .openSlots(count: 1, next: window(from: 240, to: 300))),
-        ("windows only, both ahead", slotsOnly, 0, .openSlots(count: 2, next: window(from: 30, to: 120))),
-        (
-            "the nearer one under way, cut to the quarter hour", slotsOnly, 37,
-            .openSlots(count: 2, next: window(from: 45, to: 120))
-        ),
-        ("as the nearer one ends", slotsOnly, 120, .openSlots(count: 1, next: window(from: 240, to: 300))),
-        ("after both", slotsOnly, 300, .openSlots(count: 0, next: nil)),
-        ("nothing at all", empty, 0, .openSlots(count: 0, next: nil)),
+    /// A row of `stateTable`: the moment in minutes after noon, and the state then.
+    struct StateCase: Sendable {
+        let name: String
+        let snapshot: WidgetSnapshot?
+        let minutes: Int
+        let expected: WidgetState
+    }
+
+    static let evaluationCases: [StateCase] = [
+        StateCase(name: "no snapshot", snapshot: nil, minutes: 0, expected: WidgetState.signedOut),
+        StateCase(
+            name: "before the first evaluation", snapshot: full, minutes: 0,
+            expected: WidgetState.evaluation(firstEvaluation, isUnderWay: false)),
+        StateCase(
+            name: "as it begins", snapshot: full, minutes: 60,
+            expected: WidgetState.evaluation(firstEvaluation, isUnderWay: true)),
+        StateCase(
+            name: "a minute before it ends", snapshot: full, minutes: 89,
+            expected: WidgetState.evaluation(firstEvaluation, isUnderWay: true)),
+        StateCase(
+            name: "as it ends: the next one", snapshot: full, minutes: 90,
+            expected: WidgetState.evaluation(secondEvaluation, isUnderWay: false)),
+        StateCase(
+            name: "after the last: the windows left", snapshot: full, minutes: 210,
+            expected: WidgetState.openSlots(count: 1, next: lateWindow)),
     ]
 
+    static let slotCases: [StateCase] = [
+        StateCase(
+            name: "windows only, both ahead", snapshot: slotsOnly, minutes: 0,
+            expected: WidgetState.openSlots(count: 2, next: earlyWindow)),
+        StateCase(
+            name: "the nearer one under way, cut to the quarter hour", snapshot: slotsOnly, minutes: 37,
+            expected: WidgetState.openSlots(count: 2, next: window(from: 45, to: 120))),
+        StateCase(
+            name: "as the nearer one ends", snapshot: slotsOnly, minutes: 120,
+            expected: WidgetState.openSlots(count: 1, next: lateWindow)),
+        StateCase(
+            name: "after both", snapshot: slotsOnly, minutes: 300, expected: WidgetState.openSlots(count: 0, next: nil)),
+        StateCase(
+            name: "nothing at all", snapshot: empty, minutes: 0, expected: WidgetState.openSlots(count: 0, next: nil)),
+    ]
+
+    static let stateTable: [StateCase] = evaluationCases + slotCases
+
     @Test("the state at a moment", arguments: stateTable)
-    func state(name: String, snapshot: WidgetSnapshot?, minutes: Int, expected: WidgetState) {
-        #expect(WidgetTimeline.state(of: snapshot, at: Self.at(minutes), timeZone: Self.seoul) == expected, "\(name)")
+    func state(_ row: StateCase) {
+        let state = WidgetTimeline.state(of: row.snapshot, at: Self.at(row.minutes), timeZone: Self.seoul)
+        #expect(state == row.expected, "\(row.name)")
     }
 
     @Test("the transitions are every start and end, in order and once")
     func transitions() {
-        #expect(WidgetTimeline.transitions(of: Self.full) == [30, 60, 90, 120, 180, 210, 240, 300].map(Self.at))
+        let fullMoments: [Date] = [30, 60, 90, 120, 180, 210, 240, 300].map(Self.at)
+        #expect(WidgetTimeline.transitions(of: Self.full) == fullMoments)
         let shared = WidgetSnapshot(
             refreshedAt: Self.now, evaluations: [Self.evaluation(1, from: 60, to: 120)],
             slotWindows: [Self.window(from: 30, to: 120)])
-        #expect(WidgetTimeline.transitions(of: shared) == [30, 60, 120].map(Self.at))
+        let sharedMoments: [Date] = [30, 60, 120].map(Self.at)
+        #expect(WidgetTimeline.transitions(of: shared) == sharedMoments)
     }
 
     @Test("without a snapshot a single signed-out entry at now")
     func signedOutEntries() {
-        #expect(
-            WidgetTimeline.entries(snapshot: nil, now: Self.at(7), timeZone: Self.seoul) == [
-                WidgetTimeline.Entry(date: Self.at(7), state: .signedOut)
-            ])
+        let timeline = WidgetTimeline.entries(snapshot: nil, now: Self.at(7), timeZone: Self.seoul)
+        let expected = [WidgetTimeline.Entry(date: Self.at(7), state: WidgetState.signedOut)]
+        #expect(timeline == expected)
     }
 
     @Test("the entries: now, every transition within a day, every quarter hour between, in order and once")
     func entries() throws {
         // A transition off the quarter hour (16:40–16:47) and one past the day (tomorrow 13:00).
+        let oddEvaluation = Self.evaluation(3, from: 280, to: 287)
+        let tomorrowEvaluation = Self.evaluation(4, from: 1500, to: 1530)
+        let evaluations: [WidgetSnapshot.Evaluation] = [
+            Self.firstEvaluation, Self.secondEvaluation, oddEvaluation, tomorrowEvaluation,
+        ]
         let snapshot = WidgetSnapshot(
-            refreshedAt: Self.now,
-            evaluations: Self.full.evaluations + [
-                Self.evaluation(3, from: 280, to: 287), Self.evaluation(4, from: 1500, to: 1530),
-            ],
-            slotWindows: Self.full.slotWindows)
+            refreshedAt: Self.now, evaluations: evaluations, slotWindows: Self.full.slotWindows)
         let start = Self.at(7)
         let timeline = WidgetTimeline.entries(snapshot: snapshot, now: start, timeZone: Self.seoul)
         let dates = timeline.map(\.date)
@@ -93,18 +125,21 @@ struct WidgetTimelineTests {
         for (earlier, later) in zip(dates, dates.dropFirst()) {
             #expect(later.timeIntervalSince(earlier) <= WidgetTimeline.fillInterval)
         }
-        let transitions = [30, 60, 90, 120, 180, 210, 240, 280, 287, 300].map(Self.at)
+        let transitions: [Date] = [30, 60, 90, 120, 180, 210, 240, 280, 287, 300].map(Self.at)
         #expect(Set(dates).isSuperset(of: transitions), "every transition of the day")
         #expect(!dates.contains(Self.at(1500)), "tomorrow's transition is the next timeline's")
         let quarterHours = dates.filter { $0.timeIntervalSince1970.truncatingRemainder(dividingBy: 900) == 0 }
         #expect(quarterHours.count == 96, "12:15 today to 12:00 tomorrow")
-        #expect(dates.count == 1 + 96 + 2, "now, the quarter hours, and the two transitions off them")
+        #expect(dates.count == 99, "now, the 96 quarter hours, and the two transitions off them")
 
         // The state of an entry is the state at its moment.
-        let states = Dictionary(uniqueKeysWithValues: timeline.map { ($0.date, $0.state) })
-        #expect(states[Self.at(60)] == .evaluation(Self.evaluation(1, from: 60, to: 90), isUnderWay: true))
-        #expect(states[Self.at(280)] == .evaluation(Self.evaluation(3, from: 280, to: 287), isUnderWay: true))
-        #expect(states[Self.at(287)] == .evaluation(Self.evaluation(4, from: 1500, to: 1530), isUnderWay: false))
+        var states: [Date: WidgetState] = [:]
+        for entry in timeline {
+            states[entry.date] = entry.state
+        }
+        #expect(states[Self.at(60)] == WidgetState.evaluation(Self.firstEvaluation, isUnderWay: true))
+        #expect(states[Self.at(280)] == WidgetState.evaluation(oddEvaluation, isUnderWay: true))
+        #expect(states[Self.at(287)] == WidgetState.evaluation(tomorrowEvaluation, isUnderWay: false))
     }
 
     @Test("a timeline that starts on a quarter hour does not count it twice")
@@ -112,18 +147,21 @@ struct WidgetTimelineTests {
         let timeline = WidgetTimeline.entries(snapshot: Self.empty, now: Self.now, timeZone: Self.seoul)
         #expect(timeline.count == 97)
         #expect(timeline.first?.date == Self.now)
-        #expect(timeline.last?.date == Self.at(24 * 60))
+        #expect(timeline.last?.date == Self.at(1440))
     }
+
+    /// Thursday 02:00–02:30 KST: 840 minutes after Wednesday noon.
+    static let thursdayEvaluation = evaluation(1, from: 840, to: 870)
 
     /// (name, state, the link).
     static let linkTable: [(String, WidgetState, String)] = [
-        ("signed out", .signedOut, "slotreminder://week"),
+        ("signed out", WidgetState.signedOut, "slotreminder://week"),
         (
-            "an evaluation on Thursday", .evaluation(evaluation(1, from: 14 * 60, to: 14 * 60 + 30), isUnderWay: false),
+            "an evaluation on Thursday", WidgetState.evaluation(thursdayEvaluation, isUnderWay: false),
             "slotreminder://week?day=2026-10-08"
         ),
-        ("a window today", .openSlots(count: 2, next: window(from: 30, to: 120)), "slotreminder://week?day=2026-10-07"),
-        ("no window", .openSlots(count: 0, next: nil), "slotreminder://week"),
+        ("a window today", WidgetState.openSlots(count: 2, next: earlyWindow), "slotreminder://week?day=2026-10-07"),
+        ("no window", WidgetState.openSlots(count: 0, next: nil), "slotreminder://week"),
     ]
 
     @Test("the link a state opens: the Week tab, at the day of what is shown", arguments: linkTable)
@@ -136,7 +174,7 @@ struct WidgetTimelineTests {
         #expect(WidgetLink.scheme == LoginLink.scheme)
         let paris = TimeZone(identifier: "Europe/Paris") ?? .gmt
         // Thursday 01:00 KST is still Wednesday in Paris.
-        let state = WidgetState.openSlots(count: 1, next: Self.window(from: 13 * 60, to: 13 * 60 + 60))
+        let state = WidgetState.openSlots(count: 1, next: Self.window(from: 780, to: 840))
         #expect(WidgetLink.url(for: state, timeZone: Self.seoul).absoluteString == "slotreminder://week?day=2026-10-08")
         #expect(WidgetLink.url(for: state, timeZone: paris).absoluteString == "slotreminder://week?day=2026-10-07")
     }
