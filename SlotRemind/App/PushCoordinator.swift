@@ -114,8 +114,14 @@ final class PushCoordinator {
     /// The user tapped a notification (or one started the app): the tab the route is for comes to the front and
     /// takes the route when it can.
     func opened(_ notice: PushNotice) {
-        pendingRoute = notice.route
-        switch notice.route.destination {
+        open(notice.route)
+    }
+
+    /// A route from outside — a tapped notification, or the widget's link (`AppLink`, docs/app-ios.md §4 "위젯"):
+    /// the tab it is for comes to the front and takes it when it can.
+    func open(_ route: PushRoute) {
+        pendingRoute = route
+        switch route.destination {
         case .week: weekTabRequests += 1
         case .home: homeTabRequests += 1
         }

@@ -6,7 +6,8 @@ import SwiftUI
 /// that completes loads the agenda and registers the install, a logout forgets the agenda, the timetables, the
 /// settings, the feeds, the history and a running event write, and another account taking the session over is
 /// both — with the tabs started over for the new user; a `slotreminder://auth` link finishes a login while this
-/// app's own login browser is up (§5.1), and is ignored at any other time. Leaving for the background sends a
+/// app's own login browser is up (§5.1), and is ignored at any other time; the widget's `slotreminder://week` link
+/// goes to the Week tab the way a tapped notification does (§4 "위젯"). Leaving for the background sends a
 /// settings change that is still waiting. A notification that arrives in the foreground refreshes the history and,
 /// when it is about the agenda, the agenda; one about an exam refreshes the Home tab (1.1), which every return to
 /// the foreground refreshes too once it has been read.
@@ -83,10 +84,15 @@ struct RootView: View {
                 Task { await home.load() }
             }
         }
-        // This app's own round trip only while its login browser is up (§5.1): any other such link carries
-        // somebody else's code and would sign this device in to their account.
+        // The widget's link takes the way of a tapped notification: the Week tab, at the day it names (`AppLink`).
+        // A login callback is this app's own round trip only while its login browser is up (§5.1): any other such
+        // link carries somebody else's code and would sign this device in to their account.
         .onOpenURL { url in
-            Task { await session.completeLogin(callback: url) }
+            if let route = AppLink.route(for: url) {
+                push.open(route)
+            } else {
+                Task { await session.completeLogin(callback: url) }
+            }
         }
     }
 }

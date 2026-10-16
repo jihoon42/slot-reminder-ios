@@ -200,6 +200,18 @@ struct PushCoordinatorTests {
         #expect(harness.coordinator.pendingRoute == nil)
     }
 
+    @Test("the widget's link is taken like a tapped notification: a route the Week tab picks up")
+    func openRoute() throws {
+        let harness = try Harness(responses: [])
+        let day = PushRoute.day(LocalDate(year: 2026, month: 10, day: 8))
+        harness.coordinator.open(day)
+        #expect(harness.coordinator.pendingRoute == day)
+        #expect(harness.coordinator.weekTabRequests == 1 && harness.coordinator.homeTabRequests == 0)
+        #expect(harness.coordinator.takePendingRoute(for: .home) == nil)
+        #expect(harness.coordinator.takePendingRoute(for: .week) == day)
+        #expect(harness.coordinator.pendingRoute == nil)
+    }
+
     @Test("a notification in the foreground is counted, the same one twice being two")
     func received() throws {
         let harness = try Harness(responses: [])
