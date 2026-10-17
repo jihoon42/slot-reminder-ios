@@ -278,6 +278,8 @@ struct BaselineRow: View {
                 }
             }
         }
+        // The separator under the row runs from the row's leading edge, not from the right-hand text's.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.baseline.\(baseline.hours)")
     }
