@@ -22,9 +22,15 @@
 | `.github/workflows/ci.yml` | **PR에서만** 도는 CI(macOS 분은 10배; `*.md`·`docs/`만 바뀐 PR은 건너뛴다) — xcodegen → `make lint`(swift-format + `check-design.sh`) → iPhone 16 시뮬레이터 테스트. CI는 macos-15 이미지 기본 Xcode(16.4, iOS 18.5 시뮬레이터)로 돌고 로컬은 최신 iOS라, 날짜·시간 포맷은 로컬 통과 ≠ CI 통과다. 구형 iOS 검증이라 일부러 둔다. |
 | `.swift-format` | 코드 스타일(들여쓰기 4, 120자, 강제 언래핑 금지) |
 
-## 처음 한 번
+## 처음 한 번 — 새 클론에서 빌드·테스트
 
-1. **Xcode 16.4 이상**(App Store; 이 맥은 27.0으로 확인). Command Line Tools만으로는 `xcodebuild`도 시뮬레이터도 없다.
+이 저장소 하나로 끝난다 — **서버 저장소·환경 변수·서명 설정 없이** 아래 순서대로 `make test`와 Release 컴파일까지 간다(2026-10-17, `origin/main` d4ae0cf를 원격 URL에서 새로 클론해 확인, 브랜치 `judge-build-check`). 서버 스펙은 `Packages/APIClient/Sources/APIClient/openapi.yaml`에 복사돼 있고(원본 서버 커밋은 `openapi.commit`), 형제 폴더 `../server`는 스펙을 다시 가져오는 `make spec` 때만 본다. `Config/Local.xcconfig`(서명 팀)는 없어도 된다(`#include?`; 실기기 때만 만든다, 아래 "실기기"). 네트워크는 첫 빌드가 패키지를 받을 때 필요하다.
+
+0. 클론. 서버 저장소는 옆에 없어도 된다.
+   ```sh
+   git clone https://github.com/jihoon42/slot-reminder-ios.git && cd slot-reminder-ios
+   ```
+1. **Xcode 16.4 이상**(App Store; CI는 16.4, 이 맥은 27.0으로 확인). Command Line Tools만으로는 `xcodebuild`도 시뮬레이터도 없다.
    ```sh
    sudo xcode-select -s /Applications/Xcode.app
    sudo xcodebuild -license accept
@@ -36,8 +42,17 @@
    xcrun simctl create "iPhone 16" com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-27-0
    xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation com.apple.CoreSimulator.SimRuntime.iOS-27-0
    ```
-2. `brew install xcodegen`
-3. `make generate && open SlotRemind.xcodeproj` — Xcode가 swift-openapi-generator 플러그인 신뢰를 물으면 **Trust & Enable**. 명령줄(`make build`·`make test`)은 `-skipPackagePluginValidation`으로 그 물음을 건너뛴다.
+2. `brew install xcodegen`(2.40 이상; 2.46.0으로 확인).
+3. `make generate` — `project.yml`에서 `SlotRemind.xcodeproj`를 만든다(0.1초; 생성물이라 커밋하지 않는다). Xcode로 보려면 `open SlotRemind.xcodeproj` — Xcode가 swift-openapi-generator 플러그인 신뢰를 물으면 **Trust & Enable**. 명령줄(`make build`·`make test`)은 `-skipPackagePluginValidation`으로 그 물음을 건너뛴다.
+4. `make test` — 단위 + APIClient 패키지 + UI 스모크를 iPhone 16 시뮬레이터에서. 첫 실행은 swift-openapi-* 세 패키지와 그 의존성을 GitHub에서 받고 생성기 플러그인을 빌드한 뒤 돈다: 새 클론에서 **6분 33초, 542건 통과**(M1 Pro 16 GB), `DerivedData/` 1.4 GB. 로그에 `error: the following command failed with exit code 0 but produced no further output`(APIClient의 생성 소스 둘)와 `public import … was not used` 경고 36개가 보이는데, 생성 코드의 경고를 `-quiet`가 그렇게 찍는 것이라 명령의 종료 코드가 0이면 통과다 — 결과는 `TestResults.xcresult`로 본다(아래 "명령"). 패키지 버전은 **떠다닌다**: `Package.resolved`를 커밋하지 않으므로(`.gitignore`) `Package.swift`의 `from:` 범위 안의 최신이 풀린다 — 확인 때 generator 1.14.1·runtime 1.13.1·urlsession 1.3.2(이 맥의 작업 사본은 1.13.1·1.12.1·1.3.1), 둘 다 초록.
+5. Release 구성이 서명 없이 컴파일되는지(앱 + 위젯 익스텐션, 기기 SDK — 심사·제출 전 확인):
+   ```sh
+   xcodebuild -scheme SlotRemind -configuration Release -destination 'generic/platform=iOS' \
+     -derivedDataPath DerivedData -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build
+   ```
+   새 클론에서 4분 33초에 `** BUILD SUCCEEDED **`: `DerivedData/Build/Products/Release-iphoneos/SlotRemind.app`(안에 `PlugIns/SlotRemindWidget.appex`, `Info.plist`의 `API_BASE_URL`은 운영 주소). 경고는 4번과 같은 생성 코드의 36개뿐. `-skipPackagePluginValidation`은 Makefile과 같은 이유로 넣는다(플러그인을 Xcode에서 신뢰한 적 없는 맥에서는 검증이 빌드를 막는다 — 이 맥은 이미 신뢰한 상태(`~/Library/org.swift.swiftpm/security/plugins.json`)라 플래그 없는 명령의 그 경우는 확인하지 못했다). `-derivedDataPath DerivedData`는 `make test`가 받아 둔 패키지를 다시 쓰려는 것이라 빼도 된다(그러면 `~/Library/Developer/Xcode/DerivedData`에 받는다).
+
+`make lint`도 새 클론에서 그대로 통과한다(`swift format`은 Xcode 16부터 들어 있다).
 
 ## 명령
 
@@ -49,6 +64,7 @@
 | `make test` | 단위(Swift Testing) + APIClient 패키지 테스트 + UI 스모크. 결과 번들 `TestResults.xcresult` |
 | `make lint` / `make format` | swift-format 검사(경고도 실패, 위젯 폴더 포함) + `scripts/check-design.sh`(앱·위젯) + `scripts/check-isolation.sh` / 자동 정리 |
 | `make clean` | DerivedData, 생성 프로젝트, 결과 번들, 패키지 `.build` 삭제 |
+| `xcodebuild -scheme SlotRemind -configuration Release -destination 'generic/platform=iOS' -derivedDataPath DerivedData -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build` | Release 구성이 서명 없이 컴파일되는지(앱 + 위젯 appex; 위 "처음 한 번" 5) |
 | `python3 scripts/make_icon.py SlotRemind/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` | 앱 아이콘 1024 PNG를 다시 그린다(Pillow 필요: `pip3 install Pillow`; 색·깊이는 스크립트 상수). `../design/icon/AppIcon-1024.png`와 픽셀이 같다 |
 
 375pt 폭 확인은 SE 시뮬레이터로, 실패 내용은 결과 번들에서:
@@ -58,7 +74,7 @@ DESTINATION='platform=iOS Simulator,name=iPhone SE (3rd generation)' make test
 xcrun xcresulttool get test-results tests --path TestResults.xcresult
 ```
 
-Xcode 없이(Command Line Tools만) 되는 것은 패키지뿐 — 스펙에서 생성이 되는지와 `AuthMiddleware`를 확인한다:
+Xcode 없이(Command Line Tools만) 되는 것은 패키지뿐 — 스펙에서 생성이 되는지와 `AuthMiddleware`를 확인한다(새 클론에서 `swift build` 52초 — 생성기 빌드 포함 —, 테스트 11건 6초; 2026-10-17):
 
 ```sh
 cd Packages/APIClient && swift build && swift test --disable-xctest
@@ -129,6 +145,7 @@ xcrun simctl launch --terminate-running-process booted com.slotremind.app -uiTes
 
 ## 상태
 
+- **judge-build-check(심사위원 입장의 새 클론 빌드 확인 + `campus_id` 없는 `/me`) — 로컬 완료(2026-10-17, 브랜치 `judge-build-check`, `origin/main` d4ae0cf 기준), PR은 사용자.** ① 원격 URL로 새로 클론해 README의 명령만으로 `make generate`(0.1초) → `make test`(6분 33초, 542건 통과) → Release 구성의 서명 없는 컴파일(4분 33초, 앱 + 위젯 appex) → `make lint`가 전부 통과: 서버 저장소·환경 변수·`Local.xcconfig` 없이 된다. 발견은 위 "처음 한 번"에 적었다 — 클론 명령이 없었다, `../server`는 `make spec`에만 필요하다, `Package.resolved`를 커밋하지 않아 패키지 버전이 떠다닌다(클론은 generator 1.14.1·runtime 1.13.1·urlsession 1.3.2로 초록), `-quiet` 로그의 `error: … exit code 0` 두 줄과 생성 코드 경고 36개는 실패가 아니다, Release 명령에는 `-skipPackagePluginValidation`을 넣는다. 코드는 바꾸지 않았다. ② 서버 `pre-submission` 054ef9f(일요일 배포 예정)가 데모 계정의 `/me`에서 `campus_id`를 뺀다: 고정 스펙 527211e에서 `User.campus_id`는 `required` 밖(생성 타입 `Int?`)이라 앱 코드는 그대로이고, 픽스처 `me-demo.json`과 `SessionStoreTests` 둘(생성 타입 디코드 → `campusID` nil; 캐시된 캠퍼스 −1이 `getMe` 뒤 없음으로 바뀌어 설정의 캠퍼스 행이 빠진다, `docs/app-ios.md` §6·§9)을 더했다. `make lint`·`make test`(iPhone 16, 544건) 초록.
 - **polish-1.1(1.1 손질) — 로컬 완료(2026-10-17, 브랜치 `polish-1.1`, `origin/main` 기준), PR은 사용자.** `docs/design.md` §10의 1.1 항목 넷(모두 [x]): ① 위젯의 안심 상태 — 머리 "No evaluation"은 그대로, 제목 "No open slots" → **"All clear"**(ko "조용해요", fr "Tout est calme"), 부제 "Next two days" → "No open slots in the next two days"(ko "이틀 안에 열린 슬롯 없음", fr "Aucun slot ouvert d'ici deux jours"; 위젯 카탈로그 키 둘을 바꿔 15개 그대로); ② 위젯 부제 "{시각} · {역할}"이 한 줄에 안 들어가면(iOS 26의 "Oct 14 at 9:30 AM", ko "10월 14일 오전 9:30") `ViewThatFits`로 날짜 줄 + "{시각} · {역할}" 줄의 두 줄(순수 `WidgetText.day`·`clock`·`isWithinWeek`, `WidgetTextTests`), Preview "Next evaluation"에 8일 뒤 평가 항목(`WidgetSamples.evaluationAWeekOn`); ③ 홈 기준치 행의 구분선을 `alignmentGuide(.listRowSeparatorLeading)`으로 행의 왼쪽 끝부터; ④ 기준치가 있고 다 넘기면 로그타임 footer에 "{남은 날} days left this month."(`HomeText.daysLeftNote`, `LogtimeSummary.isEveryBaselineReached`, 앱 카탈로그 키 하나, 테스트). 그리고 `docs/release.md` §7 — 1.1.0의 App Store "새로운 기능"(ko·en)과 리뷰 노트에 덧붙일 한 줄. 빌드 번호는 그대로 1.1.0 (2). 검증: `make lint` 통과, `make test` 초록 — iPhone 16(539건; 아래 CI 수정 뒤 542건). Preview와 홈 화면 위젯의 실제 모습은 Xcode·시뮬레이터에서(사용자). **PR CI 수정(2026-10-17)**: 러너(Xcode 16.4, iOS 26.2 시뮬레이터)에서 `HomeStoreTests.load()`가 떨어진 것은 남은 날 계산이 아니라 가짜 트랜스포트의 순서였다 — `HomeStore.load()`의 두 읽기가 동시에 나가는데 `FakeTransport`가 응답을 닿는 순서로 주어, 시험 요청이 먼저 닿자 두 픽스처가 뒤바뀌어 둘 다 디코드에 실패했다(네 `#expect` 전부 nil). `FakeTransport.Scripted.forOperation`으로 응답을 operation에 묶고 (`HomeStoreTests.answers`, `FakeTransportTests` 3건, `docs/app-ios.md` §9) 앱 코드는 바꾸지 않았다.
 - **widget-small(1.1 홈 화면 소형 위젯) — 로컬 완료(2026-10-17, 브랜치 `widget-small`, `origin/main` 기준), PR·시뮬레이터 홈 화면에 올려 보기(위 "서버 없이 화면 보기")·실기기의 App Groups 켜기(위 "실기기")는 사용자.** 버전 **1.1.0 (2)**(빌드 번호만 올림). 위젯 익스텐션 타깃 `SlotRemindWidget`(번들 `com.slotremind.app.widget`, 앱에 내장, 소형 한 가지): 상태 셋 — **다음 평가**(`person.2` + 프로젝트명 + "Thu 2:00 PM · Eval", 시작했으면 "Now", 충돌이면 `exclamationmark.triangle`) / **평가 없음**(`clock` + "2 open slots" + "Thu, 2:00 – 4:00 PM", 없으면 "All clear" + "No open slots in the next two days" — polish-1.1부터; 그 전은 "No open slots" + "Next two days") / **로그인 필요**("Sign in") — `docs/app-ios.md` §4.1이 결정과 근거, `design.md` §4.2·§4.4·§6. **네트워크 없음**: `AgendaStore`가 아젠다를 적용할 때마다(캐시 복원·`getAgenda` 답) `WidgetSnapshot`(읽은 시각, 끝나지 않은 예정 평가 ≤20, 48시간 안의 열린 슬롯 창)을 앱 그룹 `group.com.slotremind.app`의 `widget/snapshot-v1.json`에 쓰고(`WidgetSnapshotStore`), 내용이 바뀌었을 때만 `WidgetCenter.reloadTimelines`; `reset()`(로그아웃·계정 삭제·계정 전환·세션 만료)이 지운다 — 파일 없음 = 로그인 필요. 타임라인은 순수 `WidgetTimeline`(now + 24시간 안의 전환 시각(평가·창의 시작·끝) + 벽시계 15분 경계 전부, `.atEnd`; 진행 중인 창은 앱과 같은 15분 올림). 탭 = `slotreminder://week?day=YYYY-MM-DD` → `RootView.onOpenURL` → 순수 `AppLink` → `PushCoordinator.open` → 주간 탭에서 `Router.resolve`(푸시 탭과 한 길; 로그인 콜백 `auth`는 전처럼 `SessionStore`). 공유 조각 `SlotRemind/Widget/`(+ `TimeRules`·`DesignTokens`·`Colors.xcassets`)은 두 타깃에 컴파일되고 APIClient를 모른다; colorset을 `Assets.xcassets`에서 **`Colors.xcassets`로 분리**(`Assets.xcassets`에는 AppIcon만). 위젯 전용 String Catalog en·ko·fr 15개 키. `make lint`가 `check-design.sh`를 위젯 폴더에도 돌린다. 검증: `make lint` 통과, `make test` 초록 — iPhone 16 538건(`xcresulttool` 집계; 앱 단위 526 = home-tab 뒤의 것 + `WidgetSnapshot` 5·`WidgetTimeline` 7·`WidgetText` 2·`WidgetSnapshotStore` 4·`AppLink` 2·`AgendaStore` +1·`PushCoordinator` +1, 패키지, UI 스모크 1 — 스모크는 바뀐 것 없음), 빌드된 `.app/PlugIns/SlotRemindWidget.appex`의 버전·빌드가 앱과 같고(1.1.0 (2)) `Assets.car`에 colorset 15개가 들어 있음. Preview 셋(`WidgetPreviews`)은 Xcode에서 보는 것이라 CLI로 확인하지 못했다. 한계: 앱을 열어야 스냅샷이 갱신된다(`docs/app-ios.md` §12-16).
 - **home-tab(1.1 홈 탭) — 로컬 완료(2026-10-16, 브랜치 `home-tab`, `origin/main` 기준), PR·TestFlight 1.1 빌드·운영 서버 확인(위 "실제 로그인 확인" 14)은 사용자.** `main`은 1.1 개발 줄이고 1.0.0 (1)은 `release/1.0`(태그 `v1.0.0-build1`)에서 심사 중. 버전 **1.1.0 (1)**(`MARKETING_VERSION`; 서버는 기기의 `app_version` 앞 숫자가 1.1.0 이상인 계정에만 시험 알림을 계획한다 — `AppVersionTests`가 번들 값을 본다). `make spec`(서버 527211e, `origin/main`과 같은 트리: `GET /me/logtime`·`GET /me/exams`·알림 종류 11종). **홈 탭이 첫 탭**(`docs/app-ios.md` §4 "홈"): 로그타임 절(이달 인정 시간, 상한에 잘린 날의 접속 시간, 기준치 40·80마다 `ProgressView` 행, 상한·남은 날·하루 필요량 footer, 날짜별 화면)과 시험 절(끝나지 않은 신청, 충돌 `exclamationmark.triangle`·시험 중 열린 슬롯 `clock.badge.exclamationmark` 배지, 시험 상세 시트), `enabled: false`인 절은 숨기고 둘 다 꺼진 계정은 빈 상태 한 줄; 순수 `LogtimeSummary`(월 집계·상한 적용·기준치 진행률·남은 날·필요량)·`ExamSelection`·`HomeText`; `HomeStore`(두 호출 동시에, 탭 진입·당기기(+42 동기화 요청)·포그라운드·시험 푸시). 알림 이력은 11종에 **모르는 종류 행도 보통 행으로**(패키지 `UnknownKindMiddleware`가 `listNotifications` 답을 고쳐 페이지가 통째로 깨지지 않게); 푸시 `exam_reminder`·`exam_conflict`·`exam_slot_open`은 `PushRoute.exam` → **홈 탭**에서 시험 상세 시트(`Router.exam`: 홈 스토어 → `listExams`), 모르는 kind는 전처럼 주간 탭. 가짜 서버의 로그타임(서버 데모 시드 패턴)·시험(주마다 금요일, 수업 충돌 + 열린 창)·`-uiTestOpenPush exam_*`, `scripts/push-samples` 11종, 스모크(홈 탭 → 시험 시트 → 주간 … → `exam_reminder`로 켠 재시작), Preview 라이트·다크, 문자열 ko·fr. 검증: `make lint` 통과, `make test` 초록 — iPhone 16(아래 PR 설명의 건수). `AppDelegate`·알림 델리게이트(`willPresent`·`didReceive`)는 손대지 않았다(다른 브랜치 `fix-notification-main-actor`가 고치는 중). 1.1 심사의 데모 시드 요구는 `docs/app-ios.md` §12-15(시드 코드 변경 없음; `.env`의 데모 캠퍼스 기준치·상한, 매일 재시드, `DEMO_EXAM_NOTICES` 유지).
