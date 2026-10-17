@@ -309,6 +309,43 @@ struct SessionStoreTests {
         #expect(request.authorization == "Bearer \(Self.fixtureToken)")
     }
 
+    // The spec's `User` lists `campus_id` among its optional properties, so a `/me` without the key decodes
+    // (generated: `campus_id: Swift.Int?`). The server leaves it out for the demo account, whose seed campus is
+    // no 42 campus (server 054ef9f, 2026-10-17); before that it sent the seed's `-1`.
+
+    @Test("a /me without campus_id decodes, and the user it makes has no campus")
+    func profileWithoutCampusDecodes() throws {
+        let schema = try Fixtures.decode(Components.Schemas.User.self, from: "me-demo")
+        #expect(schema.campus_id == nil)
+        let user = User(schema)
+        #expect(user.campusID == nil)
+        #expect(user.id == -1 && user.login == "demo" && user.isDemo && user.displayName == nil)
+    }
+
+    @Test("a getMe answer without campus_id replaces the cached campus with none, and the settings row with it")
+    func relaunchWithoutCampus() async throws {
+        // The profile cached from a server that still sent the seed's campus.
+        let cached = User(
+            id: -1, login: "demo", displayName: nil, imageURL: nil, campusID: -1, timeZoneIdentifier: "Asia/Seoul",
+            locale: .en, isDemo: true, createdAt: Self.fixedNow)
+        let harness = try Harness(
+            responses: [.json(status: 200, fixture: "me-demo")],
+            secrets: try await Self.seededSecrets(),
+            cachedUser: cached
+        )
+        #expect(harness.store.state.user?.campusID == -1)
+
+        await harness.store.refresh()
+        let refreshed = try #require(harness.store.state.user)
+        #expect(refreshed.campusID == nil)
+        #expect(refreshed.id == -1 && refreshed.login == "demo" && refreshed.isDemo)
+        #expect(refreshed.timeZoneIdentifier == "Asia/Seoul" && refreshed.locale == .en)
+        // The settings screen reads `session.state.user`: a nil campus means no "Campus" row (docs/app-ios.md §4).
+        // The cache keeps the same profile, so the next launch does not bring the campus back.
+        let saved = try #require(harness.profiles.load())
+        #expect(saved == refreshed)
+    }
+
     @Test("a relaunch without a cached profile fetches it before showing the app")
     func relaunchWithoutProfile() async throws {
         let harness = try Harness(
