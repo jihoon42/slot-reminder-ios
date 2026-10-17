@@ -34,6 +34,9 @@ struct LogtimeSummary: Equatable, Sendable {
     /// The first mark not reached yet.
     var nextBaseline: Baseline? { baselines.first { !$0.isReached } }
 
+    /// There are marks and every one is reached: nothing is left to pace towards.
+    var isEveryBaselineReached: Bool { !baselines.isEmpty && nextBaseline == nil }
+
     /// What each of the days left has to count for the next mark to be reached by the end of the month; nil
     /// without a mark to reach or a day left.
     var secondsPerDayNeeded: Int? {

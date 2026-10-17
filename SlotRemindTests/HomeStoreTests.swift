@@ -7,7 +7,9 @@ import Testing
 @testable import SlotRemind
 
 /// The Home tab's store (docs/app-ios.md §6) against a scripted server: both reads at once with their queries, one
-/// failing while the other answers, both failing, what a logout forgets, and a late answer.
+/// failing while the other answers, both failing, what a logout forgets, and a late answer. The two reads reach
+/// the server in either order (CI's runner had the exams first, 2026-10-17), so every answer is scripted for its
+/// operation (`answers`).
 @MainActor
 @Suite("HomeStore")
 struct HomeStoreTests {
@@ -37,13 +39,16 @@ struct HomeStoreTests {
         }
     }
 
-    /// The scripted server answers in the order asked; the two go out at once, so the fixtures are the same shape
-    /// whichever comes first — the store reads each answer by its operation.
+    /// The two answers of one `load()`, each held for its own read.
+    static func answers(logtime: FakeTransport.Scripted, exams: FakeTransport.Scripted) -> [FakeTransport.Scripted] {
+        [.forOperation("getLogtime", logtime), .forOperation("listExams", exams)]
+    }
+
     @Test("both reads go out at once: the month without a parameter, the exams for today through sixty days")
     func load() async throws {
-        let harness = try Harness(responses: [
-            .json(status: 200, fixture: "logtime"), .json(status: 200, fixture: "exams"),
-        ])
+        let harness = try Harness(
+            responses: Self.answers(
+                logtime: .json(status: 200, fixture: "logtime"), exams: .json(status: 200, fixture: "exams")))
         await harness.store.load()
         #expect(harness.store.loadState == .loaded && harness.store.isFirstLoadOver)
         #expect(harness.store.logtime?.countedSeconds == 135_000)
@@ -69,9 +74,10 @@ struct HomeStoreTests {
 
     @Test("an account the mirrors are off for loads as such: enabled false, nothing listed")
     func disabled() async throws {
-        let harness = try Harness(responses: [
-            .json(status: 200, fixture: "logtime-disabled"), .json(status: 200, fixture: "exams-disabled"),
-        ])
+        let harness = try Harness(
+            responses: Self.answers(
+                logtime: .json(status: 200, fixture: "logtime-disabled"),
+                exams: .json(status: 200, fixture: "exams-disabled")))
         await harness.store.load()
         #expect(harness.store.loadState == .loaded)
         #expect(harness.store.logtime?.isEnabled == false && harness.store.exams?.isEnabled == false)
@@ -79,9 +85,9 @@ struct HomeStoreTests {
 
     @Test("a month that cannot be read is an unexpected answer; the exams still arrive")
     func badMonth() async throws {
-        let harness = try Harness(responses: [
-            .json(status: 200, fixture: "logtime-bad-month"), .json(status: 200, fixture: "exams"),
-        ])
+        let harness = try Harness(
+            responses: Self.answers(
+                logtime: .json(status: 200, fixture: "logtime-bad-month"), exams: .json(status: 200, fixture: "exams")))
         await harness.store.load()
         #expect(harness.store.loadState == .failed(.unexpectedResponse(status: 200)))
         #expect(harness.store.logtime == nil && harness.store.exams?.items.count == 2)
@@ -90,11 +96,11 @@ struct HomeStoreTests {
 
     @Test("one read failing keeps the other's answer and what was loaded before; both failing says the first")
     func failures() async throws {
-        let harness = try Harness(responses: [
-            .json(status: 200, fixture: "logtime"), .json(status: 200, fixture: "exams"),
-            .networkFailure, .json(status: 200, fixture: "exams-empty"),
-            .status(500), .networkFailure,
-        ])
+        let harness = try Harness(
+            responses: Self.answers(
+                logtime: .json(status: 200, fixture: "logtime"), exams: .json(status: 200, fixture: "exams"))
+                + Self.answers(logtime: .networkFailure, exams: .json(status: 200, fixture: "exams-empty"))
+                + Self.answers(logtime: .status(500), exams: .networkFailure))
         await harness.store.load()
         await harness.store.load()
         #expect(harness.store.loadState == .failed(.network))
@@ -107,7 +113,7 @@ struct HomeStoreTests {
 
     @Test("a 503 is the server saying it cannot")
     func serviceUnavailable() async throws {
-        let harness = try Harness(responses: [.status(503), .status(503)])
+        let harness = try Harness(responses: Self.answers(logtime: .status(503), exams: .status(503)))
         await harness.store.load()
         #expect(harness.store.loadState == .failed(.serviceUnavailable))
         #expect(harness.store.logtime == nil && harness.store.exams == nil)
@@ -116,7 +122,9 @@ struct HomeStoreTests {
     @Test("a logout forgets everything; an answer that comes back after it changes nothing")
     func reset() async throws {
         let gate = GatedTransport(
-            FakeTransport([.json(status: 200, fixture: "logtime"), .json(status: 200, fixture: "exams")]))
+            FakeTransport(
+                Self.answers(
+                    logtime: .json(status: 200, fixture: "logtime"), exams: .json(status: 200, fixture: "exams"))))
         let client = Client(
             serverURL: try #require(URL(string: "https://api.example.com/v1")),
             configuration: APIClientFactory.configuration, transport: gate,
@@ -131,9 +139,9 @@ struct HomeStoreTests {
         await loading.value
         #expect(store.loadState == .idle && store.logtime == nil && store.exams == nil, "the late answers are dropped")
         // The same user's profile refreshed: nothing is forgotten.
-        let harness = try Harness(responses: [
-            .json(status: 200, fixture: "logtime"), .json(status: 200, fixture: "exams"),
-        ])
+        let harness = try Harness(
+            responses: Self.answers(
+                logtime: .json(status: 200, fixture: "logtime"), exams: .json(status: 200, fixture: "exams")))
         await harness.store.load()
         harness.store.sessionUserChanged(from: AgendaStoreTests.user, to: AgendaStoreTests.user)
         #expect(harness.store.loadState == .loaded && harness.store.logtime != nil)

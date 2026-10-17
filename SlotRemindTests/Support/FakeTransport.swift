@@ -3,6 +3,9 @@ import HTTPTypes
 import OpenAPIRuntime
 
 /// A scripted server (docs/app-ios.md §9): every request pops the next response, and what was sent is recorded.
+/// Reads that go out at once (`HomeStore.load`) reach it in either order, so their answers are scripted for an
+/// operation (`forOperation`): a request takes the first answer scripted for its own operation, or the first
+/// scripted for none; an answer scripted for another operation waits for that one.
 actor FakeTransport: ClientTransport {
     enum Scripted: Sendable {
         /// A JSON body from `SlotRemindTests/Fixtures/<fixture>.json`.
@@ -11,6 +14,8 @@ actor FakeTransport: ClientTransport {
         case status(Int)
         /// No response at all: the transport throws `URLError`.
         case networkFailure
+        /// `response`, but only to a request of `operationID` (the spec's operationId, "getLogtime").
+        indirect case forOperation(_ operationID: String, _ response: Scripted)
     }
 
     struct Recorded: Sendable {
@@ -49,8 +54,27 @@ actor FakeTransport: ClientTransport {
                 body: data
             )
         )
-        guard !responses.isEmpty else { throw Failure.unexpectedRequest(operationID: operationID) }
-        switch responses.removeFirst() {
+        guard let index = nextIndex(for: operationID) else {
+            throw Failure.unexpectedRequest(operationID: operationID)
+        }
+        return try serve(responses.remove(at: index))
+    }
+
+    /// The answer for a request of `operationID`: the first scripted for it, else the first scripted for no
+    /// operation in particular. One scripted for another operation is left for that one.
+    private func nextIndex(for operationID: String) -> Int? {
+        responses.firstIndex { scripted in
+            if case .forOperation(let scriptedFor, _) = scripted {
+                return scriptedFor == operationID
+            }
+            return true
+        }
+    }
+
+    private func serve(_ scripted: Scripted) throws -> (HTTPResponse, HTTPBody?) {
+        switch scripted {
+        case .forOperation(_, let response):
+            return try serve(response)
         case .networkFailure:
             throw URLError(.notConnectedToInternet)
         case .status(let code):

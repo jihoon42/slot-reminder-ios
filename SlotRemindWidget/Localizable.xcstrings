@@ -71,6 +71,23 @@
         }
       }
     },
+    "All clear" : {
+      "comment" : "Widget title when no evaluation is booked and no slot is open: the reassuring state",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est calme"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조용해요"
+          }
+        }
+      }
+    },
     "Conflict" : {
       "comment" : "VoiceOver, widget: the evaluation overlaps an event",
       "localizations" : {
@@ -156,23 +173,6 @@
         }
       }
     },
-    "Next two days" : {
-      "comment" : "Widget caption under No open slots: the span the widget looks at",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deux prochains jours"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "앞으로 이틀"
-          }
-        }
-      }
-    },
     "No evaluation" : {
       "comment" : "Widget header when no evaluation is booked: the open slots follow",
       "localizations" : {
@@ -190,19 +190,19 @@
         }
       }
     },
-    "No open slots" : {
-      "comment" : "Widget title when no evaluation is booked and nothing is open in the next two days",
+    "No open slots in the next two days" : {
+      "comment" : "Widget caption under All clear: the span the widget looks at",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun slot ouvert"
+            "value" : "Aucun slot ouvert d'ici deux jours"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "열린 슬롯 없음"
+            "value" : "이틀 안에 열린 슬롯 없음"
           }
         }
       }

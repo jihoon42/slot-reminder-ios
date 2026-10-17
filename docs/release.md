@@ -139,7 +139,7 @@ The app is a personal project and is not affiliated with or endorsed by 42.
 - Caddy 접속 기록에서 캘린더 피드 경로(토큰) 가리기
 - 아이콘: Icon Composer 레이어(다크·틴트), Android 세트와 알림 실루엣, 실행 화면·로그인 워드마크(Neo둥근모 검토)
 - 42 API: 앱당 시간당 1,200회 한도 상향 문의(사용자 50~100명부터 닿는다), 이용 약관 확인
-- 7단계 나머지(문구 검수, Dynamic Type, VoiceOver), Android 출시, 위젯·universal link(v1.1)
+- 7단계 나머지(문구 검수, Dynamic Type, VoiceOver), Android 출시, universal link(소형 위젯은 1.1에 들어갔다 — §7)
 
 ## 6. 이 문서와 페이지의 문장이 기대는 변경 — 두 PR이 운영에 배포된 뒤에 페이지를 열고 제출한다
 
@@ -149,3 +149,36 @@ The app is a personal project and is not affiliated with or endorsed by 42.
 | privacy 4항 "참여자가 없는 평가 기록과 쓰이지 않는 42 프로필 정보는 하루 안에 지워진다" | 서버: 매일 정리 작업에 고아 평가·`intra_users` 삭제 |
 | 리뷰 노트 "On the shared demo account it resets the demo data" | 서버: 데모의 `deleteMe`를 재시드로. iOS: 데모에서도 삭제 버튼 표시(`app-ios.md` §12-10) |
 | support "앱의 설정 → 계정 삭제", 리뷰 노트의 "Reviewer login"·"Log in with 42" | 현재 앱 문구 그대로(바꾸면 여기도 고친다) |
+
+## 7. 1.1.0 — 홈 탭·소형 위젯 (2026-10-17 작성, 제출은 사용자)
+
+`main`의 1.1 줄. 버전 **1.1.0 (2)**(`project.yml`의 `MARKETING_VERSION`·`CURRENT_PROJECT_VERSION`; 빌드 번호는 여기서 손대지 않는다 — 업로드가 거부되면 그때 3으로). 들어간 것: **홈 탭**(첫 탭 — 이번 달 로그타임을 하루 상한·기준치 40/80에 견줘, 신청한 시험과 겹치는 일정·시험 중 열린 슬롯, `app-ios.md` §4 "홈"), **홈 화면 소형 위젯**(다음 평가 / 열린 슬롯 요약 / 로그인 필요, §4.1), 시험 알림 셋(리마인더·충돌·시험 중 열린 슬롯)과 알림 이력의 모르는 종류 행, 1.0.0 (2)의 알림 탭 크래시 수정(빌드 2를 따로 올리지 않았다면 이 버전이 그 수정의 첫 배포), `design.md` §10의 1.1 손질(브랜치 `polish-1.1`: 위젯 안심 상태 "All clear", 위젯 부제 두 줄, 홈 기준치 행 구분선, 기준치를 다 넘긴 뒤의 남은 날 줄).
+
+**제출 전에(직접)**
+- [ ] 서버: `origin/main`(527211e 이후 — `GET /me/logtime`·`GET /me/exams`·시험 알림)이 운영에 배포돼 있고, 데모 계정에 로그타임·시험 시드와 `.env`의 데모 캠퍼스 기준치·상한(`docs/app-ios.md` §12-15)이 있는지 — 심사자는 홈 탭에서 두 절을 봐야 한다(비면 "Nothing here yet" 한 줄만 보인다)
+- [ ] Xcode: 두 타깃(SlotRemind·SlotRemindWidget)의 App Groups(README "실기기") → Archive → 업로드 → 내부 TestFlight에서 README "실제 로그인 확인" 14(홈 탭)와 위젯(홈 화면에 추가 → 세 상태 → 탭하면 주간 탭)을 확인
+- [ ] App Store Connect: 버전 1.1.0 만들기 → "이 버전의 새로운 기능"에 아래 문구(ko·en) → 리뷰 노트(§3)에 아래 한 단락을 "Push notifications are optional" 문단 앞에 덧붙이기 → 스크린숏은 1.0의 다섯 장면에 ⑥ 홈 탭, ⑦ 홈 화면의 위젯을 더할지(선택; 크기·상태 표시줄은 §4) → App Privacy는 종류 그대로(로그타임·시험은 "기타 데이터"에 든다 — 설명을 "42 평가·슬롯·로그타임·시험 일정과 결과"로 고친다)
+
+**이 버전의 새로운 기능(ko)**
+
+```
+홈 탭이 새로 생겼어요. 이번 달 로그타임을 하루 상한과 기준치에 견주어 보여 주고, 신청한 시험과 그 시간에 겹치는 일정, 열어 둔 슬롯을 알려 줍니다.
+홈 화면 위젯을 더했어요. 다음 평가, 또는 열어 둔 슬롯을 앱을 열지 않고도 봅니다.
+시험 알림: 시험 전에 미리, 시험과 겹치는 일정이 있을 때, 시험 시간에 슬롯이 열려 있을 때 알려 줍니다.
+알림을 탭하면 앱이 꺼지던 문제를 고쳤어요.
+```
+
+**What's New in This Version (en)**
+
+```
+New Home tab: this month's logtime against the daily cap and the campus marks, and the exams you are registered for, with the events that overlap them and the slots you left open during them.
+New home-screen widget: your next evaluation, or the slots you left open, without opening the app.
+Exam reminders: before an exam, when an event overlaps it, and when a slot is open during it.
+Fixed a crash when tapping a notification.
+```
+
+**리뷰 노트에 덧붙일 단락(§3의 노트에서 "Push notifications are optional" 문단 앞; 그대로 붙여 넣기)**
+
+```
+New in 1.1: the Home tab (the first tab) shows the demo account's monthly logtime and the exams it is registered for (sample data, reset daily), and a small home-screen widget shows the next evaluation or the open slots. To see the widget, sign in first, then add "Telecadeta" from the home screen's widget gallery; it only reads what the app saved on the device and makes no network requests of its own.
+```

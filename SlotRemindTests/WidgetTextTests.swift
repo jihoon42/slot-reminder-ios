@@ -55,6 +55,27 @@ struct WidgetTextTests {
         #expect(korean2.contains("10월 14일") && korean2.contains("9:30"), "\(korean2)")
     }
 
+    @Test("the day alone over the time alone: the two lines the widget falls back to")
+    func dayAndClock() {
+        let thursday = Self.evaluation(at: Self.at(10, 8, 14))
+        #expect(WidgetText.day(of: thursday, now: Self.now, timeZone: Self.seoul, locale: Self.en) == "Thu")
+        #expect(Self.plain(WidgetText.clock(of: thursday, timeZone: Self.seoul, locale: Self.en)) == "2:00 PM")
+        #expect(WidgetText.isWithinWeek(thursday, now: Self.now, timeZone: Self.seoul))
+        let sixDaysOn = Self.evaluation(at: Self.at(10, 13, 14))
+        #expect(WidgetText.day(of: sixDaysOn, now: Self.now, timeZone: Self.seoul, locale: Self.en) == "Tue")
+        let aWeekOn = Self.evaluation(at: Self.at(10, 14, 9, 30))
+        #expect(!WidgetText.isWithinWeek(aWeekOn, now: Self.now, timeZone: Self.seoul))
+        #expect(WidgetText.day(of: aWeekOn, now: Self.now, timeZone: Self.seoul, locale: Self.en) == "Oct 14")
+        #expect(Self.plain(WidgetText.clock(of: aWeekOn, timeZone: Self.seoul, locale: Self.en)) == "9:30 AM")
+        let koreanDay = WidgetText.day(of: aWeekOn, now: Self.now, timeZone: Self.seoul, locale: Self.ko)
+        #expect(koreanDay.contains("10월 14일") && !koreanDay.contains("9:30"), "\(koreanDay)")
+        let koreanClock = Self.plain(WidgetText.clock(of: aWeekOn, timeZone: Self.seoul, locale: Self.ko))
+        #expect(koreanClock.contains("9:30") && !koreanClock.contains("14일"), "\(koreanClock)")
+        let frenchDay = WidgetText.day(of: aWeekOn, now: Self.now, timeZone: Self.seoul, locale: Self.fr)
+        #expect(frenchDay.contains("14 oct.") && !frenchDay.contains("09:30"), "\(frenchDay)")
+        #expect(WidgetText.clock(of: aWeekOn, timeZone: Self.seoul, locale: Self.fr) == "09:30")
+    }
+
     @Test("a window as a range with its weekday")
     func range() {
         let window = WidgetSnapshot.SlotWindow(beginAt: Self.at(10, 8, 14), endAt: Self.at(10, 8, 16))

@@ -266,6 +266,59 @@
         }
       }
     },
+    "%lld days left this month." : {
+      "comment" : "Home, logtime footer: the days left this month, once every mark is reached",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day left this month."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days left this month."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jour restant ce mois-ci."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jours restants ce mois-ci."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이달 말까지 %lld일 남음."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld more all-day events" : {
       "comment" : "VoiceOver, all-day strip: the +n chip for events that have no row of their own",
       "localizations" : {
