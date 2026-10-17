@@ -86,7 +86,7 @@ xcrun simctl launch booted com.slotremind.app
    ```sh
    xcrun simctl spawn booted log stream --predicate 'subsystem == "com.slotremind.app" AND category == "agenda"' --style compact
    ```
-5. 설정 탭 → 계정 절에 로그인·이름·캠퍼스(스펙에 id만 있다)·시간대. "Log out" → 로그인 화면(아젠다 캐시도 지워진다).
+5. 설정 탭 → 계정 절에 로그인·이름·캠퍼스(스펙에 id만 있고 선택 필드라 없으면 행이 빠진다 — 데모 계정은 서버가 `campus_id`를 내지 않는다, 서버 054ef9f)·시간대. "Log out" → 로그인 화면(아젠다 캐시도 지워진다).
 6. 앱을 죽였다 켜면 로그인 없이 바로 탭이 뜨고(Keychain의 토큰 + 캐시된 프로필, 뒤에서 `getMe`), 격자와 다가오는 목록은 디스크 캐시로 먼저 채워진 뒤 갱신된다. 비행기 모드로 켜면 상태 줄이 "Offline · last updated …"가 되고 격자·목록은 남는다.
 7. 기기 시간대가 서버의 `timezone`과 다른 오프셋이면(예: 시뮬레이터의 맥 시간대를 바꾼 뒤) 주간 탭에 시간대 배너가 뜬다. "Keep"은 앱을 다시 켤 때까지 숨기고, "Switch time zone"은 확인 뒤 서버 값을 바꾼다 — 실제 계정의 알림 시각이 바뀌므로 확인만 하려면 "Keep".
 8. 실패하면 로그인 화면의 문구만 보면 된다(토큰·코드는 안 들어간다). 콘솔 출력을 옮길 때는 URL의 `code=` 뒤 값을 지운다(로그 스트림의 `agenda` 줄에는 토큰·코드·로그인이 들어가지 않는다).
