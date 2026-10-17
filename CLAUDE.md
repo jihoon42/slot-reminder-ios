@@ -24,7 +24,7 @@
 - 토큰·세션·로그인 코드·다른 학생 로그인은 로그·문서·채팅에 절대 남기지 않는다. 사용자에게 출력 붙여넣기를 부탁할 때는 **어느 값을 지우고 보내야 하는지 매번 명시**한다.
 - 실기기 서명·실행, Apple Developer 포털, App Store Connect는 사용자가 Xcode·브라우저에서 직접 한다. Claude는 시뮬레이터까지.
 - 코드는 엄격하게: 순수 함수(격자 레이아웃, 시간 규칙, 검증)는 Swift Testing 테이블 테스트, 네트워크는 가짜 `ClientTransport`와 픽스처, UI는 스모크 1개. 오류 문구에 토큰이 들어가지 않게.
-- 의존성은 Apple의 `swift-openapi-generator`·`swift-openapi-runtime`·`swift-openapi-urlsession` 세 개뿐. 다른 패키지를 넣고 싶으면 먼저 묻는다.
+- 의존성은 Apple의 `swift-openapi-generator`·`swift-openapi-runtime`·`swift-openapi-urlsession` 세 개뿐. 다른 패키지를 넣고 싶으면 먼저 묻는다. 셋은 `Packages/APIClient/Package.swift`에 `exact:`로 고정돼 있다(`Package.resolved`는 커밋하지 않는다; 2026-10-17 1.13.1·1.12.1·1.3.1) — 올리는 것은 그 버전을 바꾸는 커밋이다.
 
 ## 명령
 
