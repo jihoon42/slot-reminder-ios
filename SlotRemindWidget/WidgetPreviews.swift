@@ -10,6 +10,7 @@
     } timeline: {
         WidgetTimeline.Entry(date: Date(), state: WidgetSamples.evaluation())
         WidgetTimeline.Entry(date: Date(), state: WidgetSamples.evaluationUnderWay())
+        WidgetTimeline.Entry(date: Date(), state: WidgetSamples.evaluationAWeekOn())
     }
 
     #Preview("No evaluation: open slots", as: .systemSmall) {

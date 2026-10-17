@@ -21,6 +21,17 @@ enum WidgetSamples {
             isUnderWay: true)
     }
 
+    /// The user's ft_transcendence is evaluated eight days on at half past nine: the line that says a date, which
+    /// the widget splits over two lines where it does not fit.
+    static func evaluationAWeekOn(now: Date = Date()) -> WidgetState {
+        let begin = morning(now, daysOn: 8)
+        return .evaluation(
+            WidgetSnapshot.Evaluation(
+                id: 3, projectName: "ft_transcendence", role: .corrected, beginAt: begin,
+                endAt: begin.addingTimeInterval(30 * 60), hasConflict: false),
+            isUnderWay: false)
+    }
+
     /// No evaluation; two windows left open, the nearer one in three hours.
     static func openSlots(now: Date = Date()) -> WidgetState {
         .openSlots(
@@ -32,6 +43,12 @@ enum WidgetSamples {
     static let noOpenSlots = WidgetState.openSlots(count: 0, next: nil)
 
     static let signedOut = WidgetState.signedOut
+
+    /// Half past nine in the morning `daysOn` days after today, in the display zone.
+    private static func morning(_ now: Date, daysOn: Int) -> Date {
+        let day = TimeRules.day(TimeRules.startOfDay(now, in: .current), offsetBy: daysOn, in: .current)
+        return TimeRules.calendar(in: .current).date(bySettingHour: 9, minute: 30, second: 0, of: day) ?? day
+    }
 
     /// The start of the hour `offset` hours after the one `now` is in, in the display zone.
     private static func hour(_ now: Date, offset: Int) -> Date {

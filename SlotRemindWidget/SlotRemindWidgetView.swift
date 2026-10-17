@@ -95,15 +95,22 @@ struct SlotRemindWidgetView: View {
         case .signedOut:
             Text("Open the app to sign in.", comment: "Widget caption when nobody is signed in")
         case .evaluation(let evaluation, let isUnderWay):
-            HStack(spacing: 4) {
-                Text(
-                    "\(when(evaluation, isUnderWay: isUnderWay)) · \(roleName(evaluation.role))",
-                    comment: "Two things on one line, apart: when the evaluation begins · the user's role")
-                if evaluation.hasConflict {
-                    Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(Token.conflictBadge)
-                        .accessibilityLabel(
-                            Text("Conflict", comment: "VoiceOver, widget: the evaluation overlaps an event"))
+            if isUnderWay {
+                evaluationLine(when: nowWord, of: evaluation)
+            } else {
+                // One line where it fits, else the day over the time: "Oct 14 at 9:30 AM · Eval" (iOS 26) and
+                // "10월 14일 오전 9:30 · 평가" are wider than the small widget and would break mid-phrase.
+                ViewThatFits(in: .horizontal) {
+                    evaluationLine(
+                        when: WidgetText.time(of: evaluation, now: now, timeZone: .current, locale: locale),
+                        of: evaluation)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: WidgetText.day(of: evaluation, now: now, timeZone: .current, locale: locale))
+                            .lineLimit(1)
+                        evaluationLine(
+                            when: WidgetText.clock(of: evaluation, timeZone: .current, locale: locale),
+                            of: evaluation)
+                    }
                 }
             }
         case .openSlots(_, let window?):
@@ -117,12 +124,26 @@ struct SlotRemindWidgetView: View {
 
     // MARK: - Words
 
-    /// "Now" once the evaluation has begun, otherwise when it does (`WidgetText.time`).
-    private func when(_ evaluation: WidgetSnapshot.Evaluation, isUnderWay: Bool) -> String {
-        if isUnderWay {
-            return String(localized: "Now", comment: "Widget: the evaluation has begun")
+    /// "{when} · {role}", and the conflict badge after it when the server found one.
+    private func evaluationLine(when: String, of evaluation: WidgetSnapshot.Evaluation) -> some View {
+        HStack(spacing: 4) {
+            Text(
+                "\(when) · \(roleName(evaluation.role))",
+                comment: "Two things on one line, apart: when the evaluation begins · the user's role"
+            )
+            .lineLimit(1)
+            if evaluation.hasConflict {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(Token.conflictBadge)
+                    .accessibilityLabel(
+                        Text("Conflict", comment: "VoiceOver, widget: the evaluation overlaps an event"))
+            }
         }
-        return WidgetText.time(of: evaluation, now: now, timeZone: .current, locale: locale)
+    }
+
+    /// The evaluation has begun.
+    private var nowWord: String {
+        String(localized: "Now", comment: "Widget: the evaluation has begun")
     }
 
     /// The grid's abbreviations (design.md §5.2): the caption has no room for the whole word beside the time.
