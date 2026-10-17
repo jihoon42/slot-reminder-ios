@@ -85,8 +85,8 @@ struct SlotRemindWidgetView: View {
             )
         case .openSlots:
             Text(
-                "No open slots",
-                comment: "Widget title when no evaluation is booked and nothing is open in the next two days")
+                "All clear",
+                comment: "Widget title when no evaluation is booked and no slot is open: the reassuring state")
         }
     }
 
@@ -109,7 +109,9 @@ struct SlotRemindWidgetView: View {
         case .openSlots(_, let window?):
             Text(verbatim: WidgetText.range(of: window, timeZone: .current, locale: locale))
         case .openSlots:
-            Text("Next two days", comment: "Widget caption under No open slots: the span the widget looks at")
+            Text(
+                "No open slots in the next two days",
+                comment: "Widget caption under All clear: the span the widget looks at")
         }
     }
 
