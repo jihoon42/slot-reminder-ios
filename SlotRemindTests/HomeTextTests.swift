@@ -59,6 +59,8 @@ struct HomeTextTests {
         #expect(
             Self.plain(HomeText.paceNote(daysLeft: 1, secondsPerDay: 3600, baselineHours: 40, locale: Self.english))
                 == "1 day left · 1 hr a day reaches 40 hr.")
+        #expect(HomeText.daysLeftNote(daysLeft: 15) == "15 days left this month.")
+        #expect(HomeText.daysLeftNote(daysLeft: 1) == "1 day left this month.")
     }
 
     static func exam(from begin: TimeInterval, to end: TimeInterval, location: String?) -> Exam {

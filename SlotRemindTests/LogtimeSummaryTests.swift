@@ -78,11 +78,14 @@ struct LogtimeSummaryTests {
         #expect(summary.baselines.map(\.hours) == [40, 80])
         #expect(summary.baselines.map(\.isReached) == [true, false])
         #expect(summary.nextBaseline?.hours == 80 && summary.nextBaseline?.remainingSeconds == 32 * 3600)
+        #expect(!summary.isEveryBaselineReached)
         let none = LogtimeSummary.make(Self.month([(1, 12)], baselines: []), now: Self.now)
         #expect(none.baselines.isEmpty && none.nextBaseline == nil && none.secondsPerDayNeeded == nil)
+        #expect(!none.isEveryBaselineReached, "no marks: nothing is reached either")
         let all = LogtimeSummary.make(
             Self.month([(1, 12), (2, 12), (3, 12), (5, 12), (6, 12), (7, 12), (8, 12)]), now: Self.now)
         #expect(all.nextBaseline == nil, "84 hours: both marks reached")
+        #expect(all.isEveryBaselineReached && all.daysLeft == 25)
     }
 
     static let daysLeftCases: [(Double, String, Int, Int)] = [

@@ -179,7 +179,7 @@ struct HomeContent: View {
 
 /// This month's logtime (design.md §3): the month and the counted time, the logged time when the cap cut some of
 /// it, when the server last read the intra; then a progress row per baseline, the daily totals, and a footer with
-/// the cap and the pace.
+/// the cap and the pace — or, with every mark reached, the days left in the month.
 struct LogtimeSection: View {
     let month: LogtimeMonth
     let summary: LogtimeSummary
@@ -243,6 +243,8 @@ struct LogtimeSection: View {
                             verbatim: HomeText.paceNote(
                                 daysLeft: summary.daysLeft, secondsPerDay: perDay, baselineHours: next.hours,
                                 locale: locale))
+                    } else if summary.isEveryBaselineReached, summary.daysLeft > 0 {
+                        Text(verbatim: HomeText.daysLeftNote(daysLeft: summary.daysLeft))
                     }
                 }
             }

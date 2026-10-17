@@ -91,6 +91,13 @@ enum HomeText {
                 "Home, logtime footer: the days left this month, then what a day has to count to reach the next mark")
     }
 
+    /// "15 days left this month.": with every mark reached, what the pace line said of the month.
+    static func daysLeftNote(daysLeft: Int) -> String {
+        String(
+            localized: "\(daysLeft) days left this month.",
+            comment: "Home, logtime footer: the days left this month, once every mark is reached")
+    }
+
     /// "Fri, Oct 17, 10:00 AM – 1:00 PM · Cluster 3 · in 2 days": an exam row's second line; without a location
     /// when the intra gives none, "Now" once the exam has begun.
     static func examSubtitle(_ exam: Exam, now: Date, timeZone: TimeZone, locale: Locale) -> String {
